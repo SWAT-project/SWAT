@@ -132,7 +132,9 @@ public final class Merger {
         java.util.Deque<PendingJoin> pending = (java.util.Deque<PendingJoin>) frame.summaryJoins()
                 .computeIfAbsent(d.join(), k -> new java.util.ArrayDeque<PendingJoin>());
         pending.push(new PendingJoin(merged, top, branch));
-        branch.setMerged(true);
+        // The branch is flagged at the join, once the merge is in place (apply): a diamond whose
+        // join is never reached (its frame left by an exception, the run stopped in between)
+        // keeps its constraint.
     }
 
     /** What a side does: the locals it leaves (read or written), those it wrote, its stack top. */
@@ -320,36 +322,34 @@ public final class Merger {
         }
     }
 
-    /** Gives the locals (and the stack top) of a diamond whose join was reached their merge. */
+    /**
+     * Gives the locals (and the stack top) of a diamond whose join was reached their merge, and
+     * flags its branch merged. If the execution did not compute what the summary says, nothing is
+     * merged and the branch keeps its flags (unflagged, unless a hand-written fact flagged it).
+     */
     private void apply(Frame frame, PendingJoin pending) {
-        // The execution must have computed what the summary says, or the summary is wrong here.
         for (Map.Entry<Integer, IntValue> e : pending.locals().entrySet()) {
             IntValue current = asInt(frame, e.getKey());
             if (current == null || current.concrete.intValue() != e.getValue().concrete.intValue()) {
-                pending.branch().setMerged(false);
                 return;
             }
         }
-        IntValue top = null;
         if (pending.top() != null) {
             Value<?, ?> t = frame.peek();
             if (t == null || t.getClass() != IntValue.class || ((IntValue) t).concrete.intValue() != pending.top().concrete.intValue()) {
-                pending.branch().setMerged(false);
                 return;
             }
-            top = pending.top();
+            try {
+                frame.pop();
+                frame.push(pending.top());
+            } catch (Exception e) {
+                return;
+            }
         }
         for (Map.Entry<Integer, IntValue> e : pending.locals().entrySet()) {
             frame.setLocal(e.getKey(), e.getValue());
         }
-        if (top != null) {
-            try {
-                frame.pop();
-                frame.push(top);
-            } catch (Exception e) {
-                pending.branch().setMerged(false);
-            }
-        }
+        pending.branch().setMerged(true);
     }
 
     // --- counting loops --------------------------------------------------------------------------
