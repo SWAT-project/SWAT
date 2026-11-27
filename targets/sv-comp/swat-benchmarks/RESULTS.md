@@ -737,7 +737,9 @@ only in the merged formulas, so it is lost wherever the executor concretizes a v
 `TaintCheck` now follows the merged values forward through the method and drops a summary if
 anything computed from them reaches a call, a field or array store, an array index or size, or a
 return. Diamonds sharing a join label share its probe, and a pending merge whose join is never
-reached unflags its branch.
+reached unflags its branch. (Until 2026-11-27 it did not: a diamond's branch was flagged at its
+`if` and only a failed cross-check unflagged it. Since then it is flagged at its join, once the
+merge is in place; see "Merged values that leave their method".)
 
 ### Next steps, done (2026-10-26 evening)
 
@@ -816,6 +818,61 @@ VIOLATION, so it needs its own soundness review.
   need one round per iteration, and plain DFS starves the branches behind them: it keeps flipping
   the loop's exit one iteration further (`body-branch`, `heap-in-loop`, `body-*-relevant`: 130+
   rounds, UNKNOWN). `--search-order coverage` addresses that independently.
+
+### Merged values that leave their method, 2026-11-27
+
+`TaintCheck` dropped a summary whose merged values reached a return, any call, a field or array
+store, an array index or size, so `int count(int b) { int x = 0; for (...) x += 4; return x; }`
+was never summarized. The executor keeps all of these symbolic (shadow heap, SMT arrays with
+bounds branches, callee locals, return values, object array indices pinned by choice branches or
+a precision loss); it drops a value without a trace only in the library calls `InvocationHandler`
+ignores, `Verifier.assume` above all. Now:
+
+- `TaintCheck` (cfg-extraction) only rejects a merged value passed to library code in its own
+  method: the fast path.
+- `Merger.concretized`: at an ignored call (but output and the witness) the executor undoes, for
+  that execution, the summaries the arguments depend on. A diamond whose merged value (an ite the
+  Merger built) an argument holds is undone, and only the side the execution took counts further;
+  everything else counts by its variables (every summary whose conditions share one is undone, a
+  counting loop still running is not summarized). The explorer keeps a branch merged only if every
+  trace through it merged it. `Verifier.assume` reports its argument itself: `assume(false)` ends
+  the run before the executor, one instruction behind, visits the call.
+- A diamond's branch is flagged at its join, not at its `if`.
+
+The first version undid every summary sharing a variable with the dropped value. In
+`assume(big(n))`, where `big` returns `x > 8` of a summarized loop's `x`, that undid the loop too,
+and the four `*-assume_true` tasks went from SAFE in 9 s to UNKNOWN (137 s, 640 branches per walk).
+Following only the taken side of a diamond's ite keeps the loop.
+
+How often it matters (a scratch copy of `TaintCheck` that records why it drops a plan, over the
+compiled classes, `<clinit>` left out): no counting loop of sv-benchmarks or swat-benchmarks was
+dropped only for a return or an application call; 5 diamonds inside loops were (2 tasks,
+`java-ranger-regression/apachecli_eqchk`, `nanoxml`), plus 133 straight-line diamonds, mostly
+`return a < b;` helpers, and 4129 in the generated `handlerN` methods of `dispatcher`,
+`virtual-dispatch` and `exception-dispatch`.
+
+New tasks: `loop-summary` families `count-return`, `count-arg`, `count-return-chain`,
+`count-field`, `ternary-return-in-loop` (n = 10, 100, 1000); `loop-summary-soundness` pairs
+`return-assume`, `arg-assume`, `field-then-assume`, `array-store-then-assume`,
+`return-objarray-index`, `return-into-callback`, `return-to-read`, `box-identity`,
+`recursive-return`, `return-only-compare`.
+
+Runs (300 s, 32 workers, coverage; base = `8cf27e4` with cfg-extraction `2708e35`, the new tasks
+included):
+
+| suite, property | base | new | changes |
+|---|---|---|---|
+| sv-benchmarks valid-assert | `run_20261127_185657`: 1115 | `run_20261127_195119`: 1115 | none |
+| swat-benchmarks valid-assert | `run_20261127_191224`: 949 | `run_20261127_200646`: 984 | 20 UNKNOWN -> correct, none worse |
+| sv-benchmarks no-runtime-exception | `run_20261127_192021`: 1300 | `run_20261127_201329`: 1300 | none |
+| swat-benchmarks no-runtime-exception | `run_20261127_192946`: 1 | `run_20261127_202256`: 1 | none |
+
+No false SAFE, no SA desync in any run, the same tasks with context loss (45, 61, 33, 0). The 20:
+the SAFE variants of all five new `loop-summary` families at every n (UNKNOWN after about 155 s
+before, SAFE in about 7 s now; `ternary-return-in-loop` at n = 10, 100 was SAFE already), their
+violations at n = 1000, and `recursive-return_true`, `return-only-compare_true`. In the soundness
+pairs every `_false` stays a violation; `return-into-callback` stays UNKNOWN both ways (the
+comparator runs as a library callback), `return-to-read_true` UNKNOWN as before.
 
 ## Loop-state matching with live locals only, 2026-11-12
 
@@ -1109,3 +1166,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-11-12 | Hand-written facts (`@Irrelevant`, `@Target`, `@NotCalledBack`, library facts) in SWAT | `niklas/annotations` | "Hand-written facts (`user-facts`)" |
 | 2026-11-13 | Hand-written facts read by the extractor; loop-state matching across frames (call sites of callee heads) | `niklas/extractor-annotations` (both repos) | "Hand-written facts in the extractor", "Loop-state matching across frames" |
 | 2026-11-13 | `List.toArray(T[])` modelled, list element shadows kept in order | `niklas/executor-fixes` | "Hand-written facts on `real-tools`" |
+| 2026-11-27 | Merged values may leave their method: `TaintCheck` only rejects library calls, `Merger` undoes a summary where an ignored call drops its value; a diamond is flagged at its join | `niklas/dev` (both repos) | "Merged values that leave their method, 2026-11-27" |
