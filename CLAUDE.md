@@ -322,10 +322,13 @@ re-entries); a diamond's only at its join, once the merge is in place. Merged va
 their method (returns, arguments of application calls, fields, arrays, indices and sizes): the
 executor keeps them symbolic there. A dropped constraint must not be needed where a value is
 dropped without a trace, i.e. at the library calls `InvocationHandler` ignores (13 false SAFE
-before, via `Verifier.assume`): there `Merger.concretized` undoes, for that execution, every
-summary whose conditions share a variable with the call's arguments (`Verifier.assume` reports
-its argument itself, since `assume(false)` ends the run before the executor visits the call), and
-the explorer keeps a branch merged only if every trace through it merged it. `TaintCheck`
+before, via `Verifier.assume`): there `Merger.concretized` undoes, for that execution, the
+summaries the arguments depend on: a diamond whose merged value (an ite the Merger built) an
+argument holds, following only the side the execution took (`assume(big(n))` with `big`
+returning `x > 8` of a summarized loop undoes the comparison, not the loop), and every summary
+whose conditions share a variable with the rest. `Verifier.assume` reports its argument itself,
+since `assume(false)` ends the run before the executor visits the call. The explorer keeps a
+branch merged only if every trace through it merged it. `TaintCheck`
 (cfg-extraction) is the fast path: no summary whose merged value reaches library code in its own
 method. Ignoring a `merged` flag is always sound. Config `loopSummaries` (on in `sv-comp.cfg`, off in `sv-comp-noSA.cfg`),
 `--no-loop-summaries`; not turned off by `--no-sa` (see "Runs without SA"). Results, limits,

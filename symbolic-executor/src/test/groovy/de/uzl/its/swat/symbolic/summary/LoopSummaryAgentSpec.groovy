@@ -12,8 +12,10 @@ import java.util.concurrent.TimeUnit
 
 /**
  * L2 (forked agent): a counting loop whose merged values leave their method stays merged where
- * they are only compared or printed, and is undone for the execution where they reach
- * Verifier.assume, also when assume(false) ends the run (Merger, "Merged values that escape").
+ * they are only compared or printed, and is undone for the execution where they reach a call the
+ * executor ignores; a merged comparison that reaches Verifier.assume is undone (its condition a
+ * constraint again), also when assume(false) ends the run, while the loop it compares stays merged
+ * (Merger, "Merged values that escape").
  */
 class LoopSummaryAgentSpec extends Specification {
 
@@ -63,18 +65,28 @@ class LoopSummaryAgentSpec extends Specification {
         branches.every { it.merged }
     }
 
-    def "a merged comparison that reaches Verifier.assume(#holds) is undone for the execution"() {
+    def "a merged comparison that reaches Verifier.assume(#holds) is undone, the loop it compares is not"() {
         when:
         def branches = loopBranches(run(0, val), "Main.big(I)Z")
 
-        then: "the head's iterations and exit, and the diamond of x > 8"
+        then: "the head's iterations and exit stay merged; x > 8 is a constraint again"
         branches.size() == val + 2
-        branches.every { !it.merged }
+        branches.init().every { it.merged }
+        !branches.last().merged
 
         where:
         holds   | val
         "false" | 1
         "true"  | 3
+    }
+
+    def "a closed form that reaches a call the executor ignores is undone for the execution"() {
+        when:
+        def branches = loopBranches(run(4, 3), "Main.count(I)I")
+
+        then:
+        branches.size() == 4
+        branches.every { !it.merged }
     }
 
     private List<Map> loopBranches(String out, String method) {

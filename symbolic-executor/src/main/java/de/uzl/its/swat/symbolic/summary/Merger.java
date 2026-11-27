@@ -37,11 +37,16 @@ import org.sosy_lab.java_smt.api.SolverContext;
  * (SWAT's {@code Verifier.assume} above all, which only looks at the concrete boolean). There the
  * dropped constraint would be the only record of the outcome, and the solver could pick inputs
  * that violate it unnoticed. So the executor reports such a call's arguments ({@link
- * #concretized}): every summary whose conditions share a variable with them is undone for this
- * execution -- its branches are unflagged (flags are read only when the trace is sent), and a
- * counting loop still running is not summarized -- and the explorer keeps a branch merged only if
- * every execution through it merged it. Sharing a variable over-approximates "computed from the
- * merged value" and survives any re-encoding of the formulas.
+ * #concretized}) and undoes, for this execution, the summaries they depend on: their branches are
+ * unflagged (flags are read only when the trace is sent), and a counting loop still running is not
+ * summarized; the explorer keeps a branch merged only if every execution through it merged it.
+ * Where an argument holds a diamond's merged value (an ite term built here), that diamond is
+ * undone and only the side the execution took counts further: with the diamond's condition a
+ * constraint again, the value is that side (so {@code assume(big(n))}, where {@code big} returns
+ * {@code x > 8} of a summarized loop's {@code x}, undoes the comparison but keeps the loop). Any
+ * other dependency counts by its variables: every summary whose conditions share one is undone.
+ * That over-approximates "computed from the merged value" and survives any re-encoding of the
+ * formulas (BitvectorEncoding rebuilds ite terms, which then count by their variables).
  */
 public final class Merger {
 
@@ -52,7 +57,11 @@ public final class Merger {
      * variables of its condition.
      */
     private record PendingJoin(Map<Integer, IntValue> locals, IntValue top, BranchElement branch,
-                               java.util.Set<String> variables) {}
+                               java.util.Set<String> variables,
+                               Map<org.sosy_lab.java_smt.api.Formula, org.sosy_lab.java_smt.api.Formula> terms) {}
+
+    /** A merged value a diamond made: its branch, and the side the execution took. */
+    private record DiamondTerm(BranchElement branch, org.sosy_lab.java_smt.api.Formula taken) {}
 
     /** A counting loop being executed: its values at entry, and the branches its head reported. */
     private static final class ActiveLoop {
@@ -75,6 +84,8 @@ public final class Merger {
 
     /** The merged branches of this execution by the variables of their conditions (see concretized). */
     private final Map<String, List<BranchElement>> mergedByVariable = new HashMap<>();
+    /** The merged values of this execution's diamonds, the ite terms the Merger built (see concretized). */
+    private final Map<org.sosy_lab.java_smt.api.Formula, List<DiamondTerm>> diamondTerms = new HashMap<>();
     /** The counting loops being summarized right now (left in place if a frame was left abnormally). */
     private final List<ActiveLoop> running = new ArrayList<>();
 
@@ -133,6 +144,7 @@ public final class Merger {
         BitvectorFormulaManager bv = context.getFormulaManager().getBitvectorFormulaManager();
         BooleanFormulaManager bm = context.getFormulaManager().getBooleanFormulaManager();
         Map<Integer, IntValue> merged = new LinkedHashMap<>();
+        Map<org.sosy_lab.java_smt.api.Formula, org.sosy_lab.java_smt.api.Formula> terms = new HashMap<>();
         java.util.Set<Integer> slots = new java.util.TreeSet<>(fall.written);
         slots.addAll(jump.written);
         for (int slot : slots) {
@@ -147,20 +159,23 @@ public final class Merger {
                 return;
             }
             IntValue taken = jumped ? j : f;
-            merged.put(slot, new IntValue(context, taken.concrete, bm.ifThenElse(jumpCondition, j.formula, f.formula)));
+            IntValue m = new IntValue(context, taken.concrete, bm.ifThenElse(jumpCondition, j.formula, f.formula));
+            merged.put(slot, m);
+            terms.put(m.formula, taken.formula);
         }
         IntValue top = null;
         if (d.stackDelta() == 1) {
             IntValue j = jump.top;
             IntValue f = fall.top;
             top = new IntValue(context, (jumped ? j : f).concrete, bm.ifThenElse(jumpCondition, j.formula, f.formula));
+            terms.put(top.formula, (jumped ? j : f).formula);
         }
         // Diamonds may share a join (an if inside the side of another that meets at the same label):
         // their merges are applied there innermost first.
         @SuppressWarnings("unchecked")
         java.util.Deque<PendingJoin> pending = (java.util.Deque<PendingJoin>) frame.summaryJoins()
                 .computeIfAbsent(d.join(), k -> new java.util.ArrayDeque<PendingJoin>());
-        pending.push(new PendingJoin(merged, top, branch, variables));
+        pending.push(new PendingJoin(merged, top, branch, variables, terms));
         // The branch is flagged at the join, once the merge is in place (apply): a diamond whose
         // join is never reached (its frame left by an exception, the run stopped in between)
         // keeps its constraint.
@@ -368,18 +383,16 @@ public final class Merger {
             if (t == null || t.getClass() != IntValue.class || ((IntValue) t).concrete.intValue() != pending.top().concrete.intValue()) {
                 return;
             }
-            try {
-                frame.pop();
-                frame.push(pending.top());
-            } catch (Exception e) {
-                return;
-            }
+            java.util.List<Value<?, ?>> operands = frame.getOperandStack();
+            operands.set(operands.size() - 1, pending.top());
         }
         for (Map.Entry<Integer, IntValue> e : pending.locals().entrySet()) {
             frame.setLocal(e.getKey(), e.getValue());
         }
         pending.branch().setMerged(true);
         register(pending.variables(), pending.branch());
+        pending.terms().forEach((ite, taken) ->
+                diamondTerms.computeIfAbsent(ite, k -> new ArrayList<>()).add(new DiamondTerm(pending.branch(), taken)));
     }
 
     // --- counting loops --------------------------------------------------------------------------
@@ -516,8 +529,8 @@ public final class Merger {
      * looks at identities, which only boxes and strings can make depend on a value).
      */
     public void concretized(java.util.Collection<? extends Value<?, ?>> values, boolean deep) {
-        java.util.Set<String> variables = variables(values, deep);
-        if (variables == null) {
+        java.util.Set<String> variables = new java.util.HashSet<>();
+        if (!dropped(values, deep, variables)) {
             undoAll();
             return;
         }
@@ -536,6 +549,86 @@ public final class Merger {
         }
     }
 
+    /** At most this many terms are walked per call; beyond, every summary is undone. */
+    private static final int MAX_TERMS = 1_000_000;
+
+    /**
+     * What the dropped values depend on. Their int formulas are walked: at a diamond's merged value
+     * (an ite term this Merger built) the diamond is undone -- its condition becomes a constraint
+     * again -- and only the side the execution took is followed, since under that constraint the
+     * value is that side. Everything else adds its variables, for the summaries whose conditions
+     * share one (see concretized). False if some value's dependencies cannot be told.
+     */
+    private boolean dropped(java.util.Collection<? extends Value<?, ?>> values, boolean deep,
+                            java.util.Set<String> variables) {
+        java.util.List<de.uzl.its.swat.symbolic.value.primitive.numeric.NumericalValue<?, ?>> numbers = new ArrayList<>();
+        java.util.Set<String> others = variables(values, deep, numbers);
+        if (others == null) {
+            return false;
+        }
+        variables.addAll(others);
+        java.util.ArrayDeque<org.sosy_lab.java_smt.api.Formula> work = new java.util.ArrayDeque<>();
+        org.sosy_lab.java_smt.api.FormulaManager fmgr = null;
+        for (de.uzl.its.swat.symbolic.value.primitive.numeric.NumericalValue<?, ?> n : numbers) {
+            if (n.formula != null) {
+                work.add(n.formula);
+                fmgr = n.context.getFormulaManager();
+            }
+        }
+        java.util.Set<org.sosy_lab.java_smt.api.Formula> seen = new java.util.HashSet<>();
+        int steps = 0;
+        try {
+            while (!work.isEmpty()) {
+                org.sosy_lab.java_smt.api.Formula f = work.poll();
+                if (!seen.add(f)) {
+                    continue;
+                }
+                if (++steps > MAX_TERMS) {
+                    return false;
+                }
+                List<DiamondTerm> terms = diamondTerms.get(f);
+                if (terms != null) {
+                    for (DiamondTerm t : terms) {
+                        t.branch().setMerged(false);
+                        work.add(t.taken());
+                    }
+                    continue;
+                }
+                org.sosy_lab.java_smt.api.FormulaManager m = fmgr;
+                fmgr.visit(f, new org.sosy_lab.java_smt.api.visitors.FormulaVisitor<Void>() {
+                    @Override
+                    public Void visitFreeVariable(org.sosy_lab.java_smt.api.Formula x, String name) {
+                        variables.add(name);
+                        return null;
+                    }
+
+                    @Override
+                    public Void visitConstant(org.sosy_lab.java_smt.api.Formula x, Object value) {
+                        return null;
+                    }
+
+                    @Override
+                    public Void visitFunction(org.sosy_lab.java_smt.api.Formula x, List<org.sosy_lab.java_smt.api.Formula> args,
+                                              org.sosy_lab.java_smt.api.FunctionDeclaration<?> decl) {
+                        work.addAll(args);
+                        return null;
+                    }
+
+                    @Override
+                    public Void visitQuantifier(BooleanFormula x,
+                                                org.sosy_lab.java_smt.api.QuantifiedFormulaManager.Quantifier q,
+                                                List<org.sosy_lab.java_smt.api.Formula> bound, BooleanFormula body) {
+                        variables.addAll(m.extractVariables(x).keySet());
+                        return null;
+                    }
+                });
+            }
+        } catch (RuntimeException | StackOverflowError e) {
+            return false;
+        }
+        return true;
+    }
+
     /** Undoes every summary of this execution (see concretized). */
     public void undoAll() {
         for (List<BranchElement> branches : mergedByVariable.values()) {
@@ -544,6 +637,12 @@ public final class Merger {
             }
         }
         mergedByVariable.clear();
+        for (List<DiamondTerm> terms : diamondTerms.values()) {
+            for (DiamondTerm t : terms) {
+                t.branch().setMerged(false);
+            }
+        }
+        diamondTerms.clear();
         for (ActiveLoop a : running) {
             a.poisoned = true;
         }
@@ -551,14 +650,16 @@ public final class Merger {
 
     /** Whether this execution merged anything so far, or is summarizing a loop. */
     public boolean hasSummaries() {
-        return !mergedByVariable.isEmpty() || !running.isEmpty();
+        return !mergedByVariable.isEmpty() || !diamondTerms.isEmpty() || !running.isEmpty();
     }
 
     /**
      * The symbolic variables of the values, including those of the objects and arrays they reach
-     * (the fields of objects, the elements of object arrays), or null if some cannot be told.
+     * (the fields of objects, the elements of object arrays), or null if some cannot be told. Numbers
+     * are only collected into {@code numbers}, for dropped() to walk their formulas.
      */
-    static java.util.Set<String> variables(java.util.Collection<? extends Value<?, ?>> values, boolean deep) {
+    static java.util.Set<String> variables(java.util.Collection<? extends Value<?, ?>> values, boolean deep,
+            java.util.List<de.uzl.its.swat.symbolic.value.primitive.numeric.NumericalValue<?, ?>> numbers) {
         java.util.Set<String> out = new java.util.HashSet<>();
         java.util.Set<Value<?, ?>> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         java.util.ArrayDeque<Value<?, ?>> work = new java.util.ArrayDeque<>();
@@ -587,6 +688,8 @@ public final class Merger {
                             }
                         }
                     }
+                } else if (v instanceof de.uzl.its.swat.symbolic.value.primitive.numeric.NumericalValue<?, ?> n) {
+                    numbers.add(n); // walked by dropped()
                 } else {
                     out.addAll(v.getSymbolicVariables());
                 }

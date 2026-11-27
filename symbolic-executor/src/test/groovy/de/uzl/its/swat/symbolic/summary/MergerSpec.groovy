@@ -26,6 +26,8 @@ class MergerSpec extends Specification {
     static final long DIAMOND = 0x7000_0001L
     static final long HEAD = 0x7000_0002L
     static final long BACK = 0x7000_0003L
+    static final long BIG = 0x7000_0004L
+    static final int BIG_JOIN = 8
     static final int JOIN = 7
 
     @Shared SolverContext context
@@ -49,6 +51,9 @@ class MergerSpec extends Specification {
         def loop = new LoopSummaries.CountingLoop(2, 1, 0, 0, true, [2: 1, 3: 4], [:], true, false)
         SummaryProbes.register(HEAD, loop)
         SummaryProbes.register(BACK, new LoopSummaries.BackEdge(loop))
+        // s > 8 ? 1 : 0 (javac: ILOAD s; BIPUSH 8; IF_ICMPLE L; ICONST_1; GOTO J; L: ICONST_0; J:)
+        SummaryProbes.register(BIG, new LoopSummaries.Diamond(
+                [new LoopSummaries.Op(Opcodes.LDC, 1, 0)], [new LoopSummaries.Op(Opcodes.LDC, 0, 0)], BIG_JOIN, 1))
     }
 
     def cleanupSpec() {
@@ -137,12 +142,12 @@ class MergerSpec extends Specification {
 
         then:
         !b.merged
-        !merger.hasSummaries()
     }
 
     /** Runs the counting loop with n = 2 to its exit; {@code during} runs in the second iteration. */
     private List<BranchElement> countingLoop(Closure during = {}) {
         IntValue n = symbolic("n", 2)
+        frame.setLocal(1, concrete(0))
         frame.setLocal(0, n)
         frame.setLocal(2, concrete(0))
         frame.setLocal(3, concrete(0))
@@ -189,6 +194,35 @@ class MergerSpec extends Specification {
         branches.every { !it.merged }
         (frame.getLocal(3) as IntValue).concrete == 8
         context.getFormulaManager().extractVariables((frame.getLocal(3) as IntValue).formula).isEmpty()
+    }
+
+    def "a dropped comparison of a closed form undoes the comparison's diamond, not the loop"() {
+        given: "the loop (s = 8), then s > 8 ? 1 : 0 on the stack"
+        def loop = countingLoop()
+        def s = frame.getLocal(3) as IntValue
+        BooleanFormula jumps = bv.lessOrEquals(s.formula, bv.makeBitvector(32, 8), true)
+        def big = branch(true, jumps, BIG)
+        merger.atBranch(BIG, true, jumps, big, context)
+        frame.operandStack.add(concrete(0)) // the jump side ran: ICONST_0
+        merger.atJoin(BIG_JOIN)
+        def top = frame.peek() as IntValue
+
+        expect:
+        big.merged
+        loop.every { it.merged }
+
+        when: "the comparison is assumed"
+        merger.concretized([top])
+
+        then: "its condition is a constraint again; under it the value is the constant 0"
+        !big.merged
+        loop.every { it.merged }
+
+        when: "the closed form itself is dropped"
+        merger.concretized([s])
+
+        then:
+        loop.every { !it.merged }
     }
 
     def "undoAll unflags everything"() {
