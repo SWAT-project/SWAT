@@ -55,6 +55,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
     private final ShadowContext stack; //Todo rename?
 
     /** Applies loop summaries (see symbolic/summary). */
+    @Getter
     private final de.uzl.its.swat.symbolic.summary.Merger merger;
     // Counter for the number of times an instruction ID (IID) was seen, used for creating trackable
     // unique ids in loops etc.

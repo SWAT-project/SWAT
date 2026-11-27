@@ -18,11 +18,14 @@ import spock.lang.Specification
 
 /**
  * The Merger on a hand-built frame: a diamond's branch is flagged merged only once its join is
- * reached and the merge is in place.
+ * reached and the merge is in place, and a call that drops a merged value (Merger.concretized)
+ * undoes the summaries it depends on.
  */
 class MergerSpec extends Specification {
 
     static final long DIAMOND = 0x7000_0001L
+    static final long HEAD = 0x7000_0002L
+    static final long BACK = 0x7000_0003L
     static final int JOIN = 7
 
     @Shared SolverContext context
@@ -42,6 +45,10 @@ class MergerSpec extends Specification {
         // if (x < 5) c++ (javac: IF_ICMPGE join; IINC c 1; join:), x in slot 0, c in slot 2
         SummaryProbes.register(DIAMOND, new LoopSummaries.Diamond(
                 [new LoopSummaries.Op(Opcodes.IINC, 2, 1)], [], JOIN, 0))
+        // for (i = 0; i < n; i++) s += 4; n in slot 0, i in slot 2, s in slot 3
+        def loop = new LoopSummaries.CountingLoop(2, 1, 0, 0, true, [2: 1, 3: 4], [:], true, false)
+        SummaryProbes.register(HEAD, loop)
+        SummaryProbes.register(BACK, new LoopSummaries.BackEdge(loop))
     }
 
     def cleanupSpec() {
@@ -111,5 +118,88 @@ class MergerSpec extends Specification {
 
         where:
         preset << [false, true]
+    }
+
+    def "a dropped value computed from a merged one undoes the summary; an unrelated one does not"() {
+        given:
+        def b = diamondUpToJoin(symbolic("x", 0))
+        merger.atJoin(JOIN)
+        def merged = frame.getLocal(2) as IntValue
+
+        when:
+        merger.concretized([symbolic("y", 3)])
+
+        then:
+        b.merged
+
+        when:
+        merger.concretized([merged.IADD(concrete(1))])
+
+        then:
+        !b.merged
+        !merger.hasSummaries()
+    }
+
+    /** Runs the counting loop with n = 2 to its exit; {@code during} runs in the second iteration. */
+    private List<BranchElement> countingLoop(Closure during = {}) {
+        IntValue n = symbolic("n", 2)
+        frame.setLocal(0, n)
+        frame.setLocal(2, concrete(0))
+        frame.setLocal(3, concrete(0))
+        def exits = bv.greaterOrEquals(concrete(0).formula, n.formula, true)
+        def branches = []
+        for (int k = 0; k < 2; k++) {
+            def b = branch(false, exits, HEAD)
+            branches << b
+            merger.atBranch(HEAD, false, exits, b, context)
+            if (k == 1) {
+                during()
+            }
+            frame.setLocal(2, concrete(k + 1))
+            frame.setLocal(3, concrete(4 * (k + 1)))
+            merger.atGoto(BACK)
+        }
+        def last = branch(true, exits, HEAD)
+        branches << last
+        merger.atBranch(HEAD, true, exits, last, context)
+        return branches
+    }
+
+    def "a counting loop's branches are flagged at its exit, with closed forms"() {
+        when:
+        def branches = countingLoop()
+
+        then:
+        branches.every { it.merged }
+        (frame.getLocal(3) as IntValue).concrete == 8
+        context.getFormulaManager().extractVariables((frame.getLocal(3) as IntValue).formula).containsKey("n")
+
+        when: "its closed form reaches a call that drops it"
+        merger.concretized([frame.getLocal(3)])
+
+        then:
+        branches.every { !it.merged }
+    }
+
+    def "a counting loop whose bound is dropped while it runs is not summarized"() {
+        when:
+        def branches = countingLoop { merger.concretized([symbolic("n", 2)]) }
+
+        then:
+        branches.every { !it.merged }
+        (frame.getLocal(3) as IntValue).concrete == 8
+        context.getFormulaManager().extractVariables((frame.getLocal(3) as IntValue).formula).isEmpty()
+    }
+
+    def "undoAll unflags everything"() {
+        when:
+        def b = diamondUpToJoin(symbolic("x", 0))
+        merger.atJoin(JOIN)
+        def branches = countingLoop()
+        merger.undoAll()
+
+        then:
+        !b.merged
+        branches.every { !it.merged }
     }
 }

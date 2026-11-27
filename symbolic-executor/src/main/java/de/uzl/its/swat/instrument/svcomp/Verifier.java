@@ -55,6 +55,9 @@ public class Verifier {
     }
 
     public static void assume(boolean condition) {
+        // Before anything else: assume(false) ends the execution before the executor, one
+        // instruction behind, has visited this call (see Merger, "Merged values that escape")
+        de.uzl.its.swat.symbolic.summary.Merger.atAssume();
         logger.info(
                 new PrintBox(
                                 60,

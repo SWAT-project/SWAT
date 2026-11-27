@@ -76,6 +76,34 @@ public class InvocationHandler {
         return false;
     }
 
+    /**
+     * An ignored call drops its arguments without a trace: the loop summaries whose merged values
+     * reach them are undone for this execution (see Merger, "Merged values that escape"). Output
+     * ({@code PrintStream}) and the witness only record values; reference comparisons
+     * ({@code UtilInstrumented}, {@code RefIdentity}) only look at identities.
+     */
+    private static void concretizes(String owner, java.util.List<Value<?, ?>> arguments, Value<?, ?> instance) {
+        if (owner.equals("java/io/PrintStream") || owner.equals("de/uzl/its/swat/witness/Witness")) {
+            return;
+        }
+        de.uzl.its.swat.symbolic.summary.Merger merger;
+        try {
+            merger = ThreadHandler.getSymbolicVisitor(Thread.currentThread().getId()).getMerger();
+        } catch (NoThreadContextException e) {
+            return;
+        }
+        if (merger == null || !merger.hasSummaries()) {
+            return;
+        }
+        java.util.List<Value<?, ?>> values = new ArrayList<>(arguments);
+        if (instance != null) {
+            values.add(instance);
+        }
+        boolean identities = owner.equals("de/uzl/its/swat/common/UtilInstrumented")
+                || owner.equals("de/uzl/its/swat/common/RefIdentity");
+        merger.concretized(values, !identities);
+    }
+
     public static Value<?, ?> invoke(
             SymbolicTraceHandler symbolicTraceHandler,
             String desc,
@@ -98,6 +126,9 @@ public class InvocationHandler {
         }
         boolean ignored = IGNORED_INVOCATIONS.contains(owner + "/" + name)
                 || IGNORED_INVOCATIONS.contains(owner);
+        if (ignored) {
+            concretizes(owner, arguments, isInstance ? instance : null);
+        }
 
         // A call the container models do not cover may change the containers it is given (not
         // SWAT's own helpers, e.g. the reference comparison RefIdentity.same, nor the ignored sinks)

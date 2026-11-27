@@ -27,13 +27,32 @@ import org.sosy_lab.java_smt.api.SolverContext;
  * gives the locals their merged formulas. Their concrete values are never changed: the merged
  * value's concrete part is the one the execution computed, which is checked; if it differs, the
  * summary is dropped and its branches are reported as ordinary ones.
+ *
+ * <p><b>Merged values that escape.</b> A merged branch's constraint is dropped: its outcome lives
+ * on only in the merged values' formulas. That is exact wherever the executor keeps those values
+ * symbolic -- in arithmetic, locals, the shadow heap, primitive arrays, arguments and return
+ * values of application methods -- or pins them with branches the explorer can flip (object array
+ * indices, the String models), and where it loses them it records context or precision loss, which
+ * rules out SAFE. Only a few calls drop their arguments silently: those InvocationHandler ignores
+ * (SWAT's {@code Verifier.assume} above all, which only looks at the concrete boolean). There the
+ * dropped constraint would be the only record of the outcome, and the solver could pick inputs
+ * that violate it unnoticed. So the executor reports such a call's arguments ({@link
+ * #concretized}): every summary whose conditions share a variable with them is undone for this
+ * execution -- its branches are unflagged (flags are read only when the trace is sent), and a
+ * counting loop still running is not summarized -- and the explorer keeps a branch merged only if
+ * every execution through it merged it. Sharing a variable over-approximates "computed from the
+ * merged value" and survives any re-encoding of the formulas.
  */
 public final class Merger {
 
     private static final int BITS = 32;
 
-    /** A diamond waiting for its join: the merged locals and stack value, and its branch. */
-    private record PendingJoin(Map<Integer, IntValue> locals, IntValue top, BranchElement branch) {}
+    /**
+     * A diamond waiting for its join: the merged locals and stack value, its branch, and the
+     * variables of its condition.
+     */
+    private record PendingJoin(Map<Integer, IntValue> locals, IntValue top, BranchElement branch,
+                               java.util.Set<String> variables) {}
 
     /** A counting loop being executed: its values at entry, and the branches its head reported. */
     private static final class ActiveLoop {
@@ -42,6 +61,10 @@ public final class Merger {
         final Map<Integer, IntValue> entry = new HashMap<>();
         final List<BranchElement> branches = new ArrayList<>();
         final boolean summarize;
+        /** The variables its head's conditions are over, once it is summarized. */
+        java.util.Set<String> variables = java.util.Set.of();
+        /** Whether a value computed from them was concretized while the loop ran (see concretized). */
+        boolean poisoned;
 
         ActiveLoop(IntValue i0, IntValue bound, boolean summarize) {
             this.i0 = i0;
@@ -49,6 +72,11 @@ public final class Merger {
             this.summarize = summarize;
         }
     }
+
+    /** The merged branches of this execution by the variables of their conditions (see concretized). */
+    private final Map<String, List<BranchElement>> mergedByVariable = new HashMap<>();
+    /** The counting loops being summarized right now (left in place if a frame was left abnormally). */
+    private final List<ActiveLoop> running = new ArrayList<>();
 
     private final ShadowContext stack;
 
@@ -92,7 +120,8 @@ public final class Merger {
 
     private void diamond(Diamond d, boolean jumped, BooleanFormula jumpCondition, BranchElement branch,
                          SolverContext context) {
-        if (context.getFormulaManager().extractVariables(jumpCondition).isEmpty()) {
+        java.util.Set<String> variables = context.getFormulaManager().extractVariables(jumpCondition).keySet();
+        if (variables.isEmpty()) {
             return; // a concrete branch: there is nothing to merge
         }
         Frame frame = stack.getActiveFrame();
@@ -131,7 +160,7 @@ public final class Merger {
         @SuppressWarnings("unchecked")
         java.util.Deque<PendingJoin> pending = (java.util.Deque<PendingJoin>) frame.summaryJoins()
                 .computeIfAbsent(d.join(), k -> new java.util.ArrayDeque<PendingJoin>());
-        pending.push(new PendingJoin(merged, top, branch));
+        pending.push(new PendingJoin(merged, top, branch, variables));
         // The branch is flagged at the join, once the merge is in place (apply): a diamond whose
         // join is never reached (its frame left by an exception, the run stopped in between)
         // keeps its constraint.
@@ -350,6 +379,7 @@ public final class Merger {
             frame.setLocal(e.getKey(), e.getValue());
         }
         pending.branch().setMerged(true);
+        register(pending.variables(), pending.branch());
     }
 
     // --- counting loops --------------------------------------------------------------------------
@@ -390,7 +420,17 @@ public final class Merger {
                     a.entry.put(slot, v);
                 }
             }
-            loops.put(instIid, a);
+            if (a.summarize) {
+                java.util.Set<String> variables = new java.util.HashSet<>(
+                        context.getFormulaManager().extractVariables(i0.formula).keySet());
+                variables.addAll(context.getFormulaManager().extractVariables(b.formula).keySet());
+                a.variables = variables;
+                running.add(a);
+            }
+            ActiveLoop stale = (ActiveLoop) loops.put(instIid, a);
+            if (stale != null) {
+                running.remove(stale);
+            }
         }
         if (a.summarize) {
             a.branches.add(branch); // flagged only once the loop leaves through its head
@@ -399,8 +439,9 @@ public final class Merger {
             return; // another iteration
         }
         loops.remove(instIid);
-        if (!a.summarize) {
-            return;
+        running.remove(a);
+        if (!a.summarize || a.poisoned) {
+            return; // a.poisoned: a value computed from the loop's variables was concretized in it
         }
         // The loop ran N = max(b - i0, 0) times (or i0 - b for a step of -1).
         BitvectorFormulaManager bv = context.getFormulaManager().getBitvectorFormulaManager();
@@ -448,6 +489,140 @@ public final class Merger {
         for (BranchElement element : a.branches) {
             element.setMerged(true);
             element.setMergedConditional(!l.pure());
+            register(a.variables, element);
+        }
+    }
+
+    // --- merged values that escape ----------------------------------------------------------------
+
+    private void register(java.util.Set<String> variables, BranchElement branch) {
+        for (String v : variables) {
+            mergedByVariable.computeIfAbsent(v, k -> new ArrayList<>()).add(branch);
+        }
+    }
+
+    /**
+     * A call that drops its arguments without a trace (see the class comment) was given these
+     * values: undoes, for this execution, every summary whose conditions share a variable with
+     * them. Values whose variables cannot be told undo every summary.
+     */
+    public void concretized(java.util.Collection<? extends Value<?, ?>> values) {
+        concretized(values, true);
+    }
+
+    /**
+     * As {@link #concretized(java.util.Collection)}; with {@code deep} false only the values' own
+     * variables count, not those of the fields and elements they reach (a reference comparison
+     * looks at identities, which only boxes and strings can make depend on a value).
+     */
+    public void concretized(java.util.Collection<? extends Value<?, ?>> values, boolean deep) {
+        java.util.Set<String> variables = variables(values, deep);
+        if (variables == null) {
+            undoAll();
+            return;
+        }
+        for (String v : variables) {
+            List<BranchElement> branches = mergedByVariable.remove(v);
+            if (branches != null) {
+                for (BranchElement b : branches) {
+                    b.setMerged(false);
+                }
+            }
+        }
+        for (ActiveLoop a : running) {
+            if (!java.util.Collections.disjoint(a.variables, variables)) {
+                a.poisoned = true;
+            }
+        }
+    }
+
+    /** Undoes every summary of this execution (see concretized). */
+    public void undoAll() {
+        for (List<BranchElement> branches : mergedByVariable.values()) {
+            for (BranchElement b : branches) {
+                b.setMerged(false);
+            }
+        }
+        mergedByVariable.clear();
+        for (ActiveLoop a : running) {
+            a.poisoned = true;
+        }
+    }
+
+    /** Whether this execution merged anything so far, or is summarizing a loop. */
+    public boolean hasSummaries() {
+        return !mergedByVariable.isEmpty() || !running.isEmpty();
+    }
+
+    /**
+     * The symbolic variables of the values, including those of the objects and arrays they reach
+     * (the fields of objects, the elements of object arrays), or null if some cannot be told.
+     */
+    static java.util.Set<String> variables(java.util.Collection<? extends Value<?, ?>> values, boolean deep) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        java.util.Set<Value<?, ?>> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.ArrayDeque<Value<?, ?>> work = new java.util.ArrayDeque<>();
+        for (Value<?, ?> v : values) {
+            if (v != null) {
+                work.add(v);
+            }
+        }
+        try {
+            while (!work.isEmpty()) {
+                Value<?, ?> v = work.poll();
+                if (!seen.add(v)) {
+                    continue;
+                }
+                if (v instanceof de.uzl.its.swat.symbolic.value.reference.ObjectValue<?, ?> o) {
+                    // A plain object's (or object array's) own getSymbolicVariables recurses into
+                    // its fields without a visited set: follow them here instead
+                    if (o.getClass() != de.uzl.its.swat.symbolic.value.reference.ObjectValue.class
+                            && !(o instanceof de.uzl.its.swat.symbolic.value.reference.array.ObjectArrayValue)) {
+                        out.addAll(o.getSymbolicVariables());
+                    }
+                    if (deep && o.getFields() != null) {
+                        for (Value<?, ?> f : o.getFields()) {
+                            if (f != null) {
+                                work.add(f);
+                            }
+                        }
+                    }
+                } else {
+                    out.addAll(v.getSymbolicVariables());
+                }
+            }
+        } catch (Exception | StackOverflowError e) {
+            return null;
+        }
+        return out;
+    }
+
+    /**
+     * At the entry of SWAT's {@code Verifier.assume}: its argument, the top of the symbolic operand
+     * stack (the executor runs one instruction behind, so the call itself is not visited yet), is
+     * concretized. Called from the target's thread before {@code assume(false)} ends the execution,
+     * which sends the trace before the call would be visited.
+     */
+    public static void atAssume() {
+        Merger merger;
+        try {
+            merger = de.uzl.its.swat.thread.ThreadHandler
+                    .getSymbolicVisitor(Thread.currentThread().getId()).getMerger();
+        } catch (Throwable t) {
+            return; // no symbolic execution in this thread
+        }
+        if (merger == null || !merger.hasSummaries()) {
+            return;
+        }
+        try {
+            Value<?, ?> top = merger.stack.peekOperand();
+            if (top == null) {
+                merger.undoAll();
+            } else {
+                merger.concretized(List.of(top));
+            }
+        } catch (Throwable t) {
+            merger.undoAll();
         }
     }
 }

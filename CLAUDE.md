@@ -318,10 +318,16 @@ conditions; locals declared inside a side are scratch and stay unmerged) and cou
 too (calls, heap) is flagged `mergedConditional`, honored only if `Relevance.summary_ok` (the loop
 changes nothing relevant but its locals), and then it opens a region like a sliced branch; its
 branches are flagged only when it leaves through its head (`BackEdge` plans tell iterations from
-re-entries). `TaintCheck` drops a summary whose merged values could reach a call, a heap or array
-store, an array index or size, or a return, since a dropped constraint must not be needed where the
-executor concretizes (13 false SAFE before, via `Verifier.assume`). Ignoring a `merged` flag is
-always sound. Config `loopSummaries` (on in `sv-comp.cfg`, off in `sv-comp-noSA.cfg`),
+re-entries); a diamond's only at its join, once the merge is in place. Merged values may leave
+their method (returns, arguments of application calls, fields, arrays, indices and sizes): the
+executor keeps them symbolic there. A dropped constraint must not be needed where a value is
+dropped without a trace, i.e. at the library calls `InvocationHandler` ignores (13 false SAFE
+before, via `Verifier.assume`): there `Merger.concretized` undoes, for that execution, every
+summary whose conditions share a variable with the call's arguments (`Verifier.assume` reports
+its argument itself, since `assume(false)` ends the run before the executor visits the call), and
+the explorer keeps a branch merged only if every trace through it merged it. `TaintCheck`
+(cfg-extraction) is the fast path: no summary whose merged value reaches library code in its own
+method. Ignoring a `merged` flag is always sound. Config `loopSummaries` (on in `sv-comp.cfg`, off in `sv-comp-noSA.cfg`),
 `--no-loop-summaries`; not turned off by `--no-sa` (see "Runs without SA"). Results, limits,
 next steps: swat-benchmarks/RESULTS.md, "Loop summarization". The analysis' tests are in
 cfg-extraction (see loop facts above).
