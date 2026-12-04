@@ -1173,8 +1173,33 @@ slot that first held an `int` is typed `int`, and `DataflowFacts.arraysIn` deriv
 kinds a library call may write from the arguments' types, so `Arrays.fill(marks, 1)` writes only
 `g:lib`, not `a:int`. A region with that call is sliced, and the violation behind it is never
 reached: `relevance-soundness/library-array-reused-slot_false` is SAFE
-(`run_20261204_125402`), its control `library-array_false` (own slot) a violation. Plain array
-reads and writes are not affected (an untyped array reference reads and writes all array kinds).
+(`run_20261204_125402`), its control `library-array_false` (own slot) a violation.
+
+The other uses of local types (2026-12-04; tasks in `relevance-soundness` and `sa-soundness`,
+runs `run_20261204_132614` and `run_20261204_132657`, before the fix):
+
+- Array accesses: an array in a slot that first held an array of another element type gets that
+  kind. `d[0] = 1.0` on a `double[]` in an `int[]`'s slot writes `a:int`, while a callee reads its
+  correctly typed parameter as `a:double`: a false SAFE (`relevance-soundness/array-kind-reused-slot`).
+  (A slot that first held a primitive leaves the element kind unknown, which reads and writes all
+  kinds.)
+- Receiver types: `ReceiverTypeResolver` skips a definition of the receiver whose right-hand side
+  has a type that cannot hold the receiver. `r = sh` with `sh` in an `int`'s slot is skipped, so
+  `r.area(b)` only dispatches to the other definition's class, and an assert in the skipped
+  class's `area` is not in the graph: a false SAFE (by pruning, no slicing involved;
+  `sa-soundness/receiver-reused-slot`). Thrown types are traced the same way one definition
+  further, so the throw's THROW edge can miss a handler, but its pseudo exception edges reach every
+  handler that might catch it: no false SAFE (`sa-soundness/throw-reused-slot`, the walk resyncs).
+- Division guards: a divisor typed `float` (a slot that first held a `float`) gets no guard, so
+  the graph lacks a branch SWAT reports: a desync, which rules out SAFE
+  (`sa-soundness/divisor-reused-slot`: the violation is found, the SAFE variant stays UNKNOWN).
+  The class preparation keeps a slot only for values of the same width (ASM's
+  `LocalVariablesSorter`), so a `double` followed by an `int` gets two slots there.
+- String concatenation counts as pure if all its operands have value types. With javac 17.0.21,
+  objects are first turned into strings by `String.valueOf(Object)`, a call with the callback
+  effects, so a wrong type does not matter there; class files that pass objects to the
+  concatenation directly would be affected.
+
 In sv-benchmarks the facts lack such a write in 3 graphs (`jbmc-regression/RegexSubstitution01-03`,
 `Arrays.toString(Object[])`), without changing a verdict.
 
@@ -1182,7 +1207,8 @@ Two fixes, neither applied: SootUp's `TypeAssigner` after the `LocalSplitter` gi
 their types (the facts of the task and the three graphs are then right), but inserts casts where
 a local holds `null` (`jbmc-regression/NullPointerException2-4`: one more node, a cast that counts
 as a no-runtime-exception target point). Or `arraysIn` also takes the array kinds of the called
-method's declared parameter types, which are always right.
+method's declared parameter types, which are always right; that covers library calls only, not
+the array accesses and receiver types above.
 
 ## Timeline of design changes
 

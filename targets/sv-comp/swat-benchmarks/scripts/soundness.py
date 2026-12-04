@@ -1595,6 +1595,110 @@ AB        int hit = -1;
 """
 
 
+# --- reused local slots: SootUp's frontend types a slot's local by the first value stored in it -
+
+@task('receiver-reused-slot', witness=ints([1001, 3]))
+def _():
+    """IMPORT
+// javac puts sh into the slot of the int scratch, whose scope has ended, so the extractor saw sh
+// typed int. The receiver resolution skipped the definition r = sh as one that cannot hold a
+// Shape, r.area(a) got a call edge to Square.area only, and the assert in Circle.area was not in
+// the graph (found 2026-12-04: a false SAFE). The assert on args keeps the graph's target points
+// non-empty, without it the explorer would not use the graph at all.
+public class Main {
+    interface Shape {
+        int area(int a);
+    }
+
+    static class Circle implements Shape {
+        public int area(int a) {
+            if (@HIT(a)@) assert false;
+            return 1;
+        }
+    }
+
+    static class Square implements Shape {
+        public int area(int a) {
+            return 2;
+        }
+    }
+
+    public static void main(String[] args) {
+        assert args != null;
+AB        {
+            int scratch = b + 1;
+            System.out.println(scratch);
+        }
+        Shape sh = new Circle();
+        Shape r;
+        if (b == 3) {
+            r = sh;
+        } else {
+            r = new Square();
+        }
+        r.area(a);
+    }
+}
+"""
+
+
+@task('throw-reused-slot', witness=ints([1001, 3]))
+def _():
+    """IMPORT
+// As receiver-reused-slot for a thrown exception: sh sits in the slot of the int scratch, so the
+// extractor's trace of the thrown x through q skipped q = sh, and the throw's THROW edge led only
+// to the IllegalArgumentException handler. The throw's pseudo exception edges still reach the
+// IllegalStateException handler with the assert, so this was no false SAFE (2026-12-04): the walk
+// resyncs there.
+public class Main {
+    public static void main(String[] args) {
+AB        {
+            int scratch = b + 1;
+            System.out.println(scratch);
+        }
+        RuntimeException sh = new IllegalStateException();
+        RuntimeException q;
+        if (b == 3) {
+            q = sh;
+        } else {
+            q = new IllegalArgumentException();
+        }
+        try {
+            RuntimeException x = q;
+            throw x;
+        } catch (IllegalStateException e) {
+            if (@HIT(a)@) assert false;
+        } catch (IllegalArgumentException e) {
+            System.out.println("iae");
+        }
+    }
+}
+"""
+
+
+@task('divisor-reused-slot', witness=ints([1001, 3]))
+def _():
+    """IMPORT
+// javac puts the int y into the slot of the float scratch (both one slot wide, so the class
+// preparation keeps the slot), so the extractor saw y typed float and emitted no division guard
+// for 100 / y, a branch SWAT reports: a desync, which rules out SAFE (found 2026-12-04). The
+// VIOLATION variant must not be SAFE; the SAFE variant stays UNKNOWN while the guard is missing.
+public class Main {
+    public static void main(String[] args) {
+AB        {
+            float scratch = b + 0.5f;
+            System.out.println(scratch);
+        }
+        int y = b + 7;
+        int x = 100 / y;
+        if (x == 10) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+}
+"""
+
+
 def render(src: str, safe: bool) -> str:
     src = src.replace('IMPORT\n', IMPORT).replace('CLINIT\n', CLINIT)
     src = re.sub(r'^AB', AB, src, flags=re.M)

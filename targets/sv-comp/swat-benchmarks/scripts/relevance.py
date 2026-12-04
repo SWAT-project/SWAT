@@ -508,6 +508,34 @@ public class Main {
     }
 }
 ''', ints([3, 1001])),
+    'array-kind-reused-slot': ('''IMPORT
+// The region writes an array element that a callee reads. javac puts the double[] d into the slot
+// of the int[] scratch, whose scope has ended; SootUp's frontend types a slot's local by the first
+// value stored in it, so d's local is typed int[] and d[0] = 1.0 wrote int array elements, while
+// read() reads its double[] parameter (found 2026-12-04: a false SAFE).
+public class Main {
+    static int read(double[] p) {
+        return (int) p[0];
+    }
+
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        int b = Verifier.nondetInt();
+        {
+            int[] scratch = new int[1];
+            scratch[0] = val;
+            System.out.println(scratch[0]);
+        }
+        double[] d = new double[1];
+        if (val == 3) {
+            d[0] = 1.0;
+        }
+        if (read(d) == 1) {
+            if (@HIT(b)@) assert false;
+        }
+    }
+}
+''', ints([3, 1001])),
     'callback-write': ('''import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
