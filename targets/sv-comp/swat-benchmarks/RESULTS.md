@@ -1147,6 +1147,43 @@ swat-benchmarks valid-assert `run_20261113_113642` 729, sv-benchmarks valid-asse
 desync; tasks with context loss 12 -> 10 in swat-benchmarks (the two opencsv tasks), unchanged
 (54, 36) in sv-benchmarks.
 
+## Reused local slots, 2026-12-03
+
+SootUp's bytecode frontend makes one Jimple local per local slot, typed by the first value stored
+in it, and the extractor runs no BodyInterceptors. So variables that javac puts in a reused slot
+share a local (one data-flow location), and the later ones carry the first one's type.
+
+**`LocalSplitter` (cfg-extraction working tree, not committed yet).** It only renames: a local
+becomes one local per web of definitions and uses (`a#0`, `a#1`); statements, edges and positions
+stay the same. Sweep over the 636 sv-benchmarks graphs (prepared classes): node ids, edges, branch
+keys and target points identical in all 636, data-flow facts equal up to renaming and splitting;
+irrelevant branches 1665 -> 1672 (valid-assert, 3 graphs gain, none lose) and 2606 -> 2611
+(no-runtime-exception). Runs (300 s, 32 workers, coverage), against the 2026-11-27 runs of the
+same code:
+
+| suite, property | base | new | changes |
+|---|---|---|---|
+| sv-benchmarks valid-assert | `run_20261127_195119`: 1115 | `run_20261203_141743`: 1115 | none; `argv-tasks/MathHelper_true` 6 -> 3 rounds |
+| swat-benchmarks valid-assert | `run_20261127_200646`: 984 | `run_20261203_143308`: 984 | none |
+
+No SA desync in any of them.
+
+**Open false SAFE: the wrong type.** The split locals keep the slot's first type. An array in a
+slot that first held an `int` is typed `int`, and `DataflowFacts.arraysIn` derives the array
+kinds a library call may write from the arguments' types, so `Arrays.fill(marks, 1)` writes only
+`g:lib`, not `a:int`. A region with that call is sliced, and the violation behind it is never
+reached: `relevance-soundness/library-array-reused-slot_false` is SAFE
+(`run_20261204_125402`), its control `library-array_false` (own slot) a violation. Plain array
+reads and writes are not affected (an untyped array reference reads and writes all array kinds).
+In sv-benchmarks the facts lack such a write in 3 graphs (`jbmc-regression/RegexSubstitution01-03`,
+`Arrays.toString(Object[])`), without changing a verdict.
+
+Two fixes, neither applied: SootUp's `TypeAssigner` after the `LocalSplitter` gives the locals
+their types (the facts of the task and the three graphs are then right), but inserts casts where
+a local holds `null` (`jbmc-regression/NullPointerException2-4`: one more node, a cast that counts
+as a no-runtime-exception target point). Or `arraysIn` also takes the array kinds of the called
+method's declared parameter types, which are always right.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.

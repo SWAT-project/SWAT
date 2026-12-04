@@ -56,7 +56,9 @@ the loop length n in {10, 100, 1000} whose input-dependent branches cannot affec
 library state relevant);
 `relevance-soundness` has SAFE/VIOLATION pairs where a wrong slice would hide a violation (writes
 through fields, arrays, aliases, callees, library objects, callbacks, static initializers; input
-reads; `assume`/`exit` and crashes inside a region; exceptions caught elsewhere). Some of them end
+reads; `assume`/`exit` and crashes inside a region; exceptions caught elsewhere); `library-array`: a library call that writes an array's elements, and
+`library-array-reused-slot`: the same with the array in a reused local slot, an open false SAFE
+since 2026-12-03, see RESULTS.md). Some of them end
 the all-zero run early on purpose (`check_labels.py` accepts that).
 
 `loop-state`: hand-written VIOLATION tasks against loop-head state matching, each a case where a

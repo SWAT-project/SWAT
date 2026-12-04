@@ -463,6 +463,51 @@ public class Main {
     }
 }
 ''', ints([3, 1001])),
+    'library-array': ('''IMPORT
+// The region passes an array to a library call that writes its elements (Arrays.fill), and the
+// assert's guard reads them. The control for library-array-reused-slot: here the array has a local
+// slot of its own.
+public class Main {
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        int b = Verifier.nondetInt();
+        int[] marks = new int[1];
+        {
+            int scratch = val + 1;
+            System.out.println(scratch);
+        }
+        if (val == 3) {
+            java.util.Arrays.fill(marks, 1);
+        }
+        if (marks[0] == 1) {
+            if (@HIT(b)@) assert false;
+        }
+    }
+}
+''', ints([3, 1001])),
+    'library-array-reused-slot': ('''IMPORT
+// As library-array, but javac puts the array into the local slot of the int scratch, whose scope
+// has ended. SootUp's frontend types a slot's local by the first value stored in it, so the
+// array's local is typed int, and the data-flow facts of Arrays.fill lacked the write to the array
+// elements (found 2026-12-03: a false SAFE).
+public class Main {
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        int b = Verifier.nondetInt();
+        {
+            int scratch = val + 1;
+            System.out.println(scratch);
+        }
+        int[] marks = new int[1];
+        if (val == 3) {
+            java.util.Arrays.fill(marks, 1);
+        }
+        if (marks[0] == 1) {
+            if (@HIT(b)@) assert false;
+        }
+    }
+}
+''', ints([3, 1001])),
     'callback-write': ('''import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
