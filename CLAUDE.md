@@ -185,7 +185,10 @@ data-flow facts; off with `--no-sa-slicing` (explorer and harness). Results and 
   (`Node.poisoned`: relevant for good), and `select_branch` walks again.
 - **Statements that may throw** to a local handler or a harmful escape are implicit branches in
   the analysis: what they read becomes relevant with them (else a null receiver's origin gets
-  sliced: four sa-soundness false SAFEs before this).
+  sliced: four sa-soundness false SAFEs before this). So are call sites with more than one
+  callee, on their receiver: the call's result and its callees' writes depend on it, and it is
+  relevant once a callee may reach a target, end the program or run a relevant branch
+  (relevance-soundness `dispatch-result`).
 - **Queries:** a sliced query's full query is solved first; the sliced one only decides where the
   full one is UNSAT. A run of a sliced solution may reach its branch on another path with the
   same relevant decisions: `check_projected_divergence` checks that after the next walk.

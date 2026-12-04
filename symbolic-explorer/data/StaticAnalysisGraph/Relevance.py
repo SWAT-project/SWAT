@@ -371,6 +371,15 @@ class Relevance:
             for w in written:
                 deps.setdefault(w, set()).update(read)
 
+        # Call sites with more than one callee: the receiver decides which of them runs, so the
+        # call is an implicit branch on it. Its result and its callees' writes depend on the
+        # receiver, and the receiver is relevant once a callee may reach a target, end the program
+        # or run a relevant branch (below).
+        dispatchers: dict[SANode, set[Location]] = {}  # the call site -> its receiver
+        for n in nodes:
+            if n.is_call_site() and n.call is not None and len({e.method for e in n.callees}) > 1:
+                dispatchers[n] = self.scoped(n.method, n.call.get("base", []))
+
         for n in nodes:
             method = n.method
             for written, read in n.dataflow:
@@ -387,6 +396,12 @@ class Relevance:
                     if result is not None:
                         depend(self.scoped(method, [result]), {f"{em}|ret"}
                                | self.scoped(method, n.call.get("resultAddress", [])))
+        for n, receiver in dispatchers.items():
+            call_result = n.call.get("result") if n.call is not None else None
+            if call_result is not None:
+                depend(self.scoped(n.method, [call_result]), receiver)
+            for e in n.callees:
+                depend(global_writes.get(e.method, set()), receiver)
 
         # Regions.
         regions: dict[SANode, RegionFacts] = {}
@@ -483,6 +498,11 @@ class Relevance:
                     add(self.scoped(n.method, n.call.get("base", [])))
             if n.terminates:
                 add(self.scoped(n.method, n.control))
+        decided_dispatchers: set[SANode] = set()
+        for n, receiver in dispatchers.items():
+            if any(e.reachesTargetSameLevel or terminates.get(e.method) for e in n.callees):
+                decided_dispatchers.add(n)
+                add(receiver)
 
         def reads_of(n: SANode) -> set[Location]:
             """What a branch's decision depends on; for an implicit branch (a thrower), everything
@@ -536,6 +556,11 @@ class Relevance:
                         or not r.callee_methods.isdisjoint(relevant_methods)):
                     relevant.add(b)
                     add(reads_of(b))
+                    changed = True
+            for n, receiver in dispatchers.items():
+                if n not in decided_dispatchers and any(e.method in relevant_methods for e in n.callees):
+                    decided_dispatchers.add(n)
+                    add(receiver)
                     changed = True
         self.stats.all_relevant = everything
         self.relevant_locations = relevant_locations

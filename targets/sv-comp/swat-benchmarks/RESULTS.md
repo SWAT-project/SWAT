@@ -1153,7 +1153,7 @@ SootUp's bytecode frontend makes one Jimple local per local slot, typed by the f
 in it, and the extractor runs no BodyInterceptors. So variables that javac puts in a reused slot
 share a local (one data-flow location), and the later ones carry the first one's type.
 
-**`LocalSplitter` (cfg-extraction working tree, not committed yet).** It only renames: a local
+**`LocalSplitter` (cfg-extraction `9739a16`).** It only renames: a local
 becomes one local per web of definitions and uses (`a#0`, `a#1`); statements, edges and positions
 stay the same. Sweep over the 636 sv-benchmarks graphs (prepared classes): node ids, edges, branch
 keys and target points identical in all 636, data-flow facts equal up to renaming and splitting;
@@ -1168,7 +1168,7 @@ same code:
 
 No SA desync in any of them.
 
-**Open false SAFE: the wrong type.** The split locals keep the slot's first type. An array in a
+**False SAFE: the wrong type (fixed below).** The split locals keep the slot's first type. An array in a
 slot that first held an `int` is typed `int`, and `DataflowFacts.arraysIn` derives the array
 kinds a library call may write from the arguments' types, so `Arrays.fill(marks, 1)` writes only
 `g:lib`, not `a:int`. A region with that call is sliced, and the violation behind it is never
@@ -1203,12 +1203,46 @@ runs `run_20261204_132614` and `run_20261204_132657`, before the fix):
 In sv-benchmarks the facts lack such a write in 3 graphs (`jbmc-regression/RegexSubstitution01-03`,
 `Arrays.toString(Object[])`), without changing a verdict.
 
-Two fixes, neither applied: SootUp's `TypeAssigner` after the `LocalSplitter` gives the locals
+Two fixes were considered: SootUp's `TypeAssigner` after the `LocalSplitter` gives the locals
 their types (the facts of the task and the three graphs are then right), but inserts casts where
 a local holds `null` (`jbmc-regression/NullPointerException2-4`: one more node, a cast that counts
 as a no-runtime-exception target point). Or `arraysIn` also takes the array kinds of the called
 method's declared parameter types, which are always right; that covers library calls only, not
 the array accesses and receiver types above.
+
+**Fix (2026-12-04, cfg-extraction `9739a16`; in SWAT with this section).** cfg-extraction `LocalTypeAssigner` runs
+SootUp's `TypeResolver` on a copy of the body (after the `LocalSplitter`) and moves only the
+types of the body's own locals back; the casts it inserts stay in the copy. The typing makes each
+local a supertype of the values assigned to it, and the casts sit at uses the bytecode verifier
+has already checked, so the types hold without them. Sweep over the 636 sv-benchmarks graphs:
+node ids, edges, branch keys and target points identical to the base in all 636 (also in
+`NullPointerException2-4`), data-flow facts identical to the plain `TypeAssigner`'s in the other
+633, no type inference failure. Spec: cfg-extraction `LocalTypesSpec` (fails without the
+interceptor, and with the plain `TypeAssigner` on the inserted cast).
+
+The receiver task then still came out SAFE, now by slicing: with both call edges in the graph,
+the branch that only picks the receiver (`r = sh` or `r = new Square()`) was irrelevant, since the
+relevance analysis did not count the receiver as read by the call. This is independent of slot
+reuse: `relevance-soundness/dispatch-result` (`r = val == 3 ? new Circle() : new Square()`, the
+assert's guard reads `r.area()`) was a false SAFE as well, found correctly without slicing. (A
+task in which the shapes themselves contain an assert hides it: `new Circle()` may then run
+Circle's static initializer, which writes `$assertionsDisabled`, so the branch is relevant
+anyway.) Fix in SWAT's `Relevance.py`: a call site with more than one callee is an implicit branch
+on its receiver; its result and its callees' global writes depend on the receiver, and the
+receiver is relevant once a callee may reach a target, end the program or run a relevant branch.
+Unit tests in `test_relevance` (three fail without it). Irrelevant branches on sv-benchmarks:
+1672 with and without it.
+
+Runs with both fixes (300 s, 32 workers, coverage):
+
+| suite, property | before | after | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261204_132614`: 1 false SAFE | `run_20261204_134144`: 0 | `receiver-reused-slot_false` found, `divisor-reused-slot_true` SAFE |
+| relevance-soundness | `run_20261204_132657`: 2 false SAFE | `run_20261204_134229`: 0 | `array-kind-`, `library-array-reused-slot_false` found; `library-array-reused-slot_true` UNKNOWN like its control |
+| sv-benchmarks valid-assert | `run_20261203_141743`: 1115 | `run_20261204_134310`: 1115 | none |
+| swat-benchmarks valid-assert | `run_20261203_143308`: 984 | `run_20261204_135840`: 1001 | only the new tasks (all `_false` found; `library-array*_true` UNKNOWN) |
+
+No SA desync in any of them.
 
 ## Timeline of design changes
 
@@ -1230,3 +1264,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-11-13 | Hand-written facts read by the extractor; loop-state matching across frames (call sites of callee heads) | `niklas/extractor-annotations` (both repos) | "Hand-written facts in the extractor", "Loop-state matching across frames" |
 | 2026-11-13 | `List.toArray(T[])` modelled, list element shadows kept in order | `niklas/executor-fixes` | "Hand-written facts on `real-tools`" |
 | 2026-11-27 | Merged values may leave their method: `TaintCheck` only rejects library calls, `Merger` undoes a summary where an ignored call drops its value; a diamond is flagged at its join | `niklas/dev` (both repos) | "Merged values that leave their method, 2026-11-27" |
+| 2026-12-04 | Reused local slots: the extractor splits locals and infers their types without changing statements; a call with several callees is a branch on its receiver in the relevance analysis | `niklas/dev` (both repos) | "Reused local slots, 2026-12-03" |

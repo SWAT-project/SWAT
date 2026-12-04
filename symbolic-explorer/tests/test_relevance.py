@@ -198,6 +198,90 @@ class RelevanceTest(unittest.TestCase):
         g.edge('hd', 'ae').edge('ae', 'ret')
         self.assertEqual(irrelevant(g.load()), set())
 
+    @staticmethod
+    def dispatch(circle, square, result=None, after=None):
+        """
+        r = b == 3 ? new Circle() : new Square(); x = r.area(); then `after` (default: return).
+        The call has two callees, so r decides which one runs. `circle` and `square` add a
+        callee's nodes (entry ce or se) and return its exits.
+        """
+        g = FactGraph()
+        g.at('v', dataflow=[(['l:b', 'g:input'], ['g:input'])])
+        g.at('bb', control=['l:b'])
+        g.at('rc', dataflow=[(['l:r'], [])])
+        g.at('rq', dataflow=[(['l:r'], [])])
+        g.at('cs', call={'args': [], 'base': ['l:r'], 'result': result})
+        g.at('rsite')
+        g.at('ret', exit=True)
+        g.edge('v', 'bb')
+        g.branch('bb', 'rq', 'rc')
+        g.edge('rc', 'cs').edge('rq', 'cs')
+        for entry, body in (('ce', circle), ('se', square)):
+            g.call('cs', entry, 'rsite', callee_exits=body(g))
+        if after is None:
+            g.edge('rsite', 'ret')
+        else:
+            after(g)
+        return g
+
+    @staticmethod
+    def returning(name, dataflow):
+        """A callee `name` (entry {name}e) with one statement, which then returns."""
+        def body(g):
+            g.at(f'{name}e', method=name, dataflow=dataflow)
+            g.at(f'{name}x', method=name, exit=True)
+            g.edge(f'{name}e', f'{name}x')
+            return [f'{name}x']
+        return body
+
+    @staticmethod
+    def assert_on(control):
+        """After the call: if (<control>) assert false."""
+        def after(g):
+            g.at('gx', control=control)
+            g.at('ae', assertion=True, dataflow=[(['l:e'], [])])
+            g.at('thr', dataflow=[(['g:exc'], ['l:e'])])
+            g.at('unc', chain=ASSERTION_CHAIN)
+            g.edge('rsite', 'gx')
+            g.branch('gx', 'ret', 'ae')
+            g.edge('ae', 'thr').edge('thr', 'unc', 'THROW')
+        return after
+
+    def test_a_receiver_that_decides_a_result_the_assert_reads_is_relevant(self):
+        # relevance-soundness/dispatch-result: Circle.area returns 1, Square.area 2, and the
+        # assert's guard reads the result.
+        g = self.dispatch(self.returning('c', [(['ret'], [])]), self.returning('s', [(['ret'], [])]),
+                          result='l:x', after=self.assert_on(['l:x'])).load()
+        self.assertEqual(irrelevant(g), set())
+        self.assertIn('main|l:r', _rel(g))
+
+    def test_a_receiver_that_decides_whether_a_callee_with_a_target_runs_is_relevant(self):
+        # sa-soundness/receiver-reused-slot: the assert is in Circle.area only.
+        def circle(g):
+            g.at('ce', method='c', assertion=True, dataflow=[(['l:e'], [])])
+            g.at('cthr', method='c', dataflow=[(['g:exc'], ['l:e'])])
+            g.at('cunc', method='c', chain=ASSERTION_CHAIN)
+            g.edge('ce', 'cthr').edge('cthr', 'cunc', 'THROW')
+            return []
+
+        def square(g):
+            g.at('se', method='s', exit=True)
+            return ['se']
+        g = self.dispatch(circle, square).load()
+        self.assertEqual(irrelevant(g), set())
+
+    def test_a_receiver_that_decides_a_callee_write_the_assert_reads_is_relevant(self):
+        # Only Circle.area writes the field the assert's guard reads.
+        g = self.dispatch(self.returning('c', [(['f:hit:int'], [])]), self.returning('s', [(['ret'], [])]),
+                          after=self.assert_on(['f:hit:int'])).load()
+        self.assertEqual(irrelevant(g), set())
+
+    def test_a_receiver_whose_callees_only_differ_in_unread_state_is_irrelevant(self):
+        log = [(['f:log:int'], ['f:log:int'])]
+        g = self.dispatch(self.returning('c', log), self.returning('s', log),
+                          after=self.assert_on(['l:b'])).load()
+        self.assertEqual(irrelevant(g), {'bb'})
+
     def test_without_facts_nothing_is_irrelevant(self):
         g = example()
         g.metadata.pop('dataflowFacts')
