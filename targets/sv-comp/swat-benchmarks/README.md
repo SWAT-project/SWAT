@@ -53,12 +53,15 @@ variant must not be SAFE).
 (slicing). `relevance` has the design example verbatim (`example`, `example-long`) and families over
 the loop length n in {10, 100, 1000} whose input-dependent branches cannot affect the assert
 (`assert-in-class`: the assertion in a nested class, whose static initializer must not make all
-library state relevant);
+library state relevant; `field-same-name`: the branches write a field of another class with the
+same name and type as the one the assert reads);
 `relevance-soundness` has SAFE/VIOLATION pairs where a wrong slice would hide a violation (writes
 through fields, arrays, aliases, callees, library objects, callbacks, static initializers; input
 reads; `assume`/`exit` and crashes inside a region; exceptions caught elsewhere); `library-array`: a library call that writes an array's elements, and
 `library-array-reused-slot`: the same with the array in a reused local slot; `array-kind-reused-slot`;
-`dispatch-result`: a branch that only picks the receiver of a later call). Some of them end
+`dispatch-result`: a branch that only picks the receiver of a later call; `field-inherited`,
+`field-inherited-static`: a field written and read through different classes of a hierarchy;
+`field-hidden`: a field hidden by a subclass's field of the same name). Some of them end
 the all-zero run early on purpose (`check_labels.py` accepts that).
 
 `loop-state`: hand-written VIOLATION tasks against loop-head state matching, each a case where a

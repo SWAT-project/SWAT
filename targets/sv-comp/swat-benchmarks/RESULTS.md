@@ -658,7 +658,9 @@ structure (nodes, edges, keys) is unchanged.
   branch's flag by (branch, variant of its frame), which follows from the call site on its stack;
   dedup and poisoning are unchanged. The general version (per-callee summaries mapping relevant
   outputs to relevant inputs and branches) is about a week.
-- The slice is also flow-insensitive, and javac's local slot reuse merges unrelated locals.
+- The slice is also flow-insensitive (apart from the locals the extractor splits, see "Reused
+  local slots, 2026-12-03"). Fields are by declaring class, name and type (see "Field locations
+  by declaring class, 2026-12-04"): all objects of a class share one location per field.
 - Poisoning for masked branches (callbacks, choice branches, static initializers) is conservative:
   it poisons every open region, also one that closed before the masked code ran but had no
   verified branch after it.
@@ -1244,6 +1246,54 @@ Runs with both fixes (300 s, 32 workers, coverage):
 
 No SA desync in any of them.
 
+## Field locations by declaring class, 2026-12-04
+
+Field locations were `f:<name>:<type>`: fields of unrelated classes with the same name and type
+were one location. They are now `f:<class>.<name>:<type>` by the class declaring the field
+(cfg-extraction `aeab061`, `FieldLocations`). javac names a field reference by the static type of
+the expression (`a3.x` with `x` declared in `A1` is `A3.x`, `Sub.s` with `s` declared in `Base` is
+`Sub.s`), so the class in the instruction is not enough; `FieldLocations` resolves each reference
+the way the JVM does (the class, its superinterfaces, its superclass) on the finished graph. If a
+reference cannot be resolved (a class missing from the view), all fields of its name and type
+fall back to `f:<name>:<type>`, so no two references to one field get different locations. A
+field hidden by a subclass's field of the same name is a location of its own. Spec: cfg-extraction
+`FieldLocationsSpec` (inherited, hidden, unrelated, static through a subclass, interface field,
+unresolved class; five of its seven tests fail with the old locations).
+
+Sweep over the 636 sv-benchmarks graphs (prepared classes) against the v0.3.3 graphs: node ids,
+edges and target points identical in all 636; the data-flow facts of 627 graphs differ, all only
+by the finer field locations (mapped back to name and type they are equal); in 194 graphs a name
+and type now belongs to fields of several classes (often `$assertionsDisabled`, one per class with
+an assert; `apachecli_eqchk`: `options`, `option`, `required`); no fallback. Irrelevant branches
+stay at 1672 of 8499 (valid-assert) and 2611 (no-runtime-exception): no branch changes, in
+these small programs the split fields are not what kept a branch relevant.
+
+New tasks: `relevance/field-same-name` (the loop's branches update `Log.count`, the assert's guard
+reads `Hits.count`) and the `relevance-soundness` pairs `field-inherited` (written through `A3`,
+read through `A1`), `field-inherited-static` (written as `Sub.s`, read as `Base.s`) and
+`field-hidden` (`Hiding.h` and `Base.h`; only the write in `Base`'s method reaches the guard).
+Rounds for `field-same-name`, v0.3.3 vs new:
+
+| n | SAFE | VIOLATION |
+|---|---|---|
+| 10 | 12 vs 2 | 4 vs 2 |
+| 100 | 102 vs 2 (96 s vs 6 s) | 19 vs 2 |
+| 1000 | TO (61 rounds) vs 2 (13 s) | TO (61 rounds) vs 2 (12 s) |
+
+Runs (300 s, 32 workers, coverage):
+
+| suite, property | base (v0.3.3) | new | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261204_134144`: 0 false SAFE | `run_20261204_150625`: 0 | none |
+| relevance-soundness | `run_20261204_150921`: 0 false SAFE | `run_20261204_150708`: 0 | none (the field pairs are right with both) |
+| relevance | `run_20261204_150956`: 36 of 38 | `run_20261204_150743`: 38 of 38 | `field-same-name_n1000` both found |
+| sv-benchmarks valid-assert | `run_20261204_134310`: 1115 | `run_20261204_151340`: 1115 | none |
+| swat-benchmarks valid-assert | `run_20261204_135840`: 1001 | `run_20261204_152906`: 1019 | only the new tasks (all right) |
+
+No SA desync in any of them (divergences and resync retries as in the base runs). Precheck gate:
+0 contradictions (432 no-runtime-exception and 3 valid-assert proofs; the precheck jar does not
+contain the changed classes).
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1265,3 +1315,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-11-13 | `List.toArray(T[])` modelled, list element shadows kept in order | `niklas/executor-fixes` | "Hand-written facts on `real-tools`" |
 | 2026-11-27 | Merged values may leave their method: `TaintCheck` only rejects library calls, `Merger` undoes a summary where an ignored call drops its value; a diamond is flagged at its join | `niklas/dev` (both repos) | "Merged values that leave their method, 2026-11-27" |
 | 2026-12-04 | Reused local slots: the extractor splits locals and infers their types without changing statements; a call with several callees is a branch on its receiver in the relevance analysis | `niklas/dev` (both repos) | "Reused local slots, 2026-12-03" |
+| 2026-12-04 | Field locations by declaring class, resolved like the JVM | `niklas/dev` (both repos) | "Field locations by declaring class, 2026-12-04" |

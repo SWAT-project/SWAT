@@ -114,6 +114,34 @@ public class Main {
     }
 }
 ''', ints([0, 1001])),
+    'field-same-name': ('''IMPORT
+// relevance/field-same-name: the loop's branches update a field of another class that has the
+// same name and type as the field the assert's guard reads. Field locations are by declaring
+// class, so the two are separate locations and the branches irrelevant.
+public class Main {
+    static class Log {
+        int count;
+    }
+
+    static class Hits {
+        int count;
+    }
+
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        Log log = new Log();
+        Hits hits = new Hits();
+        for (int i = 0; i < @N@; i++) {
+            if (i < val) {
+                log.count++;
+            }
+        }
+        if (hits.count == 0) {
+            if (@HIT(val)@) assert false;
+        }
+    }
+}
+''', ints([1001])),
     'assert-in-class': ('''IMPORT
 // relevance/assert-in-class: the loop only appends to a StringBuilder (library state); the assert
 // is in another class, whose static initializer javac gives a Class.desiredAssertionStatus() call.
@@ -710,6 +738,97 @@ public class Main {
     }
 }
 ''', ints([2, 1001])),
+    'field-inherited': ('''IMPORT
+// The region writes an inherited field through a subclass reference, the assert's guard reads it
+// through a superclass reference. javac names a field reference by the expression's static type
+// (A3.x, A1.x); both resolve to the field A1 declares, so they must be one location.
+public class Main {
+    static class A1 {
+        int x;
+    }
+
+    static class A2 extends A1 {
+    }
+
+    static class A3 extends A2 {
+    }
+
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        int b = Verifier.nondetInt();
+        A3 a3 = new A3();
+        A1 a1 = a3;
+        for (int i = 0; i < 10; i++) {
+            if (i == val) {
+                a3.x = 1;
+            }
+        }
+        if (a1.x == 1) {
+            if (@HIT(b)@) assert false;
+        }
+    }
+}
+''', ints([3, 1001])),
+    'field-inherited-static': ('''IMPORT
+// The region writes a static field through a subclass (Sub.s), the assert's guard reads it through
+// the declaring class (Base.s): one field, so one location.
+public class Main {
+    static class Base {
+        static int s;
+    }
+
+    static class Sub extends Base {
+    }
+
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        int b = Verifier.nondetInt();
+        for (int i = 0; i < 10; i++) {
+            if (i == val) {
+                Sub.s = 1;
+            }
+        }
+        if (Base.s == 1) {
+            if (@HIT(b)@) assert false;
+        }
+    }
+}
+''', ints([3, 1001])),
+    'field-hidden': ('''IMPORT
+// Hiding declares a field h that hides Base's h. The region writes Hiding's h through a Hiding
+// reference and Base's h in a method of Base; the assert's guard reads Base's h through a cast.
+// Only the write in Base's method reaches the guard.
+public class Main {
+    static class Base {
+        int h;
+
+        void mark() {
+            h = 1;
+        }
+    }
+
+    static class Hiding extends Base {
+        int h;
+    }
+
+    public static void main(String[] args) {
+        int val = Verifier.nondetInt();
+        int b = Verifier.nondetInt();
+        Hiding hd = new Hiding();
+        for (int i = 0; i < 10; i++) {
+            if (i < val) {
+                hd.h++;
+            }
+            if (i == val) {
+                hd.mark();
+            }
+        }
+        if (((Base) hd).h == 1) {
+            if (@HIT(b)@) assert false;
+        }
+    }
+}
+''', ints([3, 1001])),
 }
 
 

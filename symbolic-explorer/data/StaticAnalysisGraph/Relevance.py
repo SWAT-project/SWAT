@@ -16,8 +16,9 @@ the region with the same relevant state either way, and the rest runs the same.
 Over-approximations that keep this sound:
 
 * Locations come from the extractor's data-flow facts (cfg-extraction `DataflowFacts`): locals per
-  method, fields by name and type (no points-to analysis), array elements by element kind, global
-  state such as the input cursor and library state. The slice is flow- and context-insensitive.
+  method, fields by declaring class, name and type (no points-to analysis), array elements by
+  element kind, global state such as the input cursor and library state. The slice is flow- and
+  context-insensitive.
 * Post-dominance ignores paths that cannot end normally: an exception that no handler can catch
   harmfully (one that can reach a target, return normally, end the program or rethrow something
   harmful) ends the program with an uncaught exception, which SWAT reports, and which rules out
