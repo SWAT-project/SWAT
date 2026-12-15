@@ -306,6 +306,10 @@ public class Intrinsics {
     public static <T> T injectAssignmentGeneric(long uid, T value, String symbolicPrefix,
                                                 Function<String, T> parseFunction,
                                                 Type type){
+        if (assignments.isEmpty()) {
+            // No -Dswat.assignment.* given (e.g. the first run): every value stays as it is
+            return value;
+        }
         try{
             PrintBox printBox = new PrintBox(60, "Injecting assignment for " + type + " " + uid);
             String prefix = symbolicPrefix + "_";

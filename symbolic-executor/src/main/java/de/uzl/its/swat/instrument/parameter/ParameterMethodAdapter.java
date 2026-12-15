@@ -34,6 +34,9 @@ public class ParameterMethodAdapter extends AbstractMethodAdapter {
      */
     @Override
     public void visitCode() {
-        handleMethodParameters(access, ParameterTransformer.getPrintBox(), false);
+        // As in ANNOTATION mode, each parameter takes the explorer's value for it
+        // (-Dswat.assignment.<type>_<uid>) if one is given, so that the next run follows the solved
+        // branch; without one it keeps the value it was called with.
+        handleMethodParameters(access, ParameterTransformer.getPrintBox(), true);
     }
 }
