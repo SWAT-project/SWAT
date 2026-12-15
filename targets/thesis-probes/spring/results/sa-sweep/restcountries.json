@@ -1,0 +1,677 @@
+[
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getAllCountries",
+  "extract_s": 4.45,
+  "rc": 0,
+  "nodes": 19,
+  "edges": 20,
+  "methods": 5,
+  "assert_points": 0,
+  "rte_points": 2,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getCountries",
+  "extract_s": 4.65,
+  "rc": 0,
+  "nodes": 15,
+  "edges": 16,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 2,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByAlpha",
+  "extract_s": 4.77,
+  "rc": 0,
+  "nodes": 105,
+  "edges": 147,
+  "methods": 10,
+  "assert_points": 0,
+  "rte_points": 29,
+  "incomplete": 0,
+  "branches": 11,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 11,
+   "irrelevant": 11,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 11,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByAlphaList",
+  "extract_s": 4.7,
+  "rc": 0,
+  "nodes": 138,
+  "edges": 209,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 41,
+  "incomplete": 0,
+  "branches": 15,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 15,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 15,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByCurrency",
+  "extract_s": 4.64,
+  "rc": 0,
+  "nodes": 102,
+  "edges": 153,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 31,
+  "incomplete": 0,
+  "branches": 8,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 8,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 8,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByName",
+  "extract_s": 4.57,
+  "rc": 0,
+  "nodes": 176,
+  "edges": 287,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 65,
+  "incomplete": 0,
+  "branches": 14,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 14,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 14,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByCallingCode",
+  "extract_s": 4.53,
+  "rc": 0,
+  "nodes": 89,
+  "edges": 132,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 27,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByCapital",
+  "extract_s": 4.75,
+  "rc": 0,
+  "nodes": 94,
+  "edges": 139,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 27,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByRegion",
+  "extract_s": 4.69,
+  "rc": 0,
+  "nodes": 85,
+  "edges": 125,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 25,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getBySubregion",
+  "extract_s": 4.7,
+  "rc": 0,
+  "nodes": 85,
+  "edges": 125,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 25,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#getByLanguage",
+  "extract_s": 4.72,
+  "rc": 0,
+  "nodes": 85,
+  "edges": 129,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 29,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v1.rest.CountryRestV1#doPOST",
+  "extract_s": 4.48,
+  "rc": 0,
+  "nodes": 30,
+  "edges": 39,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 8,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getAllCountries",
+  "extract_s": 4.41,
+  "rc": 0,
+  "nodes": 78,
+  "edges": 105,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 24,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getCountries",
+  "extract_s": 4.4,
+  "rc": 0,
+  "nodes": 73,
+  "edges": 100,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 24,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByAlpha",
+  "extract_s": 4.51,
+  "rc": 0,
+  "nodes": 152,
+  "edges": 214,
+  "methods": 13,
+  "assert_points": 0,
+  "rte_points": 46,
+  "incomplete": 0,
+  "branches": 14,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 14,
+   "irrelevant": 14,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 14,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByAlphaList",
+  "extract_s": 4.67,
+  "rc": 0,
+  "nodes": 195,
+  "edges": 296,
+  "methods": 14,
+  "assert_points": 0,
+  "rte_points": 63,
+  "incomplete": 0,
+  "branches": 19,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 19,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 19,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCurrency",
+  "extract_s": 4.67,
+  "rc": 0,
+  "nodes": 166,
+  "edges": 252,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 55,
+  "incomplete": 0,
+  "branches": 13,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 13,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 13,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByName",
+  "extract_s": 4.62,
+  "rc": 0,
+  "nodes": 233,
+  "edges": 374,
+  "methods": 15,
+  "assert_points": 0,
+  "rte_points": 87,
+  "incomplete": 0,
+  "branches": 18,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 18,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 18,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCallingCode",
+  "extract_s": 4.7,
+  "rc": 0,
+  "nodes": 146,
+  "edges": 219,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 49,
+  "incomplete": 0,
+  "branches": 8,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 8,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 8,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCapital",
+  "extract_s": 4.54,
+  "rc": 0,
+  "nodes": 151,
+  "edges": 226,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 49,
+  "incomplete": 0,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegion",
+  "extract_s": 4.55,
+  "rc": 0,
+  "nodes": 142,
+  "edges": 212,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 47,
+  "incomplete": 0,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getBySubRegion",
+  "extract_s": 4.52,
+  "rc": 0,
+  "nodes": 142,
+  "edges": 212,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 47,
+  "incomplete": 0,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByLanguage",
+  "extract_s": 4.65,
+  "rc": 0,
+  "nodes": 174,
+  "edges": 271,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 66,
+  "incomplete": 0,
+  "branches": 13,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 13,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 13,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByDemonym",
+  "extract_s": 4.71,
+  "rc": 0,
+  "nodes": 144,
+  "edges": 216,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 49,
+  "incomplete": 0,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegionalBloc",
+  "extract_s": 3.65,
+  "rc": 0,
+  "nodes": 160,
+  "edges": 245,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 56,
+  "incomplete": 0,
+  "branches": 10,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 10,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 10,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.CountryRestV2#doPOST",
+  "extract_s": 3.63,
+  "rc": 0,
+  "nodes": 30,
+  "edges": 39,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 8,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "restcountries",
+  "endpoint": "eu.fayder.restcountries.v2.rest.StripeRest#contribute",
+  "extract_s": 3.54,
+  "rc": 0,
+  "nodes": 83,
+  "edges": 118,
+  "methods": 6,
+  "assert_points": 0,
+  "rte_points": 23,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ }
+]

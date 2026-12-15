@@ -1,0 +1,21 @@
+; Config of the vul4j tool as the probe used it (checkout only); export VUL4J_DATA=$PROBE_DIR/vul4j_data.
+; Fill in with: envsubst < vul4j_data/vul4j.ini.in > vul4j_data/vul4j.ini
+[VUL4J]
+VUL4J_GIT = ${PROBE_DIR}/vul4j
+DATASET_PATH =
+VUL4J_COMMITS_URL = https://github.com/tuhh-softsec/vul4j/commits/
+LOG_TO_FILE = 1
+FILE_LOG_LEVEL = INFO
+
+[DIRS]
+VUL4J_WORKDIR = VUL4J
+REPRODUCTION_DIR = ${PROBE_DIR}/vul4j_data/reproduction
+TEMP_CLONE_DIR = ${PROBE_DIR}/vul4j_data/clone
+
+[JAVA]
+JAVA_ARGS = -Xmx4g -Xms1g
+MVN_ARGS = -Xmx4g -Xms1g
+JAVA7_HOME = /usr/lib/jvm/java-8-openjdk-amd64
+JAVA8_HOME = /usr/lib/jvm/java-8-openjdk-amd64
+JAVA11_HOME = /usr/lib/jvm/java-17-openjdk-amd64
+JAVA16_HOME = /usr/lib/jvm/java-17-openjdk-amd64

@@ -12,6 +12,7 @@ import de.uzl.its.swat.common.exceptions.SWATException;
 import de.uzl.its.swat.common.exceptions.ThreadAlreadyDisabledException;
 import de.uzl.its.swat.common.logging.GlobalLogger;
 import de.uzl.its.swat.config.Config;
+import de.uzl.its.swat.instrument.svcomp.Verifier;
 import de.uzl.its.swat.solver.LocalSolver;
 import de.uzl.its.swat.common.Profile;
 import de.uzl.its.swat.symbolic.dispatcher.SymbolicInstructionDispatcher;
@@ -306,6 +307,10 @@ public class Intrinsics {
     public static <T> T injectAssignmentGeneric(long uid, T value, String symbolicPrefix,
                                                 Function<String, T> parseFunction,
                                                 Type type){
+        if (assignments.isEmpty()) {
+            // No -Dswat.assignment.* given (e.g. the first run): every value stays as it is
+            return value;
+        }
         try{
             PrintBox printBox = new PrintBox(60, "Injecting assignment for " + type + " " + uid);
             String prefix = symbolicPrefix + "_";
@@ -340,8 +345,12 @@ public class Intrinsics {
     // Overloads for String and primitive wrapper types.
 
     public static String injectAssignment(String value, long uid) {
+        // Escaped by the explorer as for Verifier.nondetString: a NUL or a lone surrogate cannot be
+        // passed on the command line, and other non-ASCII chars would depend on how the JVM decodes
+        // its arguments. A fresh object, as there: SWAT tracks Strings by identity, and
+        // unescape("") is the interned "".
         return injectAssignmentGeneric(uid, value, StringValue.getSymbolicPrefix(),
-                s -> s, Type.getType(String.class));
+                s -> new String(Verifier.unescape(s)), Type.getType(String.class));
     }
 
     public static int injectAssignment(int value, long uid) {
@@ -375,13 +384,15 @@ public class Intrinsics {
     }
 
     public static char injectAssignment(char value, long uid) {
+        // The explorer sends a char as its code, as for Verifier.nondetChar
         return injectAssignmentGeneric(uid, value, CharValue.getSymbolicPrefix(),
-                s -> s.charAt(0), Type.CHAR_TYPE);
+                s -> (char) Integer.parseInt(s), Type.CHAR_TYPE);
     }
 
     public static Character injectAssignment(Character value, long uid) {
+        // The explorer sends a char as its code, as for Verifier.nondetChar
         return injectAssignmentGeneric(uid, value, CharValue.getSymbolicPrefix(),
-                s -> s.charAt(0), Type.CHAR_TYPE);
+                s -> (char) Integer.parseInt(s), Type.CHAR_TYPE);
     }
 
     public static short injectAssignment(short value, long uid) {

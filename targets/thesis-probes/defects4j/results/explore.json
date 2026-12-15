@@ -1,0 +1,1152 @@
+{
+ "runs/Cli-32-nosa": {
+  "rounds": 6,
+  "violation_round": 6,
+  "violation_s": 16.2,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: -2147483640"
+  ],
+  "outcomes": {
+   "SEED-OK 5": 1,
+   "SEED-OK 1": 2,
+   "SEED-OK -1": 2,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.6,
+  "exec_s": 15.6,
+  "status": {
+   "SUCCESS": 6
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "",
+   "I_1": "1877302086",
+   "I_2": "270181570"
+  },
+  "fixed_outcome": "SEED-OK -2147483640",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: -2147483640",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 27,
+   "lost": 23,
+   "masked": 4
+  },
+  "wall_s": 17.5,
+  "verdict": "VIOLATION"
+ },
+ "runs/Cli-32-sa": {
+  "rounds": 6,
+  "violation_round": 6,
+  "violation_s": 24.6,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: -2147483640"
+  ],
+  "outcomes": {
+   "SEED-OK 5": 1,
+   "SEED-OK 1": 2,
+   "SEED-OK -1": 2,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.2,
+  "exec_s": 4.7,
+  "sa_s": 19.6,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 15,
+    "irrelevant": 1,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 19.635093668475747,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 6
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "",
+   "I_1": "1877302086",
+   "I_2": "270181570"
+  },
+  "fixed_outcome": "SEED-OK -2147483640",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: -2147483640",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 27,
+   "verified": 23,
+   "pruned_sides": 6,
+   "masked": 4
+  },
+  "wall_s": 25.3,
+  "verdict": "VIOLATION"
+ },
+ "runs/Cli-32-sard": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 22.4,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: index 4, length 4"
+  ],
+  "outcomes": {
+   "SEED-OK 5": 1,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.5,
+  "exec_s": 1.8,
+  "sa_s": 20.1,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 15,
+    "irrelevant": 1,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 20.114688143134117,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 2
+  },
+  "violation_inputs": {
+   "java/lang/String_0": " \uf6ff\uffff\uf77b",
+   "I_1": "3",
+   "I_2": "0"
+  },
+  "fixed_outcome": "SEED-OK 3",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.StringIndexOutOfBoundsException: index 4, length 4",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 22,
+   "verified": 18,
+   "pruned_sides": 2,
+   "masked": 4
+  },
+  "wall_s": 23.1,
+  "verdict": "VIOLATION"
+ },
+ "runs/Cli-32T-nosa": {
+  "rounds": 5,
+  "violation_round": 5,
+  "violation_s": 39.6,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "D4J-RESULT org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextMultiLine FAIL 198ms java.lang.StringIndexOutOfBoundsException: index 1, length 1"
+  ],
+  "outcomes": {
+   "D4J-RESULT org.apache.commons.cli.HelpFormatterTest": 5
+  },
+  "solver_s": 35.6,
+  "exec_s": 4.0,
+  "status": {
+   "SUCCESS": 3,
+   "ERROR": 2
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "\u7172",
+   "I_1": "-1",
+   "I_2": "1"
+  },
+  "fixed_outcome": "D4J-RESULT org.apache.commons.cli.HelpFormatterTest",
+  "fixed_oracle": false,
+  "buggy_detail": "D4J-RESULT org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextMultiLine FAIL 198ms java.lang.StringIndexOutOfBoundsException: index 1, length 1",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 8,
+   "lost": 8
+  },
+  "wall_s": 40.3,
+  "verdict": "VIOLATION"
+ },
+ "runs/Cli-32T-sard": {
+  "rounds": 5,
+  "violation_round": 5,
+  "violation_s": 45.5,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "D4J-RESULT org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextMultiLine FAIL 195ms java.lang.StringIndexOutOfBoundsException: index 1, length 1"
+  ],
+  "outcomes": {
+   "D4J-RESULT org.apache.commons.cli.HelpFormatterTest": 5
+  },
+  "solver_s": 35.6,
+  "exec_s": 3.8,
+  "sa_s": 6.2,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 15,
+    "irrelevant": 1,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 6.1518993396312,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 3,
+   "ERROR": 2
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "\u7172",
+   "I_1": "-1",
+   "I_2": "1"
+  },
+  "fixed_outcome": "D4J-RESULT org.apache.commons.cli.HelpFormatterTest",
+  "fixed_oracle": false,
+  "buggy_detail": "D4J-RESULT org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextMultiLine FAIL 195ms java.lang.StringIndexOutOfBoundsException: index 1, length 1",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 8,
+   "verified": 8,
+   "pruned_sides": 5
+  },
+  "wall_s": 46.2,
+  "verdict": "VIOLATION"
+ },
+ "runs/Gson-15-nosa": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 5.7,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "outcomes": {
+   "SEED-OK [1.5]": 1,
+   "SEED-EXC java.lang.IllegalArgumentException": 1
+  },
+  "solver_s": 0.1,
+  "exec_s": 5.6,
+  "status": {
+   "SUCCESS": 2
+  },
+  "violation_inputs": {
+   "D_3": "9221120237041090560"
+  },
+  "fixed_outcome": "SEED-OK [NaN]",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN",
+  "ctx_loss": true,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 8,
+   "lost": 8
+  },
+  "wall_s": 7.9,
+  "verdict": "VIOLATION"
+ },
+ "runs/Gson-15-sa": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 32.8,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "outcomes": {
+   "SEED-OK [1.5]": 1,
+   "SEED-EXC java.lang.IllegalArgumentException": 1
+  },
+  "solver_s": 0.0,
+  "exec_s": 1.4,
+  "sa_s": 31.4,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 34,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": true,
+    "iterations": 0
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 31.36691520176828,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 2
+  },
+  "violation_inputs": {
+   "D_3": "9221120237041090560"
+  },
+  "fixed_outcome": "SEED-OK [NaN]",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN",
+  "ctx_loss": true,
+  "prec_loss": false,
+  "sa_desyncs": 1,
+  "last_walk": {
+   "branches": 8,
+   "desyncs": 1,
+   "lost": 8
+  },
+  "wall_s": 33.4,
+  "verdict": "VIOLATION"
+ },
+ "runs/Gson-15-sard": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 30.3,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "outcomes": {
+   "SEED-OK [1.5]": 1,
+   "SEED-EXC java.lang.IllegalArgumentException": 1
+  },
+  "solver_s": 0.0,
+  "exec_s": 1.6,
+  "sa_s": 28.7,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 27,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": true,
+    "iterations": 0
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 28.669400479644537,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 2
+  },
+  "violation_inputs": {
+   "D_3": "9221120237041090560"
+  },
+  "fixed_outcome": "SEED-OK [NaN]",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN",
+  "ctx_loss": true,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 8,
+   "verified": 8,
+   "pruned_sides": 0
+  },
+  "wall_s": 31.0,
+  "verdict": "VIOLATION"
+ },
+ "runs/JacksonCore-5-nosa": {
+  "rounds": 6,
+  "violation_round": 6,
+  "violation_s": 13.4,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.NumberFormatException: For input string: \"4\ufffe\""
+  ],
+  "outcomes": {
+   "SEED-OK 1": 1,
+   "SEED-OK -1": 4,
+   "SEED-EXC java.lang.NumberFormatException": 1
+  },
+  "solver_s": 0.3,
+  "exec_s": 13.1,
+  "status": {
+   "SUCCESS": 6
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "4\ufffe"
+  },
+  "fixed_outcome": "SEED-OK -1",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.NumberFormatException: For input string: \"4\ufffe\"",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 16,
+   "lost": 14,
+   "masked": 2
+  },
+  "wall_s": 15.7,
+  "verdict": "VIOLATION"
+ },
+ "runs/JacksonCore-5-sa": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 23.3,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.NumberFormatException: For input string: \"6\ufffe\""
+  ],
+  "outcomes": {
+   "SEED-OK 1": 1,
+   "SEED-EXC java.lang.NumberFormatException": 1
+  },
+  "solver_s": 0.1,
+  "exec_s": 1.7,
+  "sa_s": 21.5,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 26,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 3
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 21.47932581230998,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 2
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "6\ufffe"
+  },
+  "fixed_outcome": "SEED-OK -1",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.NumberFormatException: For input string: \"6\ufffe\"",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 15,
+   "verified": 13,
+   "pruned_sides": 5,
+   "masked": 2
+  },
+  "wall_s": 24.0,
+  "verdict": "VIOLATION"
+ },
+ "runs/JacksonCore-5-sard": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 24.5,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.NumberFormatException: For input string: \"4\ufffe\""
+  ],
+  "outcomes": {
+   "SEED-OK 1": 1,
+   "SEED-EXC java.lang.NumberFormatException": 1
+  },
+  "solver_s": 0.1,
+  "exec_s": 1.7,
+  "sa_s": 22.7,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 26,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 3
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 22.706551983952522,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 2
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "4\ufffe"
+  },
+  "fixed_outcome": "SEED-OK -1",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.NumberFormatException: For input string: \"4\ufffe\"",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 15,
+   "verified": 13,
+   "pruned_sides": 5,
+   "masked": 2
+  },
+  "wall_s": 25.1,
+  "verdict": "VIOLATION"
+ },
+ "runs/Lang-51-nosa": {
+  "rounds": 26,
+  "violation_round": 26,
+  "violation_s": 32.9,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "outcomes": {
+   "SEED-OK true": 8,
+   "SEED-OK false": 17,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 1.1,
+  "exec_s": 31.8,
+  "status": {
+   "SUCCESS": 26
+  },
+  "violation_inputs": {
+   "java/lang/String_8": "TRU"
+  },
+  "fixed_outcome": "SEED-OK false",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: 3",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 81,
+   "masked": 35,
+   "lost": 46
+  },
+  "wall_s": 33.5,
+  "verdict": "VIOLATION"
+ },
+ "runs/Lang-51-sa": {
+  "rounds": 26,
+  "violation_round": 26,
+  "violation_s": 49.0,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "outcomes": {
+   "SEED-OK true": 8,
+   "SEED-OK false": 17,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.8,
+  "exec_s": 17.8,
+  "sa_s": 30.5,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 2,
+    "irrelevant": 1,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 30.46401988528669,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 26
+  },
+  "violation_inputs": {
+   "java/lang/String_8": "TRU"
+  },
+  "fixed_outcome": "SEED-OK false",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: 3",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 1,
+  "last_walk": {
+   "branches": 81,
+   "masked": 35,
+   "desyncs": 2,
+   "lost": 46
+  },
+  "wall_s": 49.6,
+  "verdict": "VIOLATION"
+ },
+ "runs/Lang-51-sard": {
+  "rounds": 26,
+  "violation_round": 26,
+  "violation_s": 54.1,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "outcomes": {
+   "SEED-OK true": 8,
+   "SEED-OK false": 17,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.8,
+  "exec_s": 17.8,
+  "sa_s": 35.5,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 2,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 35.471782717853785,
+   "adopted_at_round": 0
+  },
+  "status": {
+   "SUCCESS": 26
+  },
+  "violation_inputs": {
+   "java/lang/String_8": "TRU"
+  },
+  "fixed_outcome": "SEED-OK false",
+  "fixed_oracle": false,
+  "buggy_detail": "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: 3",
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 1,
+  "last_walk": {
+   "branches": 81,
+   "masked": 35,
+   "desyncs": 2,
+   "lost": 46
+  },
+  "wall_s": 54.7,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Cli-32-nosa": {
+  "rounds": 6,
+  "violation_round": 6,
+  "violation_s": 11.4,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: -2147483640"
+  ],
+  "outcomes": {
+   "SEED-OK 5": 1,
+   "SEED-OK 1": 2,
+   "SEED-OK -1": 2,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.6,
+  "exec_s": 10.9,
+  "violation_inputs": {
+   "java/lang/String_0": "",
+   "I_1": "1877302086",
+   "I_2": "270181570"
+  },
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 27,
+   "lost": 23,
+   "masked": 4
+  },
+  "wall_s": 11.4,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Cli-32-sa": {
+  "rounds": 6,
+  "violation_round": 6,
+  "violation_s": 21.2,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: String index out of range: -2147483640"
+  ],
+  "outcomes": {
+   "SEED-OK 5": 1,
+   "SEED-OK 1": 2,
+   "SEED-OK -1": 2,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.2,
+  "exec_s": 4.1,
+  "sa_s": 16.8,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 15,
+    "irrelevant": 1,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 16.804535975679755,
+   "adopted_at_round": 0
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "",
+   "I_1": "1877302086",
+   "I_2": "270181570"
+  },
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 27,
+   "verified": 23,
+   "pruned_sides": 6,
+   "masked": 4
+  },
+  "wall_s": 21.2,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Cli-32-sard": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 18.8,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException: index 4, length 4"
+  ],
+  "outcomes": {
+   "SEED-OK 5": 1,
+   "SEED-EXC java.lang.StringIndexOutOfBoundsException": 1
+  },
+  "solver_s": 0.5,
+  "exec_s": 1.5,
+  "sa_s": 16.8,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 15,
+    "irrelevant": 1,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 2
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 16.808381658047438,
+   "adopted_at_round": 0
+  },
+  "violation_inputs": {
+   "java/lang/String_0": " \uf6ff\uffff\uf77b",
+   "I_1": "3",
+   "I_2": "0"
+  },
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 22,
+   "verified": 18,
+   "pruned_sides": 2,
+   "masked": 4
+  },
+  "wall_s": 18.8,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Gson-15-nosa": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 3.7,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "outcomes": {
+   "SEED-OK [1.5]": 1,
+   "SEED-EXC java.lang.IllegalArgumentException": 1
+  },
+  "solver_s": 0.1,
+  "exec_s": 3.6,
+  "violation_inputs": {
+   "D_3": "9221120237041090560"
+  },
+  "ctx_loss": true,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 8,
+   "lost": 8
+  },
+  "wall_s": 3.7,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Gson-15-sa": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 30.9,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "outcomes": {
+   "SEED-OK [1.5]": 1,
+   "SEED-EXC java.lang.IllegalArgumentException": 1
+  },
+  "solver_s": 0.0,
+  "exec_s": 1.3,
+  "sa_s": 29.6,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 38,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": true,
+    "iterations": 0
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 29.580239495262504,
+   "adopted_at_round": 0
+  },
+  "violation_inputs": {
+   "D_3": "9221120237041090560"
+  },
+  "ctx_loss": true,
+  "prec_loss": false,
+  "sa_desyncs": 1,
+  "last_walk": {
+   "branches": 8,
+   "desyncs": 1,
+   "lost": 8
+  },
+  "wall_s": 30.9,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Gson-15-sard": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 26.1,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "outcomes": {
+   "SEED-OK [1.5]": 1,
+   "SEED-EXC java.lang.IllegalArgumentException": 1
+  },
+  "solver_s": 0.0,
+  "exec_s": 1.3,
+  "sa_s": 24.8,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 34,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": true,
+    "iterations": 0
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 24.75846917182207,
+   "adopted_at_round": 0
+  },
+  "violation_inputs": {
+   "D_3": "9221120237041090560"
+  },
+  "ctx_loss": true,
+  "prec_loss": false,
+  "sa_desyncs": 1,
+  "last_walk": {
+   "branches": 8,
+   "desyncs": 1,
+   "lost": 8
+  },
+  "wall_s": 26.1,
+  "verdict": "VIOLATION"
+ },
+ "runs1/JacksonCore-5-nosa": {
+  "rounds": 6,
+  "violation_round": 6,
+  "violation_s": 9.5,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.NumberFormatException: For input string: \"4\ufffe\""
+  ],
+  "outcomes": {
+   "SEED-OK 1": 1,
+   "SEED-OK -1": 3,
+   "none": 1,
+   "SEED-EXC java.lang.NumberFormatException": 1
+  },
+  "solver_s": 0.2,
+  "exec_s": 9.3,
+  "violation_inputs": {
+   "java/lang/String_0": "4\ufffe"
+  },
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 16,
+   "lost": 14,
+   "masked": 2
+  },
+  "wall_s": 9.5,
+  "verdict": "VIOLATION"
+ },
+ "runs1/JacksonCore-5-sa": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 17.8,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.NumberFormatException: For input string: \"6\ufffe\""
+  ],
+  "outcomes": {
+   "SEED-OK 1": 1,
+   "SEED-EXC java.lang.NumberFormatException": 1
+  },
+  "solver_s": 0.1,
+  "exec_s": 1.6,
+  "sa_s": 16.1,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 26,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 3
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 16.124342225492,
+   "adopted_at_round": 0
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "6\ufffe"
+  },
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 15,
+   "verified": 13,
+   "pruned_sides": 5,
+   "masked": 2
+  },
+  "wall_s": 17.8,
+  "verdict": "VIOLATION"
+ },
+ "runs1/JacksonCore-5-sard": {
+  "rounds": 2,
+  "violation_round": 2,
+  "violation_s": 17.8,
+  "no_trace_rounds": 0,
+  "oracle_hits": [
+   "SEED-EXC java.lang.NumberFormatException: For input string: \"4\ufffe\""
+  ],
+  "outcomes": {
+   "SEED-OK 1": 1,
+   "SEED-EXC java.lang.NumberFormatException": 1
+  },
+  "solver_s": 0.1,
+  "exec_s": 1.7,
+  "sa_s": 16.1,
+  "sa": {
+   "enabled": true,
+   "requested": true,
+   "property_supported": true,
+   "mode": "sequential",
+   "callback_targets": true,
+   "slicing": true,
+   "relevance": {
+    "branches": 26,
+    "irrelevant": 0,
+    "no_postdominator": 0,
+    "all_relevant": false,
+    "iterations": 3
+   },
+   "status": "loaded",
+   "failed": false,
+   "timed_out": false,
+   "cancelled": false,
+   "rejected_reason": null,
+   "disabled_reason": null,
+   "duration_s": 16.06940703652799,
+   "adopted_at_round": 0
+  },
+  "violation_inputs": {
+   "java/lang/String_0": "4\ufffe"
+  },
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 15,
+   "verified": 13,
+   "pruned_sides": 5,
+   "masked": 2
+  },
+  "wall_s": 17.8,
+  "verdict": "VIOLATION"
+ },
+ "runs1/Lang-51-nosa": {
+  "rounds": 40,
+  "violation_round": null,
+  "violation_s": null,
+  "no_trace_rounds": 0,
+  "oracle_hits": [],
+  "outcomes": {
+   "SEED-OK true": 20,
+   "SEED-OK false": 19,
+   "none": 1
+  },
+  "solver_s": 1.9,
+  "exec_s": 34.7,
+  "exhausted": true,
+  "ctx_loss": false,
+  "prec_loss": false,
+  "sa_desyncs": 0,
+  "last_walk": {
+   "branches": 75,
+   "masked": 34,
+   "lost": 41
+  },
+  "wall_s": 36.6,
+  "verdict": "SAFE"
+ }
+}

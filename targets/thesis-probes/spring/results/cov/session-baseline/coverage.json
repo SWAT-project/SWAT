@@ -1,0 +1,12 @@
+{
+ "sut": "session",
+ "label": "baseline",
+ "requests": 0,
+ "status_codes": {},
+ "line_covered": 34,
+ "lines": 159,
+ "line_pct": 21.4,
+ "branch_covered": 1,
+ "branches": 16,
+ "branch_pct": 6.2
+}

@@ -1,0 +1,116 @@
+[
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-additem-nosa",
+  "template": "PUT|/customer/cart|{\"productId\":\"<long_4>\",\"quantity\":\"<int_6>\"}",
+  "entry": "market.rest.CartRestController#addItem",
+  "mode": "nosa",
+  "time_limit": 120,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-additem-sa-nre",
+  "template": "PUT|/customer/cart|{\"productId\":\"<long_4>\",\"quantity\":\"<int_6>\"}",
+  "entry": "market.rest.CartRestController#addItem",
+  "mode": "sa-nre",
+  "time_limit": 120,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries-loops.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-callingcode-nosa-loops",
+  "template": "GET|/rest/v2/callingcode/<string_21>?fields=<string_22>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCallingCode",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries-loops.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-callingcode-sa-nre-loops",
+  "template": "GET|/rest/v2/callingcode/<string_21>?fields=<string_22>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCallingCode",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries-loops.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-region-nosa-loops",
+  "template": "GET|/rest/v2/region/<string_25>?fields=<string_26>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegion",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries-loops.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-region-sa-nre-loops",
+  "template": "GET|/rest/v2/region/<string_25>?fields=<string_26>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegion",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs-loops.cfg",
+  "label": "scs-pat-nosa-loops",
+  "template": "GET|/api/pat/<string_18>/<string_19>",
+  "entry": "org.restscs.ScsRest#pat",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs-loops.cfg",
+  "label": "scs-pat-sa-nre-loops",
+  "template": "GET|/api/pat/<string_18>/<string_19>",
+  "entry": "org.restscs.ScsRest#pat",
+  "mode": "sa-nre",
+  "time_limit": 150
+ }
+]

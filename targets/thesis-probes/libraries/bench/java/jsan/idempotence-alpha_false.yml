@@ -1,0 +1,11 @@
+format_version: '2.0'
+input_files:
+  - ../common/
+  - ../libs/jazzer-api/
+  - ../libs/jsan-1.2.2/
+  - idempotence-alpha_false/
+properties:
+  - property_file: ../properties/valid-assert.prp
+    expected_verdict: false
+options:
+  language: Java

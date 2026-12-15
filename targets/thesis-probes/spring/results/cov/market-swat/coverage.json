@@ -1,0 +1,15 @@
+{
+ "sut": "market",
+ "label": "swat",
+ "requests": 9,
+ "status_codes": {
+  "200": 3,
+  "404": 6
+ },
+ "line_covered": 329,
+ "lines": 1583,
+ "line_pct": 20.8,
+ "branch_covered": 7,
+ "branches": 418,
+ "branch_pct": 1.7
+}

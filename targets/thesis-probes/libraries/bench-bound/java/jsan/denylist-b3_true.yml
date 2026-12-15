@@ -1,0 +1,11 @@
+format_version: '2.0'
+input_files:
+  - ../common/
+  - ../libs/jazzer-api/
+  - ../libs/jsan-1.2.2/
+  - denylist-b3_true/
+properties:
+  - property_file: ../properties/valid-assert.prp
+    expected_verdict: true
+options:
+  language: Java

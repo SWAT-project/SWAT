@@ -1,0 +1,242 @@
+Spring probe: the probe's own patch to SWAT, for reference (base: dev b59eae8 with niklas/dev of
+2026-11-24 merged). It does not apply to this branch as is. Parts of it are now commits on this
+branch (see ../README.md, "Local patches"): JAX-RS endpoint detection in SpringEndpointTransformer,
+the path-segment input domain with URL quoting, and "no trace rules out SAFE" in HTTPDriver.
+What is not on the branch:
+- the no-runtime-exception oracle (is_target_violation with a status argument: a non-Error
+  throwable that escaped the endpoint and got a 5xx response is a violation);
+- the observability fields in http_stats.json: escaped (record_escaped), tree (tree_coverage),
+  context_loss_sources, missing_invocations, execution_errors, no_trace, domain_resolves.
+scripts/tables.py and the README tables read these fields.
+
+diff --git a/symbolic-executor/src/main/java/de/uzl/its/swat/instrument/springendpoint/SpringEndpointTransformer.java b/symbolic-executor/src/main/java/de/uzl/its/swat/instrument/springendpoint/SpringEndpointTransformer.java
+index c8c363c..395f29a 100644
+--- a/symbolic-executor/src/main/java/de/uzl/its/swat/instrument/springendpoint/SpringEndpointTransformer.java
++++ b/symbolic-executor/src/main/java/de/uzl/its/swat/instrument/springendpoint/SpringEndpointTransformer.java
+@@ -57,7 +57,21 @@ public class SpringEndpointTransformer implements ClassFileTransformer {
+                 || desc.equals("Lorg/springframework/web/bind/annotation/PostMapping;")
+                 || desc.equals("Lorg/springframework/web/bind/annotation/DeleteMapping;")
+                 || desc.equals("Lorg/springframework/web/bind/annotation/GetMapping;")
+-                || desc.equals("Lorg/springframework/web/bind/annotation/PutMapping;");
++                || desc.equals("Lorg/springframework/web/bind/annotation/PutMapping;")
++                || desc.equals("Lorg/springframework/web/bind/annotation/PatchMapping;")
++                || isJaxRsMethodAnnotation(desc);
++    }
++
++    // thesis probe (web): JAX-RS resource methods (Jersey/RESTEasy inside Spring Boot, e.g. EMB's
++    // features-service, restcountries, scout-api). The jakarta prefix is built at run time so that
++    // the shadow jar's relocation of 'jakarta' does not rewrite it.
++    private static final String JAKARTA_RS = "L" + "jak" + "arta/ws/rs/";
++    private static final Set<String> JAXRS_METHODS = Set.of("GET;", "POST;", "PUT;", "DELETE;", "PATCH;", "HEAD;");
++
++    static boolean isJaxRsMethodAnnotation(String desc) {
++        String rest = desc.startsWith("Ljavax/ws/rs/") ? desc.substring("Ljavax/ws/rs/".length())
++                : desc.startsWith(JAKARTA_RS) ? desc.substring(JAKARTA_RS.length()) : null;
++        return rest != null && JAXRS_METHODS.contains(rest);
+     }
+ 
+ 
+@@ -107,6 +121,19 @@ public class SpringEndpointTransformer implements ClassFileTransformer {
+                     }
+                 }
+             }
++            // thesis probe (web): a JAX-RS resource (or sub-resource) has no Controller annotation
++            if (!restController && cn.methods != null) {
++                for (MethodNode mn : cn.methods) {
++                    if (mn.visibleAnnotations == null) continue;
++                    for (AnnotationNode an : mn.visibleAnnotations) {
++                        if (isJaxRsMethodAnnotation(an.desc)) {
++                            restController = true;
++                            break;
++                        }
++                    }
++                    if (restController) break;
++                }
++            }
+             if (!restController) {
+                 return null;
+             }
+diff --git a/symbolic-explorer/driver/HTTPDriver.py b/symbolic-explorer/driver/HTTPDriver.py
+index 9d2234e..1b9a902 100644
+--- a/symbolic-explorer/driver/HTTPDriver.py
++++ b/symbolic-explorer/driver/HTTPDriver.py
+@@ -156,11 +156,16 @@ class HTTPDriver:
+             if type_str not in type_mapping:
+                 raise ValueError(f"Unsupported type '{type_str}' in URL template")
+ 
++            placeholder = f'<{type_str}_{idx}>'
++            query_start = self.url_template.find('?')
+             variables.append({
+                 'type': type_mapping[type_str],
+                 'index': idx,
+-                'placeholder': f'<{type_str}_{idx}>',
+-                'source': 'url'
++                'placeholder': placeholder,
++                'source': 'url',
++                # thesis probe (web): a path segment cannot be empty or hold '/' (Spring never maps
++                # such a request to the endpoint), see input_domain
++                'in_path': query_start < 0 or self.url_template.find(placeholder) < query_start,
+             })
+ 
+         logger.info(f'[HTTP DRIVER] Parsed {len(variables)} variables from URL template')
+@@ -434,8 +439,8 @@ class HTTPDriver:
+ 
+                 # Convert value to string format appropriate for URL
+                 if var['type'] == DataTypes.STRING:
+-                    # URL encode string values
+-                    value = urllib.parse.quote(str(value))
++                    # URL encode string values (thesis probe: also '/', which would split a path segment)
++                    value = urllib.parse.quote(str(value), safe='')
+                 else:
+                     value = str(value)
+ 
+@@ -677,16 +682,42 @@ class HTTPDriver:
+         self.last_trace_id = witness.get('trace_id')
+         return True, witness.get('violation')
+ 
+-    def is_target_violation(self, violation: dict | None) -> bool:
+-        """Whether the escaped throwable violates the checked property (only valid-assert so far)."""
+-        return violation is not None and violation.get('throwable') == 'java.lang.AssertionError'
++    def is_target_violation(self, violation: dict | None, status: 'ExecutionStatus | None' = None) -> bool:
++        """Whether the escaped throwable violates the checked property. valid-assert: an
++        AssertionError. no-runtime-exception (thesis probe, web): a throwable other than an Error
++        escaped the endpoint and the response is a server error (5xx), i.e. Spring did not map it
++        to another status (@ExceptionHandler, @ResponseStatus, ResponseStatusException)."""
++        if violation is None:
++            return False
++        throwable = violation.get('throwable') or ''
++        if throwable == 'java.lang.AssertionError':
++            return True
++        if os.path.basename(getattr(self.args, 'property', '') or '') == 'no-runtime-exception.prp':
++            return status == ExecutionStatus.ERROR and not throwable.endswith('Error')
++        return False
++
++    def record_escaped(self, violation: dict | None, status: 'ExecutionStatus') -> None:
++        """thesis probe (web): counts the throwables that escaped the endpoint, by class, top
++        application frame and whether the response was a 5xx."""
++        if violation is None:
++            return
++        frames = violation.get('frames') or [{}]
++        key = f"{violation.get('throwable')}@{frames[0].get('className')}:{frames[0].get('line')}|{'5xx' if status == ExecutionStatus.ERROR else 'non-5xx'}"
++        escaped = self.stats.setdefault('escaped', {})
++        escaped[key] = escaped.get(key, 0) + 1
+ 
+     def determine_next_step(self, status: ExecutionStatus, response: Dict) -> Action:
+         """Determines the next step based on the HTTP response and the trace it produced."""
+         new_trace, violation = self.new_trace_violation()
++        if status == ExecutionStatus.SUCCESS and not new_trace:
++            # thesis probe (web): the request never reached the endpoint (e.g. 404/401/400 from
++            # Spring's routing, conversion or security), so the branch it was solved for is not covered
++            self.stats['no_trace'] = self.stats.get('no_trace', 0) + 1
++            logger.info(f'[HTTP DRIVER] No trace for this request (status {response.get("status_code")}): the endpoint was not reached')
+         if status in (ExecutionStatus.SUCCESS, ExecutionStatus.ERROR):
+             response_text = response.get('text', '')
+-            if self.is_target_violation(violation) or 'java.lang.AssertionError' in response_text:
++            self.record_escaped(violation, status)
++            if self.is_target_violation(violation, status) or 'java.lang.AssertionError' in response_text:
+                 frames = (violation or {}).get('frames') or [{}]
+                 logger.info(f'[HTTP DRIVER] Assertion violation detected (at {frames[0].get("className")}:{frames[0].get("line")})')
+                 self.record_violation()
+@@ -737,11 +768,12 @@ class HTTPDriver:
+                 break
+             sat, sol = StrategyService.solve_branch(branch)
+             self.stats['solver_calls'] += 1
+-            if sat == SATResult.SAT and self.has_surrogate(sol):
++            if sat == SATResult.SAT and (self.has_surrogate(sol) or self.outside_domain(sol)):
+                 # Rarely needed, and UNSAT under the restriction says nothing about the branch, so
+                 # it is not recorded: the branch would be re-solved in every round.
+-                sat, sol = StrategyService.solve_branch(branch, extra_exprs=self.sendable_strings(branch))
++                sat, sol = StrategyService.solve_branch(branch, extra_exprs=self.sendable_strings(branch) + self.input_domain())
+                 self.stats['solver_calls'] += 1
++                self.stats['domain_resolves'] = self.stats.get('domain_resolves', 0) + 1
+             if sat == SATResult.SAT:
+                 break
+             if sat != SATResult.UNSAT:
+@@ -793,6 +825,32 @@ class HTTPDriver:
+                  or i.name.startswith('List_') and DataTypes.STRING.value in i.name}
+         return [z3.InRe(z3.String(name, ctx=ctx), no_surrogates) for name in sorted(names)]
+ 
++    def path_string_inputs(self) -> list[str]:
++        return [f'{DataTypes.STRING.value}_{v["index"]}' for v in self.parsed_url_vars
++                if v['type'] == DataTypes.STRING and v.get('in_path')]
++
++    def outside_domain(self, sol: dict) -> bool:
++        """thesis probe (web): whether a string in a path segment is empty or holds '/', '\\' or ';'
++        (or is '.' or '..'): Spring would not route such a request to the endpoint."""
++        for name in self.path_string_inputs():
++            v = (sol.get(name) or {}).get('plain_value')
++            if z3.is_expr(v) and z3.is_string_value(v):
++                text = v.as_string()
++                if text in ('', '.', '..') or any(c in text for c in '/\\;'):
++                    return True
++        return False
++
++    def input_domain(self) -> list:
++        """thesis probe (web): the restriction of outside_domain as solver constraints."""
++        from solver.ConstraintCache import get_constraint_cache
++        ctx = get_constraint_cache().shared_context
++        exprs = []
++        for name in self.path_string_inputs():
++            s = z3.String(name, ctx=ctx)
++            exprs += [z3.Length(s) > 0, s != z3.StringVal('.', ctx=ctx), s != z3.StringVal('..', ctx=ctx)]
++            exprs += [z3.Not(z3.Contains(s, z3.StringVal(c, ctx=ctx))) for c in '/\\;']
++        return exprs
++
+     @staticmethod
+     def has_surrogate(sol: dict) -> bool:
+         """Whether a string of the solution holds a UTF-16 surrogate, see sendable_strings."""
+@@ -823,6 +881,9 @@ class HTTPDriver:
+         if verdict != Verdict.SAFE or self.endpoint_id is None:
+             return verdict
+         tree = Database.instance().get_tree(self.endpoint_id)
++        if self.stats.get('no_trace'):
++            logger.warning(f'[HTTP DRIVER] {self.stats["no_trace"]} request(s) did not reach the endpoint')
++            return Verdict.UNKNOWN
+         if any(e.get('kind') == 'sa_desync' for e in tree.execution_errors):
+             logger.warning(f'[HTTP DRIVER] The SA walk fell out of step with the execution (see [DFS] SA desync)')
+             return Verdict.UNKNOWN
+@@ -840,9 +901,44 @@ class HTTPDriver:
+             self.stats['last_walk'] = dict(StrategyService.walk_stats)  # see DFS.describe_walk
+             self.stats['symbolic_context_loss'] = tree.symbolic_context_loss
+             self.stats['symbolic_precision_loss'] = tree.symbolic_precision_loss
++            # thesis probe (web): coverage of the tree and the context-loss sources
++            try:
++                self.stats['tree'] = self.tree_coverage(tree)
++                self.stats['context_loss_sources'] = sorted(
++                    f"{m['owner']}.{m['name']}{m['desc']} x{m['count']}"
++                    for m in tree.missing_invocations.values() if m['context_loss'])
++                self.stats['missing_invocations'] = len(tree.missing_invocations)
++                self.stats['execution_errors'] = tree.execution_errors[:20]
++            except Exception as e:  # observability only
++                self.stats['probe_stats_error'] = repr(e)
+         with open(os.path.join(self.args.logdir, 'http_stats.json'), 'w') as f:
+             json.dump(self.stats, f, indent=2)
+ 
++    @staticmethod
++    def tree_coverage(tree) -> dict:
++        """thesis probe (web): branch nodes of the tree, and the distinct branch sites (iid without
++        the loop count) and (site, side) pairs that some explored path covered."""
++        from data.BinaryExecutionTree.Node import Node
++        nodes = symbolic = 0
++        sites, sides = set(), set()
++        stack = [tree.root]
++        while stack:
++            n = stack.pop()
++            if not isinstance(n, Node):
++                continue
++            stack += [n.branched, n.skipped]
++            if n.kind == 'Special':
++                continue
++            nodes += 1
++            symbolic += 0 if getattr(n, 'concrete_only', False) else 1
++            site = n.id & ((1 << 58) - 1)
++            sites.add(site)
++            if n.branched is not None:
++                sides.add((site, True))
++            if n.skipped is not None:
++                sides.add((site, False))
++        return {'nodes': nodes, 'symbolic_nodes': symbolic, 'branch_sites': len(sites), 'covered_sides': len(sides)}
++
+     def exec(self):
+         """Runs the symbolic execution using HTTP requests."""
+         logger.info(f'[HTTP DRIVER] Beginning HTTP symbolic execution')

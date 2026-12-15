@@ -1,0 +1,29 @@
+[
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs-loops.cfg",
+  "label": "ncs-fisher-nosa-loops",
+  "template": "GET|/api/fisher/<int_7>/<int_8>/<double_9>",
+  "entry": "org.restncs.NcsRest#fisher",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs-loops.cfg",
+  "label": "ncs-gammq-nosa-loops",
+  "template": "GET|/api/gammq/<double_10>/<double_11>",
+  "entry": "org.restncs.NcsRest#gammq",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs-loops.cfg",
+  "label": "ncs-remainder-nosa-loops",
+  "template": "GET|/api/remainder/<int_12>/<int_13>",
+  "entry": "org.restncs.NcsRest#remainder",
+  "mode": "nosa",
+  "time_limit": 150
+ }
+]

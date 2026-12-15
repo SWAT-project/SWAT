@@ -1,0 +1,482 @@
+{
+ "VUL4J-1": {
+  "include": "com/alibaba/fastjson",
+  "sym": "com/alibaba/fastjson/JSON:parseObject"
+ },
+ "VUL4J-3": {
+  "include": "org/apache/camel",
+  "sym": null,
+  "c_na": "input is an XML document (StreamSource/Exchange body: Object)",
+  "jaxb": true,
+  "workaround": "JAXB jars on the classpath (JDK 17 has no javax.xml.bind)"
+ },
+ "VUL4J-5": {
+  "include": "org/apache/commons/compress",
+  "sym": null,
+  "c_na": "input is an archive (File/stream); entry name only reachable through a harness"
+ },
+ "VUL4J-9": {
+  "include": "org/apache/commons/configuration2",
+  "sym": null,
+  "c_na": "input is a YAML stream (Reader/InputStream)"
+ },
+ "VUL4J-10": {
+  "include": "org/apache/commons/fileupload",
+  "sym": null,
+  "c_na": "input is a java.io.File repository inside a serialized object"
+ },
+ "VUL4J-13": {
+  "include": "org/apache/commons/imaging",
+  "sym": null,
+  "c_na": "input is an image file (InputStream)"
+ },
+ "VUL4J-14": {
+  "include": "org/apache/commons/io",
+  "sym": "org/apache/commons/io/FilenameUtils:getPrefixLength"
+ },
+ "VUL4J-17": {
+  "include": "org/apache/http",
+  "sym": "org/apache/http/client/utils/URIBuilder:normalizePath"
+ },
+ "VUL4J-18": {
+  "include": "org/apache/wiki",
+  "sym": null,
+  "c_na": "input is an HttpServletRequest (mock object)",
+  "fw": "junit5",
+  "j5console": "1.4.0"
+ },
+ "VUL4J-20": {
+  "include": "org/apache/pdfbox",
+  "sym": null,
+  "c_na": "input is a PDF file"
+ },
+ "VUL4J-21": {
+  "include": "org/apache/xml/security",
+  "sym": null,
+  "c_na": "input is a signed XML document (stream)",
+  "jaxb": true,
+  "workaround": "JAXB jars on the classpath (JDK 17 has no javax.xml.bind)"
+ },
+ "VUL4J-22": {
+  "include": "org/apache/shiro",
+  "sym": null,
+  "c_na": "input is an HttpServletRequest (EasyMock)"
+ },
+ "VUL4J-25": {
+  "include": "org/apache/sling/xss",
+  "sym": "org/apache/sling/xss/impl/XSSAPIImpl:getValidHref",
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED"
+  ],
+  "workaround": "12 --add-opens (PowerMock on JDK 17)"
+ },
+ "VUL4J-26": {
+  "include": "com/opensymphony/xwork2:org/apache/struts2",
+  "sym": null,
+  "c_na": "validated value is an Object field read through OGNL; check is a JDK regex"
+ },
+ "VUL4J-36": {
+  "include": "org/apache/tika",
+  "sym": "org/apache/tika/parser/iptc/IptcAnpaParser:parseBody"
+ },
+ "VUL4J-38": {
+  "include": "org/jasig/cas/client",
+  "sym": "org/jasig/cas/client/validation/AbstractUrlBasedTicketValidator:constructValidationUrl"
+ },
+ "VUL4J-41": {
+  "include": "org/codehaus/plexus/archiver",
+  "sym": "org/codehaus/plexus/archiver/AbstractUnArchiver:extractFile"
+ },
+ "VUL4J-42": {
+  "include": "org/codehaus/plexus/util",
+  "sym": "org/codehaus/plexus/util/cli/shell/Shell:getRawCommandLine"
+ },
+ "VUL4J-43": {
+  "include": "org/eclipse/rdf4j",
+  "sym": null,
+  "c_na": "input is a ZipFile/ZipEntry (objects); harness needed"
+ },
+ "VUL4J-44": {
+  "include": "org/owasp/esapi",
+  "sym": "org/owasp/esapi/codecs/PercentCodec:encodeCharacter",
+  "tests": [
+   "org.owasp.esapi.codecs.CodecImmunityTest#testImmuneEncode[PercentCodec"
+  ]
+ },
+ "VUL4J-45": {
+  "include": "org/esigate",
+  "sym": null,
+  "c_na": "input is an XSLT template stream"
+ },
+ "VUL4J-47": {
+  "include": "com/fasterxml/jackson/dataformat/xml",
+  "sym": "com/fasterxml/jackson/dataformat/xml/XmlFactory:createParser"
+ },
+ "VUL4J-48": {
+  "include": "org/primeframework/jwt",
+  "sym": "org/primeframework/jwt/JWTDecoder:decode",
+  "fw": "testng"
+ },
+ "VUL4J-50": {
+  "include": "net/bull/javamelody",
+  "sym": "net/bull/javamelody/HtmlSessionInformationsReport:writeSession"
+ },
+ "VUL4J-59": {
+  "include": "org/jsoup",
+  "sym": "org/jsoup/Jsoup:parse"
+ },
+ "VUL4J-60": {
+  "include": "org/owasp/validator",
+  "sym": "org/owasp/validator/html/AntiSamy:scan"
+ },
+ "VUL4J-64": {
+  "include": "com/google/refine",
+  "sym": null,
+  "c_na": "input is an XML stream",
+  "fw": "testng",
+  "note": "OpenRefine's build (./refine, ant) does not give a Maven test classpath with TestNG; not run"
+ },
+ "VUL4J-66": {
+  "include": "org/jboss/resteasy",
+  "sym": "org/jboss/resteasy/plugins/delegates/MediaTypeHeaderDelegate:parse",
+  "note": "built (vuln build 2011 s); the unit-tests module test classpath could not be resolved (arquillian-utils 4.6.0-SNAPSHOT descriptor), not run"
+ },
+ "VUL4J-67": {
+  "include": "org/springframework/data",
+  "sym": "org/springframework/data/mapping/PropertyPath:from"
+ },
+ "VUL4J-68": {
+  "include": "org/springframework/data/rest",
+  "sym": null,
+  "c_na": "path is a field of a PatchOperation object, evaluated by SpEL"
+ },
+ "VUL4J-71": {
+  "include": "org/springframework/util",
+  "sym": null,
+  "c_na": "weak randomness (Random vs SecureRandom), no input"
+ },
+ "VUL4J-75": {
+  "include": "org/springframework/security/oauth2",
+  "sym": null,
+  "c_na": "template is a constructor argument, rendered from a Map by SpEL"
+ },
+ "VUL4J-76": {
+  "include": "retrofit2",
+  "sym": "retrofit2/RequestBuilder:addPathParam"
+ },
+ "VUL4J-77": {
+  "include": "io/swagger",
+  "sym": "io/swagger/parser/util/DeserializationUtils:readYamlTree",
+  "fw": "testng"
+ },
+ "VUL4J-78": {
+  "include": "com/thoughtworks/xstream",
+  "sym": "com/thoughtworks/xstream/XStream:fromXML",
+  "tests": [
+   "com.thoughtworks.acceptance.SecurityVulnerabilityTest"
+  ],
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "workaround": "23 --add-opens (XStream reflection on JDK 17)",
+  "bsym": "com/thoughtworks/acceptance/SecurityVulnerabilityTest:testCannotInjectEventHandlerWithUnconfiguredSecurityFramework"
+ },
+ "VUL4J-79": {
+  "include": "org/zeroturnaround/zip",
+  "sym": null,
+  "c_na": "input is a zip file; entry names only through a harness"
+ },
+ "VUL4J-8": {
+  "include": "org/apache/commons/compress",
+  "sym": "org/apache/commons/compress/archivers/zip/NioZipEncoding:encode"
+ },
+ "VUL4J-11": {
+  "include": "org/apache/commons/fileupload",
+  "sym": "org/apache/commons/fileupload/MultipartStream:<init>"
+ },
+ "VUL4J-23": {
+  "include": "org/apache/sling/xss",
+  "sym": "org/apache/sling/xss/impl/XSSAPIImpl:encodeForJSString",
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-24": {
+  "include": "org/apache/sling/xss",
+  "sym": "org/apache/sling/xss/impl/XSSAPIImpl:getValidXML",
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-31": {
+  "include": "org/apache/struts2:com/opensymphony/xwork2",
+  "sym": "org/apache/struts2/dispatcher/mapper/DefaultActionMapper:cleanupActionName"
+ },
+ "VUL4J-32": {
+  "include": "com/opensymphony/xwork2:org/apache/struts2",
+  "sym": "com/opensymphony/xwork2/security/DefaultExcludedPatternsChecker:isExcluded"
+ },
+ "VUL4J-33": {
+  "include": "com/opensymphony/xwork2:org/apache/struts2",
+  "sym": "com/opensymphony/xwork2/ognl/OgnlUtil:compileAndExecute"
+ },
+ "VUL4J-63": {
+  "include": "org/onosproject/ovsdb",
+  "sym": "org/onosproject/ovsdb/rfc/utils/VersionUtil:versionCompare",
+  "note": "built at the very end (676 s)"
+ },
+ "VUL4J-70": {
+  "include": "org/springframework/http",
+  "sym": "org/springframework/http/HttpRange:parseRanges"
+ },
+ "VUL4J-73": {
+  "include": "org/springframework/security",
+  "sym": "org/springframework/security/authentication/encoding/PlaintextPasswordEncoder:isPasswordValid"
+ },
+ "VUL4J-46": {
+  "include": "com/fasterxml/jackson/dataformat/xml",
+  "sym": "com/fasterxml/jackson/dataformat/xml/XmlFactory:createParser"
+ },
+ "VUL4J-49": {
+  "include": "org/primeframework/jwt",
+  "sym": "org/primeframework/jwt/JWTDecoder:decode"
+ },
+ "VUL4J-15": {
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-52": {
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-54": {
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-56": {
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-58": {
+  "jvm": [
+   "--add-opens=java.base/java.lang=ALL-UNNAMED",
+   "--add-opens=java.base/java.util=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+   "--add-opens=java.base/java.text=ALL-UNNAMED",
+   "--add-opens=java.base/java.io=ALL-UNNAMED",
+   "--add-opens=java.base/java.net=ALL-UNNAMED",
+   "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.beans=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+   "--add-opens=java.base/java.security=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+   "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.util.regex=ALL-UNNAMED",
+   "--add-opens=java.sql/java.sql=ALL-UNNAMED",
+   "--add-opens=java.base/java.time=ALL-UNNAMED",
+   "--add-opens=java.base/java.math=ALL-UNNAMED",
+   "--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED",
+   "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+   "--add-opens=java.base/java.nio.charset=ALL-UNNAMED",
+   "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED"
+  ],
+  "jaxb": true,
+  "workaround": "23 --add-opens + JAXB jars"
+ },
+ "VUL4J-72": {
+  "note": "built after applying Vul4J all.patch; Gradle test classpath not resolved (asciidoctor plugin in docs project), not run"
+ },
+ "VUL4J-61": {
+  "note": "built; Gradle test classpath step failed (wrapper/init-script incompatibility), not run"
+ },
+ "VUL4J-65": {
+  "note": "as 64"
+ },
+ "VUL4J-29": {
+  "note": "dataset lists failing module xwork-core, but the PoV class is in core; not run"
+ },
+ "VUL4J-19": {
+  "note": "reactor build fails in the preflight module (download from a dead URL); pdfbox module built"
+ },
+ "VUL4J-27": {
+  "note": "(b) vuln killed after 20 min: VALUE FETCH assertion on FutureTask in a loop wrote 2x35 GB of error log"
+ },
+ "VUL4J-62": {
+  "note": "built at the very end (764 s), not run"
+ }
+}

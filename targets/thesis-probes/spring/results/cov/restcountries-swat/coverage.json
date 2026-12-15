@@ -1,0 +1,16 @@
+{
+ "sut": "restcountries",
+ "label": "swat",
+ "requests": 1525,
+ "status_codes": {
+  "400": 4,
+  "404": 10,
+  "200": 1511
+ },
+ "line_covered": 217,
+ "lines": 543,
+ "line_pct": 40.0,
+ "branch_covered": 77,
+ "branches": 220,
+ "branch_pct": 35.0
+}

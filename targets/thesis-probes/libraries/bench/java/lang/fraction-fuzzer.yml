@@ -1,0 +1,11 @@
+format_version: '2.0'
+input_files:
+  - ../common/
+  - ../libs/jazzer-api/
+  - ../libs/lang3-3.14.0/
+  - fraction-fuzzer/
+properties:
+  - property_file: ../properties/no-runtime-exception.prp
+    expected_verdict: true
+options:
+  language: Java

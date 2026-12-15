@@ -1,0 +1,17 @@
+Chart:24
+Cli:32
+Closure:73
+Codec:9
+Collections:22
+Compress:27
+Csv:2
+Gson:15
+JacksonCore:5
+JacksonDatabind:57
+JacksonXml:3
+Jsoup:34
+JxPath:5
+Lang:51
+Math:3
+Mockito:38
+Time:7

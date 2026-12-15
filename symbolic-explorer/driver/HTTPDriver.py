@@ -66,7 +66,8 @@ class HTTPDriver:
         Database.instance().strip_static_initializers = True
         self.sa_graph = SAGraph()
         self.stats = {'requests': 0, 'solver_calls': 0, 'violations': 0, 'first_violation_s': None,
-                      'first_violation_request': None, 'server_errors': 0, 'exhausted': False, 'timed_out': False}
+                      'first_violation_request': None, 'server_errors': 0, 'no_trace': 0, 'exhausted': False,
+                      'timed_out': False}
 
         # Parse the target specification (METHOD|URL|BODY)
         self._parse_target_specification(args.url_template)
@@ -156,11 +157,14 @@ class HTTPDriver:
             if type_str not in type_mapping:
                 raise ValueError(f"Unsupported type '{type_str}' in URL template")
 
+            placeholder = f'<{type_str}_{idx}>'
             variables.append({
                 'type': type_mapping[type_str],
                 'index': idx,
-                'placeholder': f'<{type_str}_{idx}>',
-                'source': 'url'
+                'placeholder': placeholder,
+                'source': 'url',
+                # A path segment, not a query parameter: see path_segment_domain
+                'in_path': '?' not in self.url_template[:self.url_template.find(placeholder)],
             })
 
         logger.info(f'[HTTP DRIVER] Parsed {len(variables)} variables from URL template')
@@ -434,8 +438,8 @@ class HTTPDriver:
 
                 # Convert value to string format appropriate for URL
                 if var['type'] == DataTypes.STRING:
-                    # URL encode string values
-                    value = urllib.parse.quote(str(value))
+                    # URL encode string values, '/' too: it would split a path segment
+                    value = urllib.parse.quote(str(value), safe='')
                 else:
                     value = str(value)
 
@@ -684,6 +688,12 @@ class HTTPDriver:
     def determine_next_step(self, status: ExecutionStatus, response: Dict) -> Action:
         """Determines the next step based on the HTTP response and the trace it produced."""
         new_trace, violation = self.new_trace_violation()
+        if status == ExecutionStatus.SUCCESS and not new_trace:
+            # The request never reached the endpoint: e.g. a 404 from routing, a 400 from parameter
+            # conversion or Bean Validation, a 401 from security. The branch it was solved for is
+            # not covered, so the search cannot show that the endpoint is SAFE (see final_verdict).
+            self.stats['no_trace'] += 1
+            logger.info(f'[HTTP DRIVER] No trace for this request (status {response.get("status_code")}): it did not reach the endpoint')
         if status in (ExecutionStatus.SUCCESS, ExecutionStatus.ERROR):
             response_text = response.get('text', '')
             if self.is_target_violation(violation) or 'java.lang.AssertionError' in response_text:
@@ -737,10 +747,11 @@ class HTTPDriver:
                 break
             sat, sol = StrategyService.solve_branch(branch)
             self.stats['solver_calls'] += 1
-            if sat == SATResult.SAT and self.has_surrogate(sol):
+            if sat == SATResult.SAT and (self.has_surrogate(sol) or self.outside_path_segment_domain(sol)):
                 # Rarely needed, and UNSAT under the restriction says nothing about the branch, so
                 # it is not recorded: the branch would be re-solved in every round.
-                sat, sol = StrategyService.solve_branch(branch, extra_exprs=self.sendable_strings(branch))
+                sat, sol = StrategyService.solve_branch(
+                    branch, extra_exprs=self.sendable_strings(branch) + self.path_segment_domain(branch))
                 self.stats['solver_calls'] += 1
             if sat == SATResult.SAT:
                 break
@@ -793,6 +804,39 @@ class HTTPDriver:
                  or i.name.startswith('List_') and DataTypes.STRING.value in i.name}
         return [z3.InRe(z3.String(name, ctx=ctx), no_surrogates) for name in sorted(names)]
 
+    def path_segment_inputs(self) -> list[str]:
+        """The names of the string inputs that are path segments of the URL (not query parameters)."""
+        return [f'{DataTypes.STRING.value}_{v["index"]}' for v in self.parsed_url_vars
+                if v['type'] == DataTypes.STRING and v.get('in_path')]
+
+    def outside_path_segment_domain(self, sol: dict) -> bool:
+        """Whether a path segment string of the solution can never reach the endpoint, see path_segment_domain."""
+        for name in self.path_segment_inputs():
+            value = (sol.get(name) or {}).get('encoded_value')
+            if isinstance(value, str) and (value in ('', '.', '..') or '/' in value):
+                return True
+        return False
+
+    def path_segment_domain(self, branch) -> list:
+        """
+        Restricts the string inputs in path segments to values the endpoint can receive: an empty
+        segment matches no path variable, '.' and '..' are removed when the URL is normalized, and a
+        '/' splits the segment (encoded as %2F, the server rejects it by default). Such a request
+        never reaches the endpoint. UNSAT under this restriction is not recorded, as for
+        sendable_strings.
+        """
+        from solver.ConstraintCache import get_constraint_cache
+        ctx = get_constraint_cache().shared_context
+        inputs = {i.name for i in branch.inputs}
+        exprs = []
+        for name in self.path_segment_inputs():
+            if name not in inputs:
+                continue
+            s = z3.String(name, ctx=ctx)
+            exprs += [z3.Length(s) > 0, s != z3.StringVal('.', ctx=ctx), s != z3.StringVal('..', ctx=ctx),
+                      z3.Not(z3.Contains(s, z3.StringVal('/', ctx=ctx)))]
+        return exprs
+
     @staticmethod
     def has_surrogate(sol: dict) -> bool:
         """Whether a string of the solution holds a UTF-16 surrogate, see sendable_strings."""
@@ -822,6 +866,9 @@ class HTTPDriver:
         verdict = self.state.verdict
         if verdict != Verdict.SAFE or self.endpoint_id is None:
             return verdict
+        if self.stats['no_trace']:
+            logger.warning(f'[HTTP DRIVER] {self.stats["no_trace"]} request(s) did not reach the endpoint, their branches are not covered')
+            return Verdict.UNKNOWN
         tree = Database.instance().get_tree(self.endpoint_id)
         if any(e.get('kind') == 'sa_desync' for e in tree.execution_errors):
             logger.warning(f'[HTTP DRIVER] The SA walk fell out of step with the execution (see [DFS] SA desync)')

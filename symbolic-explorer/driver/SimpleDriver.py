@@ -20,7 +20,8 @@ from enum import Enum
 from data.Database import Database
 from strategy.StrategyService import StrategyService
 from solver.SolverHandler import SATResult
-from driver.SymbolicStorage import SymbolicStorage
+from driver.SymbolicStorage import SymbolicStorage, DataTypes
+from driver.SVCompDriver import escape_java_string
 
 import log
 logger = log.get_logger()
@@ -67,6 +68,9 @@ class SimpleDriver:
         # Add symbolic value assignments (if we have them)
         for var in self.sym_storage.vars.values():
             val = var.newValue if var.newValue is not None else var.value
+            if var.dType == DataTypes.STRING and val is not None:
+                # Undone by the executor's Intrinsics.injectAssignment(String)
+                val = escape_java_string(val)
             # Use swat.assignment prefix (read by Intrinsics.retrieveAssignments())
             cmd.insert(1, f'-Dswat.assignment.{var.dType.value}_{var.idx}={val}')
 

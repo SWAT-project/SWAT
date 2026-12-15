@@ -7,7 +7,9 @@ import de.uzl.its.swat.symbolic.value.primitive.numeric.integral.IntValue
 import de.uzl.its.swat.symbolic.value.reference.array.IntArrayValue
 import de.uzl.its.swat.symbolic.value.reference.lang.StringValue
 import de.uzl.its.swat.thread.ThreadHandler
+import com.microsoft.z3.Native
 import org.objectweb.asm.Type
+import org.sosy_lab.java_smt.api.BooleanFormula
 import org.sosy_lab.java_smt.api.FormulaManager
 import org.sosy_lab.java_smt.api.FormulaType
 import org.sosy_lab.java_smt.api.SolverContext
@@ -34,6 +36,16 @@ class SymbolRegistrySpec extends Specification {
         ThreadHandler.removeThreadContext(currentThread().id)
     }
 
+    private String dump(f) {
+        FormulaDumper.of(fmgr).dump(f)
+    }
+
+    /** The term (an AST, not a symbol), kept alive: Z3 frees a term nobody holds a reference to. */
+    private long held(long term) {
+        Native.incRef(fmgr.formulaCreator.env as long, term)
+        term
+    }
+
     private boolean tracePrecisionLoss() {
         ThreadHandler.getSymbolicTraceHandler(currentThread().id).symbolicTrace.symbolicPrecisionLoss
     }
@@ -56,7 +68,7 @@ class SymbolRegistrySpec extends Specification {
         SymbolRegistry.kindOf(base[0]) == SymbolRegistry.Kind.ARRAY_BASE
         // outside the input namespace, so an input array [I_<n> cannot share it
         !(base[0] ==~ /\[I_\d+/)
-        !DTOBuilder.hasImpreciseSymbol(fmgr, f)
+        !DTOBuilder.hasImpreciseSymbol(fmgr, f, dump(f))
     }
 
     def "an exact String model function is precise"() {
@@ -70,7 +82,7 @@ class SymbolRegistrySpec extends Specification {
 
         then:
         fmgr.extractVariablesAndUFs(f).keySet().containsAll(["trimStart", "trimEnd"])
-        !DTOBuilder.hasImpreciseSymbol(fmgr, f)
+        !DTOBuilder.hasImpreciseSymbol(fmgr, f, dump(f))
         !tracePrecisionLoss()
     }
 
@@ -88,7 +100,7 @@ class SymbolRegistrySpec extends Specification {
         then:
         name != null
         SymbolRegistry.kindOf(name) == SymbolRegistry.Kind.APPROXIMATE_MODEL_FUNCTION
-        DTOBuilder.hasImpreciseSymbol(fmgr, f)
+        DTOBuilder.hasImpreciseSymbol(fmgr, f, dump(f))
     }
 
     def "an undeclared function is a precision loss"() {
@@ -102,7 +114,39 @@ class SymbolRegistrySpec extends Specification {
         def f = fmgr.integerFormulaManager.equal(call, fmgr.integerFormulaManager.makeNumber(0))
 
         then:
-        DTOBuilder.hasImpreciseSymbol(fmgr, f)
+        DTOBuilder.hasImpreciseSymbol(fmgr, f, dump(f))
+    }
+
+    def "a constraint java-smt cannot visit takes its symbols from its dump"() {
+        given: 'str.prefixof (seq.unit (_ Char 80)) s: java-smt has no type for the Char sort'
+        long ctx = fmgr.formulaCreator.env as long
+        long s = held(Native.mkConst(ctx, Native.mkStringSymbol(ctx, name), held(Native.mkStringSort(ctx))))
+        long p = held(Native.mkSeqUnit(ctx, held(Native.mkChar(ctx, 80))))
+        BooleanFormula f = fmgr.formulaCreator.encapsulateBoolean(held(Native.mkSeqPrefix(ctx, p, s)))
+        SymbolRegistry.declare(name, kind)
+
+        when:
+        fmgr.extractVariablesAndUFs(f)
+
+        then:
+        thrown(UnsupportedOperationException)
+        DTOBuilder.declaredSymbols(dump(f)) == [name]
+        DTOBuilder.hasImpreciseSymbol(fmgr, f, dump(f)) == imprecise
+
+        where:
+        name                     | kind                                           | imprecise
+        "java/lang/String_90001" | SymbolRegistry.Kind.INPUT                      | false
+        "java/lang/String_90002" | SymbolRegistry.Kind.APPROXIMATE_MODEL_FUNCTION | true
+    }
+
+    def "a constraint without symbols java-smt cannot visit is imprecise"() {
+        given:
+        long ctx = fmgr.formulaCreator.env as long
+        long p = held(Native.mkSeqUnit(ctx, held(Native.mkChar(ctx, 80))))
+        BooleanFormula f = fmgr.formulaCreator.encapsulateBoolean(held(Native.mkSeqPrefix(ctx, p, p)))
+
+        expect:
+        DTOBuilder.hasImpreciseSymbol(fmgr, f, "(assert (str.prefixof (seq.unit (_ Char 80)) (seq.unit (_ Char 80))))")
     }
 
     def "an input or approximate declaration is not weakened by a later one"() {
