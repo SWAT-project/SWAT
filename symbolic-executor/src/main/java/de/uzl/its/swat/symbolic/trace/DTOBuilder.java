@@ -22,10 +22,12 @@ import de.uzl.its.swat.thread.ThreadHandler;
 import de.uzl.its.swat.witness.Witness;
 import de.uzl.its.swat.symbolic.value.reference.lang.StringValue;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.sosy_lab.java_smt.api.BooleanFormula;
@@ -122,13 +124,13 @@ class DTOBuilder {
                         constraint = "(assert true)";
                     } else {
                         constraint = dumper.dump(f);
-                        symbolicPrecisionLoss |= hasImpreciseSymbol(fmgr, f);
+                        symbolicPrecisionLoss |= hasImpreciseSymbol(fmgr, f, constraint);
                     }
                 } catch (InterruptedException e) {
                     BooleanFormula f = be.getConstraint();
                     logger.warn("Error while simplifying formula", e);
                     constraint = dumper.dump(f);
-                    symbolicPrecisionLoss |= hasImpreciseSymbol(fmgr, f);
+                    symbolicPrecisionLoss |= hasImpreciseSymbol(fmgr, f, constraint);
                 }
                 trace.add(new BranchDTO(be.getIid(), constraint, be.isBranched(), be.isConcreteOnly())
                         .place(be.getKey(), be.getPops(), be.getPushes(), be.isCallback())
@@ -155,13 +157,31 @@ class DTOBuilder {
     /** Symbols already reported as undeclared, so each is logged once. */
     private static final Set<String> reportedUndeclared = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /** A declaration in an SMT-LIB dump, (declare-fun name ...), the name maybe quoted as |name|. */
+    private static final Pattern DECLARATION = Pattern.compile("\\(declare-fun (\\|[^|]*\\||[^\\s()|]+)");
+
     /**
      * Whether the formula mentions a symbol whose constraints are not encoded precisely: an
      * approximate model function, or a symbol that was never declared in the {@link SymbolRegistry}.
+     * The symbols come from java-smt, or from the formula's SMT-LIB dump where java-smt cannot visit
+     * the formula; if neither works, the formula counts as imprecise.
      */
-    static boolean hasImpreciseSymbol(FormulaManager fmgr, Formula f) {
+    static boolean hasImpreciseSymbol(FormulaManager fmgr, Formula f, String dump) {
+        Collection<String> names;
+        try {
+            names = fmgr.extractVariablesAndUFs(f).keySet();
+        } catch (UnsupportedOperationException e) {
+            // java-smt cannot map some sorts that Z3's simplifier introduces, e.g. the Char sort of
+            // a one-char literal (seq.unit (_ Char 80)); the dump declares the same symbols
+            names = declaredSymbols(dump);
+            if (names.isEmpty()) {
+                logger.warn("Cannot read the symbols of a branch constraint ({}); treating it as imprecise", e.getMessage());
+                return true;
+            }
+            logger.debug("java-smt cannot visit a branch constraint ({}); its symbols are taken from its dump", e.getMessage());
+        }
         boolean imprecise = false;
-        for (String name : fmgr.extractVariablesAndUFs(f).keySet()) {
+        for (String name : names) {
             if (SymbolRegistry.isPrecise(name)) continue;
             if (SymbolRegistry.kindOf(name) == null && reportedUndeclared.add(name)) {
                 logger.warn("Undeclared symbol {} in a branch constraint; treating it as imprecise", name);
@@ -169,6 +189,17 @@ class DTOBuilder {
             imprecise = true;
         }
         return imprecise;
+    }
+
+    /** The symbols an SMT-LIB dump declares. */
+    static List<String> declaredSymbols(String dump) {
+        List<String> names = new ArrayList<>();
+        Matcher m = DECLARATION.matcher(dump);
+        while (m.find()) {
+            String name = m.group(1);
+            names.add(name.startsWith("|") ? name.substring(1, name.length() - 1) : name);
+        }
+        return names;
     }
 
     protected static String encodeCoverage(InstrCoverage instrCoverage) throws JsonProcessingException {
