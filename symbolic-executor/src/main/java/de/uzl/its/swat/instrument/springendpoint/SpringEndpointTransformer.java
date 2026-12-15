@@ -57,7 +57,53 @@ public class SpringEndpointTransformer implements ClassFileTransformer {
                 || desc.equals("Lorg/springframework/web/bind/annotation/PostMapping;")
                 || desc.equals("Lorg/springframework/web/bind/annotation/DeleteMapping;")
                 || desc.equals("Lorg/springframework/web/bind/annotation/GetMapping;")
-                || desc.equals("Lorg/springframework/web/bind/annotation/PutMapping;");
+                || desc.equals("Lorg/springframework/web/bind/annotation/PutMapping;")
+                || desc.equals("Lorg/springframework/web/bind/annotation/PatchMapping;")
+                || isJaxRsMethodAnnotation(desc);
+    }
+
+    /**
+     * The package of the JAX-RS annotations since Jakarta EE 9. Not a constant: the shadow jar
+     * relocates the string constants that name the package jakarta, descriptors like this one too,
+     * to shadow/swat/jakarta (the agent bundles its own copy), and this one must name the
+     * application's annotations.
+     */
+    private static final String JAKARTA_RS = "Lj".concat("akarta/ws/rs/");
+
+    private static final Set<String> JAX_RS_METHODS = Set.of("GET;", "POST;", "PUT;", "DELETE;", "PATCH;", "HEAD;", "OPTIONS;");
+
+    /** Whether the annotation makes a JAX-RS resource method (Jersey, RESTEasy): @GET, @POST, ... */
+    static boolean isJaxRsMethodAnnotation(String desc) {
+        String name;
+        if (desc.startsWith("Ljavax/ws/rs/")) {
+            name = desc.substring("Ljavax/ws/rs/".length());
+        } else if (desc.startsWith(JAKARTA_RS)) {
+            name = desc.substring(JAKARTA_RS.length());
+        } else {
+            return false;
+        }
+        return JAX_RS_METHODS.contains(name);
+    }
+
+    /** Whether the class has an endpoint: a Spring controller, or a JAX-RS resource method. */
+    static boolean hasEndpoints(ClassNode cn) {
+        if (cn.visibleAnnotations != null) {
+            for (AnnotationNode an : cn.visibleAnnotations) {
+                if (an.desc.contains("Controller")) {
+                    return true;
+                }
+            }
+        }
+        // A JAX-RS resource (or sub-resource) class needs no class annotation
+        for (MethodNode mn : cn.methods) {
+            if (mn.visibleAnnotations == null) continue;
+            for (AnnotationNode an : mn.visibleAnnotations) {
+                if (isJaxRsMethodAnnotation(an.desc)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
 
@@ -97,17 +143,8 @@ public class SpringEndpointTransformer implements ClassFileTransformer {
             ClassNode cn = new ClassNode(Opcodes.ASM9);
             cr.accept(cn, 0);
 
-            // only controllers
-            boolean restController = false;
-            if (cn.visibleAnnotations != null) {
-                for (AnnotationNode an : cn.visibleAnnotations) {
-                    if (an.desc.contains("Controller")) {
-                        restController = true;
-                        break;
-                    }
-                }
-            }
-            if (!restController) {
+            // only controllers and JAX-RS resources
+            if (!hasEndpoints(cn)) {
                 return null;
             }
 
