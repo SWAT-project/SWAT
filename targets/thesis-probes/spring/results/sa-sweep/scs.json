@@ -1,0 +1,277 @@
+[
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#calc",
+  "extract_s": 4.2,
+  "rc": 0,
+  "nodes": 68,
+  "edges": 78,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 3,
+  "incomplete": 0,
+  "branches": 11,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 11,
+   "irrelevant": 11,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 11,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#cookie",
+  "extract_s": 4.22,
+  "rc": 0,
+  "nodes": 39,
+  "edges": 44,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 7,
+  "incomplete": 0,
+  "branches": 6,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#costfuns",
+  "extract_s": 4.18,
+  "rc": 0,
+  "nodes": 41,
+  "edges": 50,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 10,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 10,
+   "irrelevant": 10,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 10,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#dateParse",
+  "extract_s": 4.11,
+  "rc": 0,
+  "nodes": 83,
+  "edges": 101,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 4,
+  "incomplete": 0,
+  "branches": 19,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 19,
+   "irrelevant": 19,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 19,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#fileSuffix",
+  "extract_s": 4.23,
+  "rc": 0,
+  "nodes": 56,
+  "edges": 66,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 6,
+  "incomplete": 0,
+  "branches": 11,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 12,
+   "irrelevant": 12,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 12,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#notyPevar",
+  "extract_s": 4.16,
+  "rc": 0,
+  "nodes": 28,
+  "edges": 31,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 5,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#ordered4",
+  "extract_s": 3.84,
+  "rc": 0,
+  "nodes": 45,
+  "edges": 58,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 15,
+  "incomplete": 0,
+  "branches": 14,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 14,
+   "irrelevant": 14,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 14,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#pat",
+  "extract_s": 4.08,
+  "rc": 0,
+  "nodes": 87,
+  "edges": 102,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 27,
+  "incomplete": 0,
+  "branches": 16,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 16,
+   "irrelevant": 16,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 16,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#regex",
+  "extract_s": 4.03,
+  "rc": 0,
+  "nodes": 25,
+  "edges": 27,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 9,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#text2txt",
+  "extract_s": 3.93,
+  "rc": 0,
+  "nodes": 46,
+  "edges": 56,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 15,
+  "incomplete": 0,
+  "branches": 11,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 11,
+   "irrelevant": 11,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 11,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "scs",
+  "endpoint": "org.restscs.ScsRest#title",
+  "extract_s": 4.03,
+  "rc": 0,
+  "nodes": 81,
+  "edges": 101,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 4,
+  "incomplete": 0,
+  "branches": 21,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 21,
+   "irrelevant": 21,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 21,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ }
+]

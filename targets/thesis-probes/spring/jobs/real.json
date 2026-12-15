@@ -1,0 +1,695 @@
+[
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-alpha-nosa",
+  "template": "GET|/rest/v2/alpha/<string_12>?fields=<string_13>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByAlpha",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-alpha-sa",
+  "template": "GET|/rest/v2/alpha/<string_12>?fields=<string_13>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByAlpha",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-alpha-sa-nre",
+  "template": "GET|/rest/v2/alpha/<string_12>?fields=<string_13>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByAlpha",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-name-nosa",
+  "template": "GET|/rest/v2/name/<string_18>?fullText=<boolean_19>&fields=<string_20>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByName",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-name-sa",
+  "template": "GET|/rest/v2/name/<string_18>?fullText=<boolean_19>&fields=<string_20>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByName",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-name-sa-nre",
+  "template": "GET|/rest/v2/name/<string_18>?fullText=<boolean_19>&fields=<string_20>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByName",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-callingcode-nosa",
+  "template": "GET|/rest/v2/callingcode/<string_21>?fields=<string_22>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCallingCode",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-callingcode-sa",
+  "template": "GET|/rest/v2/callingcode/<string_21>?fields=<string_22>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCallingCode",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-callingcode-sa-nre",
+  "template": "GET|/rest/v2/callingcode/<string_21>?fields=<string_22>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByCallingCode",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-region-nosa",
+  "template": "GET|/rest/v2/region/<string_25>?fields=<string_26>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegion",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-region-sa",
+  "template": "GET|/rest/v2/region/<string_25>?fields=<string_26>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegion",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/restcountries/target/restcountries-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/restcountries.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED"
+  ],
+  "label": "rc-region-sa-nre",
+  "template": "GET|/rest/v2/region/<string_25>?fields=<string_26>",
+  "entry": "eu.fayder.restcountries.v2.rest.CountryRestV2#getByRegion",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-printshop-nosa",
+  "template": "GET|/printshops/<long_5>",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShop",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-printshop-sa",
+  "template": "GET|/printshops/<long_5>",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShop",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-printshop-sa-nre",
+  "template": "GET|/printshops/<long_5>",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShop",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-pricetable-nosa",
+  "template": "GET|/printshops/<long_0>/pricetable",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopPriceTable",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-pricetable-sa",
+  "template": "GET|/printshops/<long_0>/pricetable",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopPriceTable",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-pricetable-sa-nre",
+  "template": "GET|/printshops/<long_0>/pricetable",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopPriceTable",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-reviews-nosa",
+  "template": "GET|/printshops/<long_10>/reviews",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#getPrintShopReviews",
+  "mode": "nosa",
+  "time_limit": 150,
+  "host": "${PP_CONSUMER_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-reviews-sa",
+  "template": "GET|/printshops/<long_10>/reviews",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#getPrintShopReviews",
+  "mode": "sa",
+  "time_limit": 150,
+  "host": "${PP_CONSUMER_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-reviews-sa-nre",
+  "template": "GET|/printshops/<long_10>/reviews",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#getPrintShopReviews",
+  "mode": "sa-nre",
+  "time_limit": 150,
+  "host": "${PP_CONSUMER_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-request-nosa",
+  "template": "GET|/printshops/requests/<long_2>",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopRequest",
+  "mode": "nosa",
+  "time_limit": 150,
+  "host": "${PP_MANAGER_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-request-sa",
+  "template": "GET|/printshops/requests/<long_2>",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopRequest",
+  "mode": "sa",
+  "time_limit": 150,
+  "host": "${PP_MANAGER_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/proxyprint/target/proxyprint-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/proxyprint.cfg",
+  "java_opts": [
+   "--add-opens",
+   "java.base/java.lang=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.invoke=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.util=ALL-UNNAMED",
+   "--add-opens",
+   "java.base/java.lang.reflect=ALL-UNNAMED",
+   "-Dspring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MVCC=true",
+   "-Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+   "-Dspring.datasource.username=sa",
+   "-Dspring.datasource.password",
+   "-Dspring.jpa.hibernate.ddl-auto=create-drop",
+   "-Ddocuments.path=${WORK_DIR}/runs/pp-docs"
+  ],
+  "setup": [
+   [
+    "POST",
+    "/admin/seed"
+   ]
+  ],
+  "label": "pp-request-sa-nre",
+  "template": "GET|/printshops/requests/<long_2>",
+  "entry": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopRequest",
+  "mode": "sa-nre",
+  "time_limit": 150,
+  "host": "${PP_MANAGER_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-product-nosa",
+  "template": "GET|/products/<long_2>",
+  "entry": "market.rest.ProductsRestController#getProduct",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-product-sa",
+  "template": "GET|/products/<long_2>",
+  "entry": "market.rest.ProductsRestController#getProduct",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-product-sa-nre",
+  "template": "GET|/products/<long_2>",
+  "entry": "market.rest.ProductsRestController#getProduct",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-order-nosa",
+  "template": "GET|/customer/orders/<long_1>",
+  "entry": "market.rest.OrdersRestController#getOrder",
+  "mode": "nosa",
+  "time_limit": 150,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-order-sa",
+  "template": "GET|/customer/orders/<long_1>",
+  "entry": "market.rest.OrdersRestController#getOrder",
+  "mode": "sa",
+  "time_limit": 150,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-order-sa-nre",
+  "template": "GET|/customer/orders/<long_1>",
+  "entry": "market.rest.OrdersRestController#getOrder",
+  "mode": "sa-nre",
+  "time_limit": 150,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-delivery-nosa",
+  "template": "PUT|/customer/cart/delivery?included=<boolean_0>",
+  "entry": "market.rest.CartRestController#setDelivery",
+  "mode": "nosa",
+  "time_limit": 150,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-delivery-sa",
+  "template": "PUT|/customer/cart/delivery?included=<boolean_0>",
+  "entry": "market.rest.CartRestController#setDelivery",
+  "mode": "sa",
+  "time_limit": 150,
+  "host": "${MARKET_AUTH}@localhost"
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_11_maven/cs/rest-gui/market/market-rest/target/market-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/market.cfg",
+  "label": "mk-delivery-sa-nre",
+  "template": "PUT|/customer/cart/delivery?included=<boolean_0>",
+  "entry": "market.rest.CartRestController#setDelivery",
+  "mode": "sa-nre",
+  "time_limit": 150,
+  "host": "${MARKET_AUTH}@localhost"
+ }
+]

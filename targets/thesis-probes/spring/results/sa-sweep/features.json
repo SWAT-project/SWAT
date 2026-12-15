@@ -1,0 +1,452 @@
+[
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationFeaturesResource#getConfigurationActivedFeatures",
+  "extract_s": 4.62,
+  "rc": 0,
+  "nodes": 56,
+  "edges": 56,
+  "methods": 5,
+  "assert_points": 0,
+  "rte_points": 24,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationFeaturesResource#addFeatureToConfiguration",
+  "extract_s": 4.86,
+  "rc": 0,
+  "nodes": 257,
+  "edges": 274,
+  "methods": 22,
+  "assert_points": 0,
+  "rte_points": 98,
+  "incomplete": 0,
+  "branches": 13,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 20,
+   "irrelevant": 20,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 20,
+   "irrelevant": 5,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationFeaturesResource#deleteFeature",
+  "extract_s": 4.4,
+  "rc": 0,
+  "nodes": 240,
+  "edges": 256,
+  "methods": 23,
+  "assert_points": 0,
+  "rte_points": 85,
+  "incomplete": 0,
+  "branches": 12,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 17,
+   "irrelevant": 17,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 17,
+   "irrelevant": 3,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationResource#getConfigurationsForProduct",
+  "extract_s": 4.68,
+  "rc": 0,
+  "nodes": 45,
+  "edges": 45,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 19,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationResource#getConfigurationWithNameForProduct",
+  "extract_s": 4.63,
+  "rc": 0,
+  "nodes": 38,
+  "edges": 37,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 16,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationResource#addConfiguration",
+  "extract_s": 4.96,
+  "rc": 0,
+  "nodes": 89,
+  "edges": 88,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 28,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConfigurationResource#deleteConfiguration",
+  "extract_s": 4.56,
+  "rc": 0,
+  "nodes": 47,
+  "edges": 46,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 19,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConstraintsResource#addRequiresConstraintToProduct",
+  "extract_s": 4.55,
+  "rc": 0,
+  "nodes": 87,
+  "edges": 86,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 27,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConstraintsResource#addExcludesConstraintToProduct",
+  "extract_s": 4.57,
+  "rc": 0,
+  "nodes": 87,
+  "edges": 86,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 27,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsConstraintsResource#deleteConstraint",
+  "extract_s": 4.83,
+  "rc": 0,
+  "nodes": 34,
+  "edges": 33,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 12,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 1,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 1,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsFeaturesResource#getFeaturesForProduct",
+  "extract_s": 4.43,
+  "rc": 0,
+  "nodes": 51,
+  "edges": 50,
+  "methods": 6,
+  "assert_points": 0,
+  "rte_points": 17,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsFeaturesResource#addFeatureToProduct",
+  "extract_s": 4.59,
+  "rc": 0,
+  "nodes": 120,
+  "edges": 121,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 40,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 8,
+   "irrelevant": 8,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 8,
+   "irrelevant": 4,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsFeaturesResource#updateFeatureOfProduct",
+  "extract_s": 4.2,
+  "rc": 0,
+  "nodes": 73,
+  "edges": 74,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 26,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 5,
+   "irrelevant": 5,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 5,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsFeaturesResource#deleteFeatureOfProduct",
+  "extract_s": 4.22,
+  "rc": 0,
+  "nodes": 122,
+  "edges": 124,
+  "methods": 10,
+  "assert_points": 0,
+  "rte_points": 51,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 1,
+  "relevance_va": {
+   "branches": 8,
+   "irrelevant": 8,
+   "all_relevant": false
+  },
+  "async_nre": 1,
+  "relevance_nre": {
+   "branches": 8,
+   "irrelevant": 3,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsResource#getAllProducts",
+  "extract_s": 4.32,
+  "rc": 0,
+  "nodes": 33,
+  "edges": 33,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 13,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsResource#getProductByName",
+  "extract_s": 4.31,
+  "rc": 0,
+  "nodes": 43,
+  "edges": 42,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 16,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsResource#deleteProductByName",
+  "extract_s": 4.47,
+  "rc": 0,
+  "nodes": 106,
+  "edges": 109,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 44,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 5,
+   "irrelevant": 5,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 5,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "features",
+  "endpoint": "org.javiermf.features.services.rest.ProductsResource#addProduct",
+  "extract_s": 4.34,
+  "rc": 0,
+  "nodes": 41,
+  "edges": 40,
+  "methods": 5,
+  "assert_points": 0,
+  "rte_points": 11,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ }
+]

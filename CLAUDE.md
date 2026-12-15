@@ -6,6 +6,8 @@ Dynamic symbolic execution for Java:
 - `symbolic-explorer/` is the Python driver that builds the execution tree, picks branches to
   flip and calls the solver.
 - `targets/sv-comp/` holds the SV-COMP harness and benchmarks.
+- `targets/thesis-probes/` holds the probes of SWAT on larger projects (Defects4J, Vul4J, Spring
+  apps, libraries, OWASP Benchmark): reports, recommendations and scripts. Start with its README.
 
 ## Build and test
 

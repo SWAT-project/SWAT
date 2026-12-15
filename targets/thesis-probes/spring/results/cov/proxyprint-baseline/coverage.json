@@ -1,0 +1,12 @@
+{
+ "sut": "proxyprint",
+ "label": "baseline",
+ "requests": 0,
+ "status_codes": {},
+ "line_covered": 745,
+ "lines": 2958,
+ "line_pct": 25.2,
+ "branch_covered": 15,
+ "branches": 823,
+ "branch_pct": 1.8
+}

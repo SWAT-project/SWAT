@@ -1,0 +1,16 @@
+{
+ "sut": "proxyprint",
+ "label": "swat",
+ "requests": 12,
+ "status_codes": {
+  "401": 3,
+  "404": 6,
+  "500": 3
+ },
+ "line_covered": 762,
+ "lines": 2958,
+ "line_pct": 25.8,
+ "branch_covered": 20,
+ "branches": 823,
+ "branch_pct": 2.4
+}

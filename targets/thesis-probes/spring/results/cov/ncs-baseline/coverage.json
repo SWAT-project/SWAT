@@ -1,0 +1,12 @@
+{
+ "sut": "ncs",
+ "label": "baseline",
+ "requests": 0,
+ "status_codes": {},
+ "line_covered": 4,
+ "lines": 265,
+ "line_pct": 1.5,
+ "branch_covered": 0,
+ "branches": 168,
+ "branch_pct": 0.0
+}

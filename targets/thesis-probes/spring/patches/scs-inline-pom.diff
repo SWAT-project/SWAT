@@ -1,0 +1,24 @@
+Spring probe: rest-scs compiled without invokedynamic string concatenation. Copy rest-scs
+(targets/applications/emb-artificial/scs-target/scs) to $WORK_DIR/suts/scs-inline, apply this
+there with patch -p1 (or edit pom.xml by hand), and build with mvn -DskipTests package.
+
+--- scs/pom.xml
++++ scs-inline/pom.xml
+@@ -32,6 +32,17 @@
+     <build>
+         <plugins>
+             <plugin>
++                <!-- thesis probe: StringBuilder-based string concatenation instead of invokedynamic -->
++                <groupId>org.apache.maven.plugins</groupId>
++                <artifactId>maven-compiler-plugin</artifactId>
++                <version>3.13.0</version>
++                <configuration>
++                    <release>17</release>
++                    <compilerArgs><arg>-XDstringConcat=inline</arg></compilerArgs>
++                </configuration>
++            </plugin>
++
++            <plugin>
+                 <!--        version has been managed by pom of its parent with pluginManagement   -->
+                 <groupId>org.springframework.boot</groupId>
+                 <artifactId>spring-boot-maven-plugin</artifactId>

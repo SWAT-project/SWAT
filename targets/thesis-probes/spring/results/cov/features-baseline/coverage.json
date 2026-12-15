@@ -1,0 +1,12 @@
+{
+ "sut": "features",
+ "label": "baseline",
+ "requests": 0,
+ "status_codes": {},
+ "line_covered": 87,
+ "lines": 457,
+ "line_pct": 19.0,
+ "branch_covered": 3,
+ "branches": 84,
+ "branch_pct": 3.6
+}

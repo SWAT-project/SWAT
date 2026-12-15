@@ -1,0 +1,83 @@
+[
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-calc-nosa-inline",
+  "template": "GET|/api/calc/<string_0>/<double_1>/<double_2>",
+  "entry": "org.restscs.ScsRest#calc",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-cookie-nosa-inline",
+  "template": "GET|/api/cookie/<string_3>/<string_4>/<string_5>",
+  "entry": "org.restscs.ScsRest#cookie",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-costfuns-nosa-inline",
+  "template": "GET|/api/costfuns/<int_6>/<string_7>",
+  "entry": "org.restscs.ScsRest#costfuns",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-dateparse-nosa-inline",
+  "template": "GET|/api/dateparse/<string_8>/<string_9>",
+  "entry": "org.restscs.ScsRest#dateParse",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-filesuffix-nosa-inline",
+  "template": "GET|/api/filesuffix/<string_10>/<string_11>",
+  "entry": "org.restscs.ScsRest#fileSuffix",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-notypevar-nosa-inline",
+  "template": "GET|/api/notypevar/<int_12>/<string_13>",
+  "entry": "org.restscs.ScsRest#notyPevar",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-pat-nosa-inline",
+  "template": "GET|/api/pat/<string_18>/<string_19>",
+  "entry": "org.restscs.ScsRest#pat",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-text2txt-nosa-inline",
+  "template": "GET|/api/text2txt/<string_21>/<string_22>/<string_23>",
+  "entry": "org.restscs.ScsRest#text2txt",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/scs-inline/target/rest-scs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/scs.cfg",
+  "label": "scs-title-nosa-inline",
+  "template": "GET|/api/title/<string_24>/<string_25>",
+  "entry": "org.restscs.ScsRest#title",
+  "mode": "nosa",
+  "time_limit": 150
+ }
+]

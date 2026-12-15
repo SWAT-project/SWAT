@@ -1,0 +1,16 @@
+{
+ "sut": "session",
+ "label": "swat",
+ "requests": 9,
+ "status_codes": {
+  "400": 3,
+  "404": 3,
+  "200": 3
+ },
+ "line_covered": 65,
+ "lines": 159,
+ "line_pct": 40.9,
+ "branch_covered": 3,
+ "branches": 16,
+ "branch_pct": 18.8
+}

@@ -1,0 +1,3 @@
+# The repository ignores results/ and runs/ directories; the probes keep their result tables in them.
+!results/
+!runs/

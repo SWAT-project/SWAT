@@ -1,0 +1,146 @@
+[
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-add-nosa",
+  "template": "POST|/api/sessions/<string_0>/main_session|\"<string_1>\"",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#addSession",
+  "mode": "nosa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-add-sa",
+  "template": "POST|/api/sessions/<string_0>/main_session|\"<string_1>\"",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#addSession",
+  "mode": "sa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-add-sa-nre",
+  "template": "POST|/api/sessions/<string_0>/main_session|\"<string_1>\"",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#addSession",
+  "mode": "sa-nre",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-query-nosa",
+  "template": "GET|/api/sessions/<string_3>/main_session/query?field=<string_4>&value=<string_5>",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#getSessionsByQuery",
+  "mode": "nosa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-query-sa",
+  "template": "GET|/api/sessions/<string_3>/main_session/query?field=<string_4>&value=<string_5>",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#getSessionsByQuery",
+  "mode": "sa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-query-sa-nre",
+  "template": "GET|/api/sessions/<string_3>/main_session/query?field=<string_4>&value=<string_5>",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#getSessionsByQuery",
+  "mode": "sa-nre",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-get-nosa",
+  "template": "GET|/api/sessions/<string_8>/main_session/<string_9>",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#getSession",
+  "mode": "nosa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-get-sa",
+  "template": "GET|/api/sessions/<string_8>/main_session/<string_9>",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#getSession",
+  "mode": "sa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_8_maven/cs/rest/original/session-service/target/session-service-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/session.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "app_args": [
+   "--spring.data.mongodb.uri=mongodb://127.0.0.1:18290/session",
+   "--spring.cache.type=NONE"
+  ],
+  "label": "ss-get-sa-nre",
+  "template": "GET|/api/sessions/<string_8>/main_session/<string_9>",
+  "entry": "org.cbioportal.session_service.web.SessionServiceController#getSession",
+  "mode": "sa-nre",
+  "time_limit": 120
+ }
+]

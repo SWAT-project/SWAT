@@ -1,0 +1,74 @@
+[
+ {
+  "jar": "${EMB_DIR}/jdk_17_maven/cs/rest/petclinic-rest/target/petclinic-rest-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/petclinic.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "label": "pc-listowners-nosa",
+  "template": "GET|/petclinic/api/owners?lastName=<string_0>",
+  "entry": "org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#listOwners",
+  "mode": "nosa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_17_maven/cs/rest/petclinic-rest/target/petclinic-rest-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/petclinic.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "label": "pc-listowners-sa-nre",
+  "template": "GET|/petclinic/api/owners?lastName=<string_0>",
+  "entry": "org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#listOwners",
+  "mode": "sa-nre",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_17_maven/cs/rest/petclinic-rest/target/petclinic-rest-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/petclinic.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "label": "pc-getowner-nosa",
+  "template": "GET|/petclinic/api/owners/<int_1>",
+  "entry": "org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#getOwner",
+  "mode": "nosa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_17_maven/cs/rest/petclinic-rest/target/petclinic-rest-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/petclinic.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "label": "pc-getowner-sa-nre",
+  "template": "GET|/petclinic/api/owners/<int_1>",
+  "entry": "org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#getOwner",
+  "mode": "sa-nre",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_17_maven/cs/rest/petclinic-rest/target/petclinic-rest-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/petclinic.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "label": "pc-getownerspet-nosa",
+  "template": "GET|/petclinic/api/owners/<int_9>/pets/<int_10>",
+  "entry": "org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#getOwnersPet",
+  "mode": "nosa",
+  "time_limit": 120
+ },
+ {
+  "jar": "${EMB_DIR}/jdk_17_maven/cs/rest/petclinic-rest/target/petclinic-rest-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/petclinic.cfg",
+  "java_opts": [
+   "-da:de.uzl.its.swat..."
+  ],
+  "label": "pc-getownerspet-sa-nre",
+  "template": "GET|/petclinic/api/owners/<int_9>/pets/<int_10>",
+  "entry": "org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#getOwnersPet",
+  "mode": "sa-nre",
+  "time_limit": 120
+ }
+]
