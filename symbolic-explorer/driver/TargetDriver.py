@@ -1,6 +1,9 @@
 import os
+import shlex
 import signal
 import subprocess
+import threading
+import time
 from contextlib import contextmanager
 from enum import Enum
 
@@ -57,18 +60,22 @@ class TargetDriver:
         self.branch_log = None  # Log file for branches
         self.sa_graph = SAGraph() # static analysis graph
         self.exhausted = False  # every symbolic branch was tried and found UNSAT
+        self.start_time = time.perf_counter()
 
-    def build_command(self, mem: int = 32) -> list[str]:
+    def build_command(self) -> list[str]:
         """Builds the Java command list with given parameters."""
         cmd = [
-            'java',
-            f'-Xmx{mem}g',
+            self.args.java_path,
+            f'-Xmx{self.args.jvm_heap}',
             f'-Dconfig.path={self.args.config}',
+            # The executor sends its traces to this explorer, whatever port the config names
+            f'-Dexplorer.port={self.args.port}',
             f'-javaagent:{self.args.agent}',
             f"-Djava.library.path={self.args.z3dir}",
             '-Dsolver.mode=HTTP',
             '-Dagent.logging.level=DEBUG',
             '-ea',  # Enable assertions
+            *shlex.split(self.args.jvm_args),
         ]
 
         # Add target
@@ -81,6 +88,7 @@ class TargetDriver:
             else:
                 logger.error('[EXPLORE] No classpath provided for class target')
                 cmd.extend([self.args.target])
+        cmd.extend(shlex.split(self.args.target_args))
 
         return cmd
 
@@ -108,22 +116,48 @@ class TargetDriver:
                 cmd.insert(1, f'-Dswat.assignment.{var.dType.value}_{var.idx}={val}')
         return cmd
 
-    def run_command_with_timeout(self, cmd: list[str], timeout: int = 60) -> tuple[ExecutionStatus, dict]:
-        """Executes the given command and returns the status and message."""
+    def run_command_with_timeout(self, cmd: list[str], timeout: float | None = None) -> tuple[ExecutionStatus, dict]:
+        """
+        Executes the given command and returns the status and message. A run that takes longer
+        than timeout seconds (default: --run-timeout; 0: no limit) is killed and ends as TIMEOUT.
+        """
 
         logger.debug(f'[EXPLORER] Running command: {" ".join(cmd)}')
         logger.info(f'[EXPLORER] Java Output Begin')
+        if timeout is None:
+            timeout = self.args.run_timeout
         try:
             stdout = []
+            killed = threading.Event()
             with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=1,
                                   universal_newlines=True) as proc:
-                for line in proc.stdout or []:
-                    logger.info(f'[EXECUTOR] --> {line.strip()}', extra=log.RELAYED)
-                    stdout.append(line)
+                def kill():
+                    killed.set()
+                    proc.kill()
+                # Reading the output blocks until the run ends, so a timer ends a run that hangs
+                timer = threading.Timer(timeout, kill) if timeout else None
+                if timer is not None:
+                    timer.start()
+                try:
+                    for line in proc.stdout or []:
+                        logger.info(f'[EXECUTOR] --> {line.strip()}', extra=log.RELAYED)
+                        stdout.append(line)
+                finally:
+                    if timer is not None:
+                        timer.cancel()
             logger.info(f'[EXPLORER] Java Output End')
+            if killed.is_set():
+                logger.info(f'[EXPLORER] The run took longer than {timeout} s and was killed')
+                return ExecutionStatus.TIMEOUT, stdout
             for l in stdout:
                 if '*** java.lang.instrument ASSERTION FAILED ***' in l:
                     return ExecutionStatus.ERROR, stdout
+            if self.args.violation_marker is not None:
+                # The target's own oracle: an AssertionError may also come from elsewhere (a test
+                # framework's assertions, SWAT's own asserts)
+                if any(self.args.violation_marker in l for l in stdout):
+                    return ExecutionStatus.VIOLATION, stdout
+                return (ExecutionStatus.SUCCESS if proc.returncode == 0 else ExecutionStatus.ERROR), stdout
             if proc.returncode == 0:
                 return ExecutionStatus.SUCCESS, stdout
             else:
@@ -131,8 +165,6 @@ class TargetDriver:
                     if "java.lang.AssertionError" in l:
                         return ExecutionStatus.VIOLATION, stdout
                 return ExecutionStatus.ERROR, stdout
-        except subprocess.TimeoutExpired:
-            return ExecutionStatus.TIMEOUT, stdout
         except Exception as e:
             logger.critical(f'[EXPLORER] Exception: {e}')
             return ExecutionStatus.CRASH, str(e)
@@ -172,13 +204,18 @@ class TargetDriver:
         raise Exception(f'Unknown execution status: {status}')
 
     def retrieve_solution(self):
-        possible_branches = StrategyService.select_branch(endpoint_id=self.endpoint_id, sa_node=self.sa_graph.entry_node, rank_by_distance=self.args.sa_rank_distance)
+        possible_branches = StrategyService.select_branch(endpoint_id=self.endpoint_id, sa_node=self.sa_graph.entry_node,
+                                                         rank_by_distance=self.args.sa_rank_distance,
+                                                         search_order=self.args.search_order)
         # possible_branches = possible_branches[::-1]  # Reverse the order to prioritize deeper branches
         logger.info(f'[EXPLORER] Found {len(possible_branches)} possible branches')
         gave_up = False
         for branch in possible_branches:
             if not StrategyService.is_symbolic_branch(branch):
                 continue
+            if self.out_of_time():
+                gave_up = True
+                break
 
             sat, sol = StrategyService.solve_branch(branch)
 
@@ -201,7 +238,7 @@ class TargetDriver:
                 gave_up = True
 
         if gave_up:
-            logger.info(f'[EXPLORER] No solution found, but the solver gave up on some branch')
+            logger.info(f'[EXPLORER] No solution found, but the solver gave up on some branch or time ran out')
         else:
             logger.info(f'[EXPLORER] No symbolic branch found or UNSAT')
             self.exhausted = True
@@ -231,7 +268,7 @@ class TargetDriver:
                 logger.info(f'[EXPLORER] Running static pre-analysis...')
                 subprocess.run(["java", "-jar", os.path.join(self.args.sa_path, "build", "libs", "cfg-extractor-1.0-SNAPSHOT-all.jar"),
                                 ':'.join(os.path.abspath(p) for p in self.args.classpath), self.args.logdir, self.args.target, "main", "inter"],
-                               check=True, timeout=5)
+                               check=True, timeout=self.args.sa_timeout)
                 
                 self.sa_graph.load_json_graph(os.path.join(self.args.logdir, f"{self.args.target}_main_interprocedural.json"))
                 logger.info(f'[EXPLORER] Loaded static pre-analysis graph.')
@@ -241,7 +278,10 @@ class TargetDriver:
         
         # Main execution loop
         iteration = 1
-        while iteration <= 150:
+        while iteration <= self.args.max_iterations:
+            if self.out_of_time():
+                logger.info(f'[EXPLORER] Time limit of {self.args.time_limit} s reached')
+                break
             logger.info('')
             logger.info('='*70)
             logger.info(f'ITERATION {iteration}')
@@ -293,6 +333,9 @@ class TargetDriver:
                 logger.info(f'[EXPLORER] Violation: {[vv.__str__() for vv in v]}')
         
         return self.state.verdict
+
+    def out_of_time(self) -> bool:
+        return bool(self.args.time_limit) and time.perf_counter() - self.start_time > self.args.time_limit
 
     def final_verdict(self) -> Verdict:
         """
