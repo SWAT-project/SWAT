@@ -98,6 +98,7 @@ Similarly to the explorer, you can also directly control assignments of symbolic
     Example1
 ```
 The `-Dswat.assignment.java/lang/String_0="Hello world"` property assigns the value `"Hello world"` to the first symbolic String in the program.
+As the explorer does, write a backslash in a String value as two and a character outside printable ASCII as `\uXXXX`; a char is given as its code (`-Dswat.assignment.C_1=37` for `%`).
 
 ## Troubleshooting
 

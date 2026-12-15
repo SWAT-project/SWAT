@@ -558,7 +558,9 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   bug causes exactly that. Check any new one before trusting a run.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
-  undoes it (`unescape`). Change both together. Solved Strings are read from Z3 by code point
+  undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,
+  SimpleDriver) are escaped the same way and undone by `Intrinsics.injectAssignment`; a char goes
+  as its code in both. Change all of them together. Solved Strings are read from Z3 by code point
   (`SolverHandler.encode_value`); `as_string()` output is ambiguous.
 - **Soundness flags that downgrade SAFE to UNKNOWN:** symbolic context loss is also recorded when
   instrumented code runs untracked ("unknown space", e.g. a callback from library code), and

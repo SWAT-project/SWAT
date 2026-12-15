@@ -402,9 +402,10 @@ public class Verifier {
     /**
      * Undoes the explorer's escaping of String inputs (escape_java_string in SVCompDriver): a
      * backslash comes as two, and any character outside printable ASCII as backslash-u and four
-     * hex digits.
+     * hex digits. The same escaping applies to String assignments (see
+     * Intrinsics.injectAssignment).
      */
-    static String unescape(String s) {
+    public static String unescape(String s) {
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
