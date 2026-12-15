@@ -6,7 +6,7 @@ from enum import Enum
 
 from data.Database import Database
 from driver.SymbolicStorage import SymbolicStorage, DataTypes
-from driver.SVCompDriver import escape_java_string
+from driver.SVCompDriver import escape_java_string, INCOMPLETE_SEARCH_ERRORS
 from data.StaticAnalysisGraph.SAGraph import SAGraph
 
 import log
@@ -44,7 +44,8 @@ class INPUTTYPE(Enum):
 
 class State:
     def __init__(self):
-        self.verdict = Verdict.SAFE
+        # SAFE only once the search is exhausted and nothing rules it out (TargetDriver.final_verdict)
+        self.verdict = Verdict.UNKNOWN
 
 
 class TargetDriver:
@@ -55,6 +56,7 @@ class TargetDriver:
         self.args = args
         self.branch_log = None  # Log file for branches
         self.sa_graph = SAGraph() # static analysis graph
+        self.exhausted = False  # every symbolic branch was tried and found UNSAT
 
     def build_command(self, mem: int = 32) -> list[str]:
         """Builds the Java command list with given parameters."""
@@ -173,12 +175,10 @@ class TargetDriver:
         possible_branches = StrategyService.select_branch(endpoint_id=self.endpoint_id, sa_node=self.sa_graph.entry_node, rank_by_distance=self.args.sa_rank_distance)
         # possible_branches = possible_branches[::-1]  # Reverse the order to prioritize deeper branches
         logger.info(f'[EXPLORER] Found {len(possible_branches)} possible branches')
-        sat = None
-        branch_found = False
+        gave_up = False
         for branch in possible_branches:
             if not StrategyService.is_symbolic_branch(branch):
                 continue
-            branch_found = True
 
             sat, sol = StrategyService.solve_branch(branch)
 
@@ -197,17 +197,15 @@ class TargetDriver:
                 self.sym_storage.register_inputs(branch.inputs)
                 self.sym_storage.store_solution(sol)
                 return Action.SYMBOLICNEXT
+            if sat != SATResult.UNSAT:
+                gave_up = True
 
-        if not branch_found or sat == SATResult.UNSAT:
-            # self.state.verdict = Verdict.SAFE
+        if gave_up:
+            logger.info(f'[EXPLORER] No solution found, but the solver gave up on some branch')
+        else:
             logger.info(f'[EXPLORER] No symbolic branch found or UNSAT')
-            return Action.REPORTVERDICT
-
-        if sat == SATResult.UNKNOWN:
-            logger.info(f'[EXPLORER] SAT result is UNKNOWN')
-            if self.state.verdict != Verdict.VIOLATION:
-                self.state.verdict = Verdict.UNKNOWN
-            return Action.REPORTVERDICT
+            self.exhausted = True
+        return Action.REPORTVERDICT
 
     def run(self):
         verdict = self.exec()
@@ -252,12 +250,22 @@ class TargetDriver:
             # Add the symbolic values
             cmd = self.add_values(base_cmd)
             # Run the command
+            traces_before = Database.instance().trace_count()
             status, output = self.run_command_with_timeout(cmd)
             # Determine the next step
             next_step = self.determine_next_step(status, output)
-            # Select the (only!) endpoint
-            assert len(Database.instance().get_endpoints()) == 1
-            self.endpoint_id = Database.instance().get_endpoints()[0]
+            # Select the (only!) endpoint. Before the first trace there is none: the run failed
+            # before it reached symbolic code, so there is nothing to explore.
+            endpoints = Database.instance().get_endpoints()
+            if len(endpoints) != 1:
+                logger.error(f'[EXPLORER] Expected the traces of one endpoint, got {len(endpoints)}: stopping')
+                break
+            self.endpoint_id = endpoints[0]
+            if status != ExecutionStatus.VIOLATION and Database.instance().trace_count() == traces_before:
+                # E.g. the executor failed to send its trace: the branch this run's input was solved
+                # for may be uncovered, so the search can no longer show SAFE
+                logger.warning(f'[EXPLORER] Run {iteration} sent no trace')
+                Database.instance().record_execution_error(self.endpoint_id, 'no_trace', f'run {iteration} sent no trace')
 
             # Visualize DB tree
             # print("Plotting DB Tree...", flush=True)
@@ -275,7 +283,9 @@ class TargetDriver:
                 if next_step == Action.REPORTVERDICT:
                     break
 
-        logger.info(f'[EXPLORER] Symbolic execution terminated after {iteration-1} iterations')
+        self.state.verdict = self.final_verdict()
+        logger.info(f'[EXPLORER] Symbolic execution terminated after {iteration-1} iterations, '
+                    f'search {"exhausted" if self.exhausted else "not exhausted"}')
         violations = Database.instance().get_violations(self.endpoint_id)
         logger.info(f'[EXPLORER] Found {len(violations)} violations')
         if len(violations) > 0:
@@ -283,6 +293,32 @@ class TargetDriver:
                 logger.info(f'[EXPLORER] Violation: {[vv.__str__() for vv in v]}')
         
         return self.state.verdict
+
+    def final_verdict(self) -> Verdict:
+        """
+        The verdict: VIOLATION once a run violated the property; SAFE only if the search is
+        exhausted and no trace lost symbolic context or precision, the SA walk stayed in step
+        and every run's path is in the tree; UNKNOWN otherwise.
+        """
+        if self.state.verdict == Verdict.VIOLATION or not self.exhausted or self.endpoint_id is None:
+            return self.state.verdict
+        tree = Database.instance().get_tree(self.endpoint_id)
+        reasons = []
+        if tree.symbolic_context_loss:
+            reasons.append('symbolic context loss')
+        if tree.symbolic_precision_loss:
+            reasons.append('symbolic precision loss')
+        if tree.reference_semantic_change:
+            reasons.append('reference semantic change')
+        if any(e.get('kind') == 'sa_desync' for e in tree.execution_errors):
+            reasons.append('the SA walk fell out of step with the execution (see [DFS] SA desync)')
+        incomplete = sorted({e.get('kind') for e in tree.execution_errors if e.get('kind') in INCOMPLETE_SEARCH_ERRORS})
+        if incomplete:
+            reasons.append(f'the search is incomplete ({", ".join(incomplete)})')
+        if reasons:
+            logger.warning(f'[EXPLORER] The search is exhausted, but not SAFE: {"; ".join(reasons)}')
+            return Verdict.UNKNOWN
+        return Verdict.SAFE
 
     def kill_current_process(self):
         pid = os.getpid()
