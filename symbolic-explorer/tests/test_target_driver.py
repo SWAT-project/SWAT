@@ -54,11 +54,14 @@ class TargetDriverTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.driver = target.TargetDriver(SimpleNamespace(mode='annotation', sa_file=None, sa_path=None,
-                                                          sa_rank_distance=False))
+                                                          sa_rank_distance=False, search_order='coverage',
+                                                          max_iterations=150, time_limit=0, run_timeout=0,
+                                                          violation_marker=None))
         self.driver.build_command = lambda: ['java']
         self.driver.branch_log = io.StringIO()
         # Each run "sends" the traces given for it
         self.runs = []
+        self.run_target = self.driver.run_command_with_timeout
 
         def run(cmd):
             status, traces = self.runs.pop(0)
@@ -122,6 +125,24 @@ class TargetDriverTest(unittest.TestCase):
 
     def test_violation_stays(self):
         self.assertEqual(self.explore([(target.ExecutionStatus.VIOLATION, 1)], []), target.Verdict.VIOLATION)
+
+    def test_iteration_limit_is_unknown(self):
+        self.driver.args.max_iterations = 1
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1)], [[SATResult.SAT]])
+        self.assertEqual(verdict, target.Verdict.UNKNOWN)
+
+    def test_violation_marker(self):
+        self.driver.args.violation_marker = 'PROBE-VIOLATION'
+        status, _ = self.run_target([sys.executable, '-c', 'print("PROBE-VIOLATION")'])
+        self.assertEqual(status, target.ExecutionStatus.VIOLATION)
+        # Without the marker an AssertionError is not a violation
+        status, _ = self.run_target([sys.executable, '-c', 'print("java.lang.AssertionError"); exit(1)'])
+        self.assertEqual(status, target.ExecutionStatus.ERROR)
+
+    def test_run_timeout_kills_the_run(self):
+        self.driver.args.run_timeout = 0.5
+        status, _ = self.run_target([sys.executable, '-c', 'import time; time.sleep(30)'])
+        self.assertEqual(status, target.ExecutionStatus.TIMEOUT)
 
 
 if __name__ == '__main__':

@@ -191,8 +191,17 @@ def init_args(parser: argparse.ArgumentParser):
     parser.add_argument("-u", "--url-template", help="URL template with symbolic variables (e.g., /api/path/<int_0>?x=<float_1>)")
     parser.add_argument("--http-method", choices=['GET', 'POST', 'PUT', 'DELETE'], default='GET', help="HTTP method")
     parser.add_argument("--sa-entry", help="The method the static pre-analysis graph starts at, as pkg.Class#method (http mode: the endpoint method; default: main of --target)")
-    parser.add_argument("--time-limit", type=float, default=0, help="Wall-clock limit in seconds for the exploration (http mode); 0: none")
+    parser.add_argument("--time-limit", type=float, default=0, help="Wall-clock limit in seconds for the exploration (http, annotation and args mode); 0: none")
     parser.add_argument("--stop-on-violation", action="store_true", default=False, help="End the exploration at the first violation (http mode)")
+
+    # Arguments of the target runs in annotation and args mode (TargetDriver)
+    parser.add_argument("--max-iterations", type=int, default=150, help="Most runs of the target (annotation and args mode)")
+    parser.add_argument("--run-timeout", type=float, default=0, help="Kill a run of the target that takes longer than this many seconds; the exploration then ends UNKNOWN (annotation and args mode). 0 (default): no limit")
+    parser.add_argument("--jvm-heap", default="32g", help="Heap of the target's JVM, as for -Xmx (annotation and args mode)")
+    parser.add_argument("--jvm-args", default="", help="More options for the target's JVM, split like a shell command line, e.g. --jvm-args='-Xss16m -Dinstrumentation.transformer=PARAMETER' (annotation and args mode)")
+    parser.add_argument("--target-args", default="", help="Program arguments for the target, split like a shell command line (annotation and args mode; in args mode they come before the symbolic values)")
+    parser.add_argument("--violation-marker", default=None, help="A run violates the property if its output contains this text (annotation and args mode). Default: if it exits with an error and its output contains java.lang.AssertionError")
+    parser.add_argument("--sa-timeout", type=float, default=120, help="Time limit in seconds for the static pre-analysis that --sa-path runs in annotation and args mode")
 
 
 if __name__ == '__main__':
