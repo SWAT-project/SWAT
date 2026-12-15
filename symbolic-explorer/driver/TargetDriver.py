@@ -5,7 +5,8 @@ from contextlib import contextmanager
 from enum import Enum
 
 from data.Database import Database
-from driver.SymbolicStorage import SymbolicStorage
+from driver.SymbolicStorage import SymbolicStorage, DataTypes
+from driver.SVCompDriver import escape_java_string
 from data.StaticAnalysisGraph.SAGraph import SAGraph
 
 import log
@@ -99,6 +100,9 @@ class TargetDriver:
             if self.args.mode == "args":
                 cmd.append(f'{val}')
             else:
+                if var.dType == DataTypes.STRING:
+                    # Undone by the executor's Intrinsics.injectAssignment(String)
+                    val = escape_java_string(val)
                 cmd.insert(1, f'-Dswat.assignment.{var.dType.value}_{var.idx}={val}')
         return cmd
 

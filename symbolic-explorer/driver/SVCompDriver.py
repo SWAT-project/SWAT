@@ -126,9 +126,10 @@ class State:
     
     
 def escape_java_string(s: str) -> str:
-    """Escapes a String input for the command line, undone by the executor's Verifier.nondetString:
-    a backslash as \\\\, and every character outside printable ASCII as \\uXXXX, so the value does
-    not depend on how the JVM decodes its arguments."""
+    """Escapes a String input for the command line, undone by the executor's Verifier.nondetString
+    (and, for -Dswat.assignment.*, by Intrinsics.injectAssignment): a backslash as \\\\, and every
+    character outside printable ASCII as \\uXXXX, so the value does not depend on how the JVM
+    decodes its arguments."""
     return ''.join('\\\\' if c == '\\' else c if ' ' <= c <= '~' else f'\\u{ord(c):04x}' for c in s)
 
 

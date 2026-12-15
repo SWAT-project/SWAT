@@ -57,6 +57,15 @@ class ParameterAssignmentAgentSpec extends Specification {
         out.contains("CHECK 42 97 : 97 98")
     }
 
+    def "a String assignment is unescaped and a char assignment is its code"() {
+        when: "the explorer escapes a String as escape_java_string does: a backslash as two, others as \\uXXXX"
+        def out = run(classes, ["-Dswat.assignment.${inputs['java/lang/String']}=a\\u00e9\\\\b\\u0000".toString(),
+                                "-Dswat.assignment.${inputs.C}=37".toString()])
+
+        then:
+        out.contains("CHECK 7 37 : 97 233 92 98 0")
+    }
+
     private static void compile(Path outDir) {
         def sources = Files.walk(TARGETS.resolve("parameter")).filter { it.toString().endsWith(".java") }
                 .collect { it.toString() }
