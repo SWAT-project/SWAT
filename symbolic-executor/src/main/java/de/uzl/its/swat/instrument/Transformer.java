@@ -156,7 +156,9 @@ public abstract class Transformer implements ClassFileTransformer {
 
             if (config.getInstrumentationTransformer().equals(TransformerType.SV_COMP)) {
                 Verifier.retrieveInputs(); // ToDo only conditionally and at a petter place
-            } else if (config.getInstrumentationTransformer().equals(TransformerType.ANNOTATION)) {
+            } else if (config.getInstrumentationTransformer().equals(TransformerType.ANNOTATION)
+                    || config.getInstrumentationTransformer().equals(TransformerType.PARAMETER)) {
+                // The explorer's values for the symbolic parameters (-Dswat.assignment.*)
                 Intrinsics.retrieveAssignments();
             }
 
