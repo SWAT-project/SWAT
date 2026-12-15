@@ -1,0 +1,427 @@
+[
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CartRestController#getCart",
+  "extract_s": 5.3,
+  "rc": 0,
+  "nodes": 182,
+  "edges": 247,
+  "methods": 25,
+  "assert_points": 3,
+  "rte_points": 52,
+  "incomplete": 3,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CartRestController#addItem",
+  "extract_s": 5.2,
+  "rc": 0,
+  "nodes": 317,
+  "edges": 436,
+  "methods": 39,
+  "assert_points": 3,
+  "rte_points": 81,
+  "incomplete": 3,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 7,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CartRestController#clearCart",
+  "extract_s": 5.33,
+  "rc": 0,
+  "nodes": 196,
+  "edges": 266,
+  "methods": 27,
+  "assert_points": 3,
+  "rte_points": 56,
+  "incomplete": 3,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CartRestController#setDelivery",
+  "extract_s": 4.99,
+  "rc": 0,
+  "nodes": 198,
+  "edges": 267,
+  "methods": 27,
+  "assert_points": 3,
+  "rte_points": 55,
+  "incomplete": 3,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CartRestController#payByCard",
+  "extract_s": 5.4,
+  "rc": 0,
+  "nodes": 466,
+  "edges": 624,
+  "methods": 62,
+  "assert_points": 1,
+  "rte_points": 86,
+  "incomplete": 1,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CartRestController#lambda$payByCard$0",
+  "extract_s": 5.21,
+  "rc": 0,
+  "nodes": 7,
+  "edges": 8,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 3,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.ContactsRestController#getContacts",
+  "extract_s": 5.24,
+  "rc": 0,
+  "nodes": 64,
+  "edges": 78,
+  "methods": 10,
+  "assert_points": 1,
+  "rte_points": 12,
+  "incomplete": 1,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.ContactsRestController#updateContacts",
+  "extract_s": 5.15,
+  "rc": 0,
+  "nodes": 127,
+  "edges": 162,
+  "methods": 18,
+  "assert_points": 1,
+  "rte_points": 23,
+  "incomplete": 1,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.ContactsRestController#toDto",
+  "extract_s": 4.98,
+  "rc": 0,
+  "nodes": 42,
+  "edges": 49,
+  "methods": 7,
+  "assert_points": 1,
+  "rte_points": 7,
+  "incomplete": 1,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CustomerRestController#getCustomer",
+  "extract_s": 5.2,
+  "rc": 0,
+  "nodes": 94,
+  "edges": 117,
+  "methods": 15,
+  "assert_points": 2,
+  "rte_points": 17,
+  "incomplete": 2,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.CustomerRestController#createCustomer",
+  "extract_s": 5.13,
+  "rc": 0,
+  "nodes": 319,
+  "edges": 426,
+  "methods": 43,
+  "assert_points": 2,
+  "rte_points": 52,
+  "incomplete": 2,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.OrdersRestController#getOrders",
+  "extract_s": 5.03,
+  "rc": 0,
+  "nodes": 29,
+  "edges": 42,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 12,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.OrdersRestController#getOrder",
+  "extract_s": 4.55,
+  "rc": 0,
+  "nodes": 23,
+  "edges": 33,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 9,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.OrdersRestController#lambda$getOrder$0",
+  "extract_s": 4.61,
+  "rc": 0,
+  "nodes": 31,
+  "edges": 36,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 2,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.ProductsRestController#getProducts",
+  "extract_s": 4.64,
+  "rc": 0,
+  "nodes": 30,
+  "edges": 51,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 21,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.ProductsRestController#getProduct",
+  "extract_s": 4.6,
+  "rc": 0,
+  "nodes": 22,
+  "edges": 33,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "market",
+  "endpoint": "market.rest.ProductsRestController#lambda$getProduct$0",
+  "extract_s": 4.76,
+  "rc": 0,
+  "nodes": 31,
+  "edges": 36,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 2,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ }
+]

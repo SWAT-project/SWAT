@@ -1,0 +1,290 @@
+[
+ {
+  "run": "14-fixed",
+  "entry": "<swatprobe.Drive14: void drive(java.lang.String)>",
+  "nodes": 283,
+  "methods": 7,
+  "assertion_points": 24,
+  "callbacks_reaching_assert": 3,
+  "rte_points": 63,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "14-vuln",
+  "entry": "<swatprobe.Drive14: void drive(java.lang.String)>",
+  "nodes": 115,
+  "methods": 3,
+  "assertion_points": 9,
+  "callbacks_reaching_assert": 3,
+  "rte_points": 17,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "14-vuln-nocb",
+  "entry": "<swatprobe.Drive14: void drive(java.lang.String)>",
+  "nodes": 115,
+  "methods": 3,
+  "assertion_points": 1,
+  "callbacks_reaching_assert": 0,
+  "rte_points": 17,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "17-fixed",
+  "entry": "<swatprobe.Drive17: void drive(java.lang.String)>",
+  "nodes": 394,
+  "methods": 25,
+  "assertion_points": 72,
+  "callbacks_reaching_assert": 152,
+  "rte_points": 59,
+  "incomplete": true,
+  "incomplete_nodes": 2
+ },
+ {
+  "run": "17-vuln",
+  "entry": "<swatprobe.Drive17: void drive(java.lang.String)>",
+  "nodes": 387,
+  "methods": 25,
+  "assertion_points": 68,
+  "callbacks_reaching_assert": 152,
+  "rte_points": 55,
+  "incomplete": true,
+  "incomplete_nodes": 2
+ },
+ {
+  "run": "17-vuln-nocb",
+  "entry": "<swatprobe.Drive17: void drive(java.lang.String)>",
+  "nodes": 387,
+  "methods": 25,
+  "assertion_points": 3,
+  "callbacks_reaching_assert": 0,
+  "rte_points": 55,
+  "incomplete": true,
+  "incomplete_nodes": 2
+ },
+ {
+  "run": "38-fixed",
+  "entry": "<org.jasig.cas.client.validation.Drive38: void drive(java.lang.String)>",
+  "nodes": 190,
+  "methods": 15,
+  "assertion_points": 42,
+  "callbacks_reaching_assert": 1,
+  "rte_points": 42,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "38-vuln",
+  "entry": "<org.jasig.cas.client.validation.Drive38: void drive(java.lang.String)>",
+  "nodes": 191,
+  "methods": 15,
+  "assertion_points": 42,
+  "callbacks_reaching_assert": 1,
+  "rte_points": 42,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "42-fixed",
+  "entry": "<swatprobe.Drive42: void drive(java.lang.String)>",
+  "nodes": 920,
+  "methods": 59,
+  "assertion_points": 99,
+  "callbacks_reaching_assert": 7,
+  "rte_points": 153,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "42-vuln",
+  "entry": "<swatprobe.Drive42: void drive(java.lang.String)>",
+  "nodes": 1030,
+  "methods": 62,
+  "assertion_points": 137,
+  "callbacks_reaching_assert": 7,
+  "rte_points": 177,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "42-vuln-nocb",
+  "entry": "<swatprobe.Drive42: void drive(java.lang.String)>",
+  "nodes": 1030,
+  "methods": 62,
+  "assertion_points": 1,
+  "callbacks_reaching_assert": 0,
+  "rte_points": 177,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "44-fixed",
+  "entry": "<swatprobe.Drive44: void drive(char)>",
+  "nodes": 117,
+  "methods": 6,
+  "assertion_points": 21,
+  "callbacks_reaching_assert": 42,
+  "rte_points": 30,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "44-vuln",
+  "entry": "<swatprobe.Drive44: void drive(char)>",
+  "nodes": 112,
+  "methods": 6,
+  "assertion_points": 20,
+  "callbacks_reaching_assert": 42,
+  "rte_points": 29,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "44-vuln-nocb",
+  "entry": "<swatprobe.Drive44: void drive(char)>",
+  "nodes": 112,
+  "methods": 6,
+  "assertion_points": 1,
+  "callbacks_reaching_assert": 0,
+  "rte_points": 29,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "76-fixed",
+  "entry": "<retrofit2.Drive76: void drive(java.lang.String)>",
+  "nodes": 204,
+  "methods": 6,
+  "assertion_points": 45,
+  "callbacks_reaching_assert": 9,
+  "rte_points": 55,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "76-vuln",
+  "entry": "<retrofit2.Drive76: void drive(java.lang.String)>",
+  "nodes": 191,
+  "methods": 6,
+  "assertion_points": 38,
+  "callbacks_reaching_assert": 9,
+  "rte_points": 47,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "76-vuln-nocb",
+  "entry": "<retrofit2.Drive76: void drive(java.lang.String)>",
+  "nodes": 191,
+  "methods": 6,
+  "assertion_points": 2,
+  "callbacks_reaching_assert": 0,
+  "rte_points": 47,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "tests/VUL4J-1",
+  "graph": null,
+  "note": "timeout at 600 s"
+ },
+ {
+  "run": "tests/VUL4J-14",
+  "entry": "<org.apache.commons.io.FilenameUtilsTestCase: void testGetPrefixLength()>",
+  "nodes": 224,
+  "methods": 3,
+  "assertion_points": 44,
+  "callbacks_reaching_assert": 3,
+  "rte_points": 52,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "tests/VUL4J-17",
+  "entry": "<org.apache.http.client.utils.TestURIBuilder: void testMalformedPath()>",
+  "nodes": 521,
+  "methods": 26,
+  "assertion_points": 115,
+  "callbacks_reaching_assert": 49,
+  "rte_points": 108,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "tests/VUL4J-20",
+  "entry": "<org.apache.pdfbox.pdmodel.TestPDDocument: void testCVE_2018_11797()>",
+  "nodes": 12582,
+  "methods": 528,
+  "assertion_points": 1970,
+  "incomplete": true,
+  "note": "finished after the report was written; about 440 s from file times"
+ },
+ {
+  "run": "tests/VUL4J-21",
+  "graph": null,
+  "note": "not finished when the probe ended"
+ },
+ {
+  "run": "tests/VUL4J-3",
+  "graph": null,
+  "note": "timeout at 600 s (empty log)"
+ },
+ {
+  "run": "tests/VUL4J-36",
+  "entry": "<org.apache.tika.parser.iptc.IptcParserTest: void testCVE_2018_8017()>",
+  "nodes": 15,
+  "methods": 1,
+  "assertion_points": 6,
+  "callbacks_reaching_assert": 47,
+  "rte_points": 5,
+  "incomplete": true,
+  "incomplete_nodes": 1
+ },
+ {
+  "run": "tests/VUL4J-42",
+  "entry": "<org.codehaus.plexus.util.cli.CommandlineTest: void testGetShellCommandLineBash()>",
+  "nodes": 989,
+  "methods": 61,
+  "assertion_points": 134,
+  "callbacks_reaching_assert": 7,
+  "rte_points": 178,
+  "incomplete": false,
+  "incomplete_nodes": 0
+ },
+ {
+  "run": "tests/VUL4J-44",
+  "entry": "<org.owasp.esapi.codecs.CodecImmunityTest: void testImmuneEncode()>",
+  "nodes": 513,
+  "methods": 20,
+  "assertion_points": 157,
+  "callbacks_reaching_assert": 43,
+  "rte_points": 138,
+  "incomplete": true,
+  "incomplete_nodes": 1
+ },
+ {
+  "run": "tests/VUL4J-59",
+  "entry": "<org.jsoup.parser.XmlTreeBuilderTest: void testDoesHandleEOFInTag()>",
+  "nodes": 11370,
+  "methods": 600,
+  "assertion_points": 41,
+  "callbacks_reaching_assert": 0,
+  "rte_points": 3133,
+  "incomplete": true,
+  "incomplete_nodes": 40
+ },
+ {
+  "run": "tests/VUL4J-76",
+  "entry": "<retrofit2.RequestFactoryTest: void pathParametersAndPathTraversal()>",
+  "nodes": 3633,
+  "methods": 175,
+  "assertion_points": 570,
+  "callbacks_reaching_assert": 12,
+  "rte_points": 942,
+  "incomplete": true,
+  "incomplete_nodes": 34
+ }
+]

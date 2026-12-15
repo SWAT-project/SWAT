@@ -1,0 +1,10 @@
+format_version: '2.0'
+input_files:
+  - ../common/
+  - ../libs/lang3-3.14.0/
+  - lang19-b4_true/
+properties:
+  - property_file: ../properties/no-runtime-exception.prp
+    expected_verdict: true
+options:
+  language: Java

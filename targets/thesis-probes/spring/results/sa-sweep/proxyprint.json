@@ -1,0 +1,1677 @@
+[
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.DefaultController#handleOptions",
+  "extract_s": 4.62,
+  "rc": 0,
+  "nodes": 7,
+  "edges": 10,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 1,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.DefaultController#index",
+  "extract_s": 5.04,
+  "rc": 0,
+  "nodes": 11,
+  "edges": 21,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 3,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.DefaultController#secured",
+  "extract_s": 5.17,
+  "rc": 0,
+  "nodes": 11,
+  "edges": 21,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 3,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.DefaultController#login",
+  "extract_s": 5.33,
+  "rc": 0,
+  "nodes": 149,
+  "edges": 384,
+  "methods": 5,
+  "assert_points": 2,
+  "rte_points": 46,
+  "incomplete": 2,
+  "branches": 15,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 17,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 17,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.admin.AdminController#getPrinShopsList",
+  "extract_s": 5.41,
+  "rc": 0,
+  "nodes": 36,
+  "edges": 84,
+  "methods": 2,
+  "assert_points": 1,
+  "rte_points": 14,
+  "incomplete": 1,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.admin.AdminController#newAdmin",
+  "extract_s": 5.18,
+  "rc": 0,
+  "nodes": 10,
+  "edges": 18,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 2,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.admin.AdminController#seed",
+  "extract_s": 5.86,
+  "rc": 0,
+  "nodes": 1888,
+  "edges": 5102,
+  "methods": 41,
+  "assert_points": 0,
+  "rte_points": 150,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 26,
+   "irrelevant": 26,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 26,
+   "irrelevant": 4,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.admin.AdminController#useed",
+  "extract_s": 4.94,
+  "rc": 0,
+  "nodes": 123,
+  "edges": 271,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 18,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#addUser",
+  "extract_s": 5.48,
+  "rc": 0,
+  "nodes": 88,
+  "edges": 200,
+  "methods": 5,
+  "assert_points": 0,
+  "rte_points": 19,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#getConsumerInfo",
+  "extract_s": 5.37,
+  "rc": 0,
+  "nodes": 23,
+  "edges": 55,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 8,
+  "incomplete": 0,
+  "branches": 2,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#updateConsumerInfo",
+  "extract_s": 5.3,
+  "rc": 0,
+  "nodes": 102,
+  "edges": 231,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 32,
+  "incomplete": 0,
+  "branches": 6,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#deleteAllNotifications",
+  "extract_s": 5.27,
+  "rc": 0,
+  "nodes": 26,
+  "edges": 56,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 8,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#readAllNotifications",
+  "extract_s": 5.45,
+  "rc": 0,
+  "nodes": 38,
+  "edges": 82,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 12,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#getRequests",
+  "extract_s": 5.48,
+  "rc": 0,
+  "nodes": 41,
+  "edges": 96,
+  "methods": 2,
+  "assert_points": 1,
+  "rte_points": 14,
+  "incomplete": 1,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#cancelRequests",
+  "extract_s": 5.12,
+  "rc": 0,
+  "nodes": 218,
+  "edges": 475,
+  "methods": 16,
+  "assert_points": 0,
+  "rte_points": 48,
+  "incomplete": 0,
+  "branches": 8,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 12,
+   "irrelevant": 8,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 12,
+   "irrelevant": 4,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#getPrintShopSatisfiedRequests",
+  "extract_s": 5.31,
+  "rc": 0,
+  "nodes": 60,
+  "edges": 141,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 24,
+  "incomplete": 0,
+  "branches": 2,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.ConsumerController#getConsumerBalance",
+  "extract_s": 5.43,
+  "rc": 0,
+  "nodes": 30,
+  "edges": 68,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PayPalController#someRequestPaymentConfirmationFromPaylPal",
+  "extract_s": 5.42,
+  "rc": 0,
+  "nodes": 179,
+  "edges": 411,
+  "methods": 12,
+  "assert_points": 0,
+  "rte_points": 63,
+  "incomplete": 0,
+  "branches": 10,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 10,
+   "irrelevant": 10,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 10,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PayPalController#consumerLoadUpConfirmation",
+  "extract_s": 5.24,
+  "rc": 0,
+  "nodes": 221,
+  "edges": 503,
+  "methods": 14,
+  "assert_points": 0,
+  "rte_points": 65,
+  "incomplete": 0,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 9,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 9,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintRequestController#calcBudgetForPrintRequest",
+  "extract_s": 5.65,
+  "rc": 0,
+  "nodes": 1048,
+  "edges": 2488,
+  "methods": 59,
+  "assert_points": 0,
+  "rte_points": 309,
+  "incomplete": 0,
+  "branches": 68,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 109,
+   "irrelevant": 41,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 109,
+   "irrelevant": 6,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintRequestController#finishAndSubmitPrintRequest",
+  "extract_s": 5.1,
+  "rc": 0,
+  "nodes": 297,
+  "edges": 675,
+  "methods": 18,
+  "assert_points": 0,
+  "rte_points": 82,
+  "incomplete": 0,
+  "branches": 11,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 15,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 15,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintRequestController#printDocument",
+  "extract_s": 5.83,
+  "rc": 0,
+  "nodes": 267,
+  "edges": 634,
+  "methods": 16,
+  "assert_points": 0,
+  "rte_points": 75,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 10,
+   "irrelevant": 5,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 10,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintRequestController#getDocument",
+  "extract_s": 4.98,
+  "rc": 0,
+  "nodes": 31,
+  "edges": 71,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintRequestController#calcBudgetForPrintRecipe",
+  "extract_s": 6.01,
+  "rc": 0,
+  "nodes": 831,
+  "edges": 1931,
+  "methods": 49,
+  "assert_points": 0,
+  "rte_points": 223,
+  "incomplete": 0,
+  "branches": 59,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 100,
+   "irrelevant": 100,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 100,
+   "irrelevant": 6,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintingSchemaController#getConsumerPrintingSchemas",
+  "extract_s": 4.77,
+  "rc": 0,
+  "nodes": 31,
+  "edges": 71,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintingSchemaController#addNewConsumerPrintingSchema",
+  "extract_s": 5.26,
+  "rc": 0,
+  "nodes": 44,
+  "edges": 100,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 14,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintingSchemaController#deleteConsumerPrintingSchema",
+  "extract_s": 4.99,
+  "rc": 0,
+  "nodes": 35,
+  "edges": 75,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 9,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.consumer.PrintingSchemaController#editConsumerPrintingSchema",
+  "extract_s": 5.13,
+  "rc": 0,
+  "nodes": 94,
+  "edges": 191,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 19,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 4,
+   "irrelevant": 4,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 4,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.notifications.NotificationsController#greeting",
+  "extract_s": 5.68,
+  "rc": 0,
+  "nodes": 72,
+  "edges": 163,
+  "methods": 5,
+  "assert_points": 0,
+  "rte_points": 21,
+  "incomplete": 0,
+  "branches": 2,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.notifications.NotificationsController#subscribe",
+  "extract_s": 5.94,
+  "rc": 0,
+  "nodes": 58,
+  "edges": 123,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 13,
+  "incomplete": 0,
+  "branches": 2,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.notifications.NotificationsController#getConsumerNotifications",
+  "extract_s": 5.43,
+  "rc": 0,
+  "nodes": 16,
+  "edges": 29,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 4,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.notifications.NotificationsController#deleteNotification",
+  "extract_s": 5.31,
+  "rc": 0,
+  "nodes": 26,
+  "edges": 54,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 6,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.notifications.NotificationsController#readNotification",
+  "extract_s": 5.6,
+  "rc": 0,
+  "nodes": 33,
+  "edges": 67,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 8,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.EmployeeController#getEmployees",
+  "extract_s": 5.4,
+  "rc": 0,
+  "nodes": 99,
+  "edges": 218,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 34,
+  "incomplete": 0,
+  "branches": 2,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ManagerController#getEmployees",
+  "extract_s": 5.2,
+  "rc": 0,
+  "nodes": 27,
+  "edges": 67,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ManagerController#addEmployee",
+  "extract_s": 5.6,
+  "rc": 0,
+  "nodes": 118,
+  "edges": 275,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 30,
+  "incomplete": 0,
+  "branches": 6,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ManagerController#editEmployee",
+  "extract_s": 5.23,
+  "rc": 0,
+  "nodes": 99,
+  "edges": 224,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 28,
+  "incomplete": 0,
+  "branches": 6,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ManagerController#deleteEmployee",
+  "extract_s": 4.99,
+  "rc": 0,
+  "nodes": 26,
+  "edges": 63,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 8,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ManagerController#getPrintShopStatistics",
+  "extract_s": 5.82,
+  "rc": 0,
+  "nodes": 125,
+  "edges": 280,
+  "methods": 8,
+  "assert_points": 0,
+  "rte_points": 39,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 7,
+   "irrelevant": 7,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 7,
+   "irrelevant": 2,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ManagerController#getManagerPrintShop",
+  "extract_s": 4.88,
+  "rc": 0,
+  "nodes": 30,
+  "edges": 68,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 10,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#addNewPaperItem",
+  "extract_s": 5.3,
+  "rc": 0,
+  "nodes": 205,
+  "edges": 474,
+  "methods": 14,
+  "assert_points": 0,
+  "rte_points": 46,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 12,
+   "irrelevant": 12,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 12,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#editPaperItem",
+  "extract_s": 6.16,
+  "rc": 0,
+  "nodes": 205,
+  "edges": 474,
+  "methods": 14,
+  "assert_points": 0,
+  "rte_points": 46,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 12,
+   "irrelevant": 12,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 12,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#deletePaperItem",
+  "extract_s": 5.65,
+  "rc": 0,
+  "nodes": 205,
+  "edges": 451,
+  "methods": 16,
+  "assert_points": 0,
+  "rte_points": 47,
+  "incomplete": 0,
+  "branches": 6,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 13,
+   "irrelevant": 13,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 13,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#addNewRingsItem",
+  "extract_s": 5.58,
+  "rc": 0,
+  "nodes": 111,
+  "edges": 226,
+  "methods": 10,
+  "assert_points": 0,
+  "rte_points": 21,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#editRingsItem",
+  "extract_s": 5.23,
+  "rc": 0,
+  "nodes": 111,
+  "edges": 226,
+  "methods": 10,
+  "assert_points": 0,
+  "rte_points": 21,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#deleteRingItem",
+  "extract_s": 4.82,
+  "rc": 0,
+  "nodes": 112,
+  "edges": 232,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 20,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 9,
+   "irrelevant": 9,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 9,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#addNewCoverItem",
+  "extract_s": 5.27,
+  "rc": 0,
+  "nodes": 142,
+  "edges": 309,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 35,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 9,
+   "irrelevant": 9,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 9,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#editCoverItem",
+  "extract_s": 5.37,
+  "rc": 0,
+  "nodes": 142,
+  "edges": 309,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 35,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 9,
+   "irrelevant": 9,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 9,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#deleteCoverItem",
+  "extract_s": 5.26,
+  "rc": 0,
+  "nodes": 124,
+  "edges": 263,
+  "methods": 10,
+  "assert_points": 0,
+  "rte_points": 28,
+  "incomplete": 0,
+  "branches": 4,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 8,
+   "irrelevant": 8,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 8,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PriceTableController#editStaplingPrice",
+  "extract_s": 5.34,
+  "rc": 0,
+  "nodes": 34,
+  "edges": 79,
+  "methods": 2,
+  "assert_points": 0,
+  "rte_points": 11,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getNearestPrintShops",
+  "extract_s": 5.24,
+  "rc": 0,
+  "nodes": 120,
+  "edges": 288,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 36,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopPriceTable",
+  "extract_s": 5.26,
+  "rc": 0,
+  "nodes": 814,
+  "edges": 1891,
+  "methods": 49,
+  "assert_points": 0,
+  "rte_points": 232,
+  "incomplete": 0,
+  "branches": 38,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 80,
+   "irrelevant": 80,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 80,
+   "irrelevant": 9,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#changeStatusPrintShopRequests",
+  "extract_s": 5.2,
+  "rc": 0,
+  "nodes": 517,
+  "edges": 1173,
+  "methods": 32,
+  "assert_points": 0,
+  "rte_points": 158,
+  "incomplete": 0,
+  "branches": 18,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 26,
+   "irrelevant": 12,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 26,
+   "irrelevant": 6,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopRequest",
+  "extract_s": 5.27,
+  "rc": 0,
+  "nodes": 258,
+  "edges": 616,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 65,
+  "incomplete": 0,
+  "branches": 34,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 58,
+   "irrelevant": 58,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 58,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopRequests",
+  "extract_s": 4.86,
+  "rc": 0,
+  "nodes": 49,
+  "edges": 111,
+  "methods": 3,
+  "assert_points": 1,
+  "rte_points": 16,
+  "incomplete": 1,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopHistoryRequests",
+  "extract_s": 5.42,
+  "rc": 0,
+  "nodes": 47,
+  "edges": 106,
+  "methods": 3,
+  "assert_points": 1,
+  "rte_points": 15,
+  "incomplete": 1,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShopSatisfiedRequests",
+  "extract_s": 5.1,
+  "rc": 0,
+  "nodes": 47,
+  "edges": 106,
+  "methods": 3,
+  "assert_points": 1,
+  "rte_points": 15,
+  "incomplete": 1,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": true
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#cancelPrintShopRequests",
+  "extract_s": 5.19,
+  "rc": 0,
+  "nodes": 145,
+  "edges": 325,
+  "methods": 11,
+  "assert_points": 0,
+  "rte_points": 44,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 5,
+   "irrelevant": 5,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 5,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShop",
+  "extract_s": 5.02,
+  "rc": 0,
+  "nodes": 19,
+  "edges": 41,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 5,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.PrintShopController#getPrintShops",
+  "extract_s": 5.2,
+  "rc": 0,
+  "nodes": 11,
+  "edges": 22,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 3,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.RegisterRequestController#registerRequest",
+  "extract_s": 4.64,
+  "rc": 0,
+  "nodes": 11,
+  "edges": 21,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 3,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.RegisterRequestController#acceptRequest",
+  "extract_s": 4.84,
+  "rc": 0,
+  "nodes": 9,
+  "edges": 16,
+  "methods": 1,
+  "assert_points": 0,
+  "rte_points": 2,
+  "incomplete": 0,
+  "branches": 0,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 0,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.RegisterRequestController#rejectRequest",
+  "extract_s": 5.09,
+  "rc": 0,
+  "nodes": 135,
+  "edges": 347,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 44,
+  "incomplete": 0,
+  "branches": 1,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 1,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#getPrintShopReviews",
+  "extract_s": 5.23,
+  "rc": 0,
+  "nodes": 76,
+  "edges": 158,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 23,
+  "incomplete": 0,
+  "branches": 2,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 2,
+   "irrelevant": 2,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 2,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#addPrintShopReview",
+  "extract_s": 4.65,
+  "rc": 0,
+  "nodes": 97,
+  "edges": 225,
+  "methods": 5,
+  "assert_points": 0,
+  "rte_points": 30,
+  "incomplete": 0,
+  "branches": 5,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 6,
+   "irrelevant": 6,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 6,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#editPrintShopReview",
+  "extract_s": 4.62,
+  "rc": 0,
+  "nodes": 127,
+  "edges": 275,
+  "methods": 9,
+  "assert_points": 0,
+  "rte_points": 36,
+  "incomplete": 0,
+  "branches": 7,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 8,
+   "irrelevant": 8,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 8,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "proxyprint",
+  "endpoint": "io.github.proxyprint.kitchen.controllers.printshops.ReviewController#deletePrintShopReview",
+  "extract_s": 4.18,
+  "rc": 0,
+  "nodes": 60,
+  "edges": 128,
+  "methods": 4,
+  "assert_points": 0,
+  "rte_points": 16,
+  "incomplete": 0,
+  "branches": 3,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 3,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 3,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ }
+]

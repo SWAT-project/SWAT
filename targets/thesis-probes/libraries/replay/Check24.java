@@ -1,0 +1,1 @@
+public class Check24 { public static void main(String[] a){ for (String s: new String[]{"1.L","1.1L","1L"}) System.out.println(s+": "+org.apache.commons.lang3.math.NumberUtils.isCreatable(s)+" vs "+org.apache.commons.lang3.math.NumberUtilsBuggy.isCreatable(s)); } }

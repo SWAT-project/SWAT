@@ -1,0 +1,52 @@
+package org.owasp.benchmark.helpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import mockx.servlet.http.Cookie;
+import mockx.servlet.http.HttpServletRequest;
+import mockx.servlet.http.HttpServletResponse;
+
+/**
+ * The members of the Benchmark's Utils that the injection tests use; output and files are stubs.
+ * Template: scripts/import_helpers.py replaces each "//@owasp <member>" line by that member of the
+ * Benchmark's own Utils (GPL-2.0, read from a checkout, not part of this repository).
+ */
+public class Utils {
+    //@owasp USERDIR
+    //@owasp TESTFILES_DIR
+
+    //@owasp commonHeaders
+
+    //@owasp getCookie
+
+    //@owasp getOSCommandString
+
+    public static String getInsecureOSCommandString(ClassLoader classLoader) {
+        return "/opt/benchmark/insecureCmd.sh";
+    }
+
+    //@owasp getOSCommandArray
+
+    public static void printOSCommandResults(java.lang.Process proc, HttpServletResponse response)
+            throws IOException {}
+
+    public static File getFileFromClasspath(String fileName, ClassLoader classLoader) {
+        return new File("/nonexistent-swat-probe/" + fileName);
+    }
+
+    public static List<String> getLinesFromFile(File file) { return new ArrayList<String>(); }
+    public static List<String> getLinesFromFile(String filename) { return new ArrayList<String>(); }
+
+    public static String encodeForHTML(Object param) {
+        return param == null ? "" : param.toString();
+    }
+
+    public static boolean writeLineToFile(java.nio.file.Path pathToFileDir, String completeName, String line) {
+        return false;
+    }
+}

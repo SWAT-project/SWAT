@@ -1,0 +1,9 @@
+allprojects {
+    afterEvaluate { p ->
+        if (p.hasProperty('sourceSets') && p.sourceSets.findByName('test') != null) {
+            p.tasks.create('probeClasspath') {
+                doLast { new File(p.projectDir, 'probe-classpath.txt').text = p.sourceSets.test.runtimeClasspath.asPath }
+            }
+        }
+    }
+}

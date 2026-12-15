@@ -1,0 +1,12 @@
+{
+ "sut": "market",
+ "label": "baseline",
+ "requests": 0,
+ "status_codes": {},
+ "line_covered": 155,
+ "lines": 1583,
+ "line_pct": 9.8,
+ "branch_covered": 0,
+ "branches": 418,
+ "branch_pct": 0.0
+}

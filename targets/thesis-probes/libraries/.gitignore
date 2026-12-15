@@ -1,0 +1,7 @@
+# Made by the scripts (README.md, "Files"): downloads, unpacked libraries, subsets, run output
+/out/
+/bench/java/libs/*
+!/bench/java/libs/jazzer-api/
+/bench-bound/java/common
+/bench-bound/java/libs
+/bench-bound/java/properties

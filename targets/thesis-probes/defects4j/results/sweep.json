@@ -1,0 +1,2806 @@
+{
+ "a11/Chart-24-b": {
+  "bug": "Chart-24",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.23,
+  "cpu": 0.31,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint FAIL 103ms java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Chart-24-f": {
+  "bug": "Chart-24",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.21,
+  "cpu": 0.28,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint PASS 90ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Cli-32-b": {
+  "bug": "Cli-32",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.17,
+  "cpu": 0.19,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut FAIL 52ms java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos FAIL 2ms junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Cli-32-f": {
+  "bug": "Cli-32",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.17,
+  "cpu": 0.21,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut PASS 52ms",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos PASS 2ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Closure-73-b": {
+  "bug": "Closure-73",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.34,
+  "cpu": 0.57,
+  "results": [
+   "com.google.javascript.jscomp.CodePrinterTest::testUnicode FAIL 221ms junit.framework.ComparisonFailure: expected:<var x=\"[\\u007f]\"> but was:<var x=\"[\u007f]\">"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Closure-73-f": {
+  "bug": "Closure-73",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.34,
+  "cpu": 0.56,
+  "results": [
+   "com.google.javascript.jscomp.CodePrinterTest::testUnicode PASS 227ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Codec-9-b": {
+  "bug": "Codec-9",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.17,
+  "cpu": 0.19,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 FAIL 54ms java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Codec-9-f": {
+  "bug": "Codec-9",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.16,
+  "cpu": 0.2,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 PASS 53ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Collections-22-b": {
+  "bug": "Collections-22",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.21,
+  "cpu": 0.27,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues FAIL 83ms java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Collections-22-f": {
+  "bug": "Collections-22",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.21,
+  "cpu": 0.29,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues PASS 78ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Compress-27-b": {
+  "bug": "Compress-27",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.17,
+  "cpu": 0.2,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal FAIL 48ms java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Compress-27-f": {
+  "bug": "Compress-27",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.18,
+  "cpu": 0.19,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal PASS 59ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Csv-2-b": {
+  "bug": "Csv-2",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.18,
+  "cpu": 0.21,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord FAIL 63ms java.lang.Exception: Unexpected exception, expected<java.lang.IllegalArgumentException> but was<java.lang.ArrayIndexOutOfBoundsException>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Csv-2-f": {
+  "bug": "Csv-2",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.18,
+  "cpu": 0.22,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord PASS 66ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Gson-15-b": {
+  "bug": "Gson-15",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.16,
+  "cpu": 0.19,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient FAIL 58ms java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Gson-15-f": {
+  "bug": "Gson-15",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.17,
+  "cpu": 0.2,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient PASS 62ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JacksonCore-5-b": {
+  "bug": "JacksonCore-5",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.17,
+  "cpu": 0.19,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 FAIL 47ms java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JacksonCore-5-f": {
+  "bug": "JacksonCore-5",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.18,
+  "cpu": 0.19,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 PASS 54ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JacksonDatabind-57-b": {
+  "bug": "JacksonDatabind-57",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.32,
+  "cpu": 0.49,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans FAIL 186ms java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JacksonDatabind-57-f": {
+  "bug": "JacksonDatabind-57",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.32,
+  "cpu": 0.5,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans PASS 195ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JacksonXml-3-b": {
+  "bug": "JacksonXml-3",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.3,
+  "cpu": 0.42,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue FAIL 181ms junit.framework.ComparisonFailure: expected:<7> but was:<null>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JacksonXml-3-f": {
+  "bug": "JacksonXml-3",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.3,
+  "cpu": 0.42,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue PASS 184ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Jsoup-34-b": {
+  "bug": "Jsoup-34",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.23,
+  "cpu": 0.35,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched FAIL 62ms java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8",
+   "org.jsoup.parser.HtmlParserTest::handlesUnclosedCdataAtEOF FAIL 58ms java.lang.ArrayIndexOutOfBoundsException: Index 11 out of bounds for length 11"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Jsoup-34-f": {
+  "bug": "Jsoup-34",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.23,
+  "cpu": 0.36,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched PASS 62ms",
+   "org.jsoup.parser.HtmlParserTest::handlesUnclosedCdataAtEOF PASS 63ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JxPath-5-b": {
+  "bug": "JxPath-5",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.26,
+  "cpu": 0.38,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode FAIL 136ms org.apache.commons.jxpath.JXPathException: Cannot compare pointers that do not belong to the same tree: '' and '$var'"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/JxPath-5-f": {
+  "bug": "JxPath-5",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.26,
+  "cpu": 0.37,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode PASS 140ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Lang-51-b": {
+  "bug": "Lang-51",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.16,
+  "cpu": 0.2,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String FAIL 53ms java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Lang-51-f": {
+  "bug": "Lang-51",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.16,
+  "cpu": 0.2,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String PASS 49ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Math-3-b": {
+  "bug": "Math-3",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.2,
+  "cpu": 0.25,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray FAIL 77ms java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Math-3-f": {
+  "bug": "Math-3",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.2,
+  "cpu": 0.24,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray PASS 74ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.28,
+  "cpu": 0.4,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 81ms java.lang.NullPointerException: null",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 76ms java.lang.NullPointerException: null"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Mockito-38-f": {
+  "bug": "Mockito-38",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.28,
+  "cpu": 0.41,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull PASS 74ms",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument PASS 75ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Time-7-b": {
+  "bug": "Time-7",
+  "v": "b",
+  "mode": "a11",
+  "rc": 1,
+  "wall": 0.23,
+  "cpu": 0.33,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear FAIL 111ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear FAIL 3ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a11/Time-7-f": {
+  "bug": "Time-7",
+  "v": "f",
+  "mode": "a11",
+  "rc": 0,
+  "wall": 0.25,
+  "cpu": 0.33,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear PASS 118ms",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear PASS 4ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Chart-24-b": {
+  "bug": "Chart-24",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.17,
+  "cpu": 0.17,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint FAIL 106ms java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Chart-24-f": {
+  "bug": "Chart-24",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.13,
+  "cpu": 0.17,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint PASS 69ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Cli-32-b": {
+  "bug": "Cli-32",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.16,
+  "cpu": 0.15,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut FAIL 78ms java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos FAIL 5ms junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Cli-32-f": {
+  "bug": "Cli-32",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.12,
+  "cpu": 0.13,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut PASS 48ms",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos PASS 3ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Closure-73-b": {
+  "bug": "Closure-73",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.29,
+  "cpu": 0.43,
+  "results": [
+   "com.google.javascript.jscomp.CodePrinterTest::testUnicode FAIL 200ms junit.framework.ComparisonFailure: expected:<var x=\"[\\u007f]\"> but was:<var x=\"[\u007f]\">"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Closure-73-f": {
+  "bug": "Closure-73",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.28,
+  "cpu": 0.43,
+  "results": [
+   "com.google.javascript.jscomp.CodePrinterTest::testUnicode PASS 212ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Codec-9-b": {
+  "bug": "Codec-9",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.14,
+  "cpu": 0.13,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 FAIL 68ms java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Codec-9-f": {
+  "bug": "Codec-9",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.13,
+  "cpu": 0.13,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 PASS 61ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Collections-22-b": {
+  "bug": "Collections-22",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.19,
+  "cpu": 0.21,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues FAIL 100ms java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Collections-22-f": {
+  "bug": "Collections-22",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.14,
+  "cpu": 0.2,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues PASS 83ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Compress-27-b": {
+  "bug": "Compress-27",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.13,
+  "cpu": 0.13,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal FAIL 51ms java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Compress-27-f": {
+  "bug": "Compress-27",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.13,
+  "cpu": 0.14,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal PASS 66ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Csv-2-b": {
+  "bug": "Csv-2",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.18,
+  "cpu": 0.18,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord FAIL 96ms java.lang.Exception: Unexpected exception, expected<java.lang.IllegalArgumentException> but was<java.lang.ArrayIndexOutOfBoundsException>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Csv-2-f": {
+  "bug": "Csv-2",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.14,
+  "cpu": 0.18,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord PASS 80ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Gson-15-b": {
+  "bug": "Gson-15",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.14,
+  "cpu": 0.13,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient FAIL 72ms java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Gson-15-f": {
+  "bug": "Gson-15",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.11,
+  "cpu": 0.13,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient PASS 56ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JacksonCore-5-b": {
+  "bug": "JacksonCore-5",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.14,
+  "cpu": 0.14,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 FAIL 63ms java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JacksonCore-5-f": {
+  "bug": "JacksonCore-5",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.13,
+  "cpu": 0.14,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 PASS 53ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JacksonDatabind-57-b": {
+  "bug": "JacksonDatabind-57",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.27,
+  "cpu": 0.39,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans FAIL 185ms java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JacksonDatabind-57-f": {
+  "bug": "JacksonDatabind-57",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.28,
+  "cpu": 0.4,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans PASS 207ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JacksonXml-3-b": {
+  "bug": "JacksonXml-3",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.25,
+  "cpu": 0.31,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue FAIL 167ms junit.framework.ComparisonFailure: expected:<7> but was:<null>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JacksonXml-3-f": {
+  "bug": "JacksonXml-3",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.26,
+  "cpu": 0.32,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue PASS 191ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Jsoup-34-b": {
+  "bug": "Jsoup-34",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.2,
+  "cpu": 0.29,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched FAIL 84ms java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8",
+   "org.jsoup.parser.HtmlParserTest::handlesUnclosedCdataAtEOF FAIL 49ms java.lang.ArrayIndexOutOfBoundsException: Index 11 out of bounds for length 11"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Jsoup-34-f": {
+  "bug": "Jsoup-34",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.22,
+  "cpu": 0.27,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched PASS 85ms",
+   "org.jsoup.parser.HtmlParserTest::handlesUnclosedCdataAtEOF PASS 70ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JxPath-5-b": {
+  "bug": "JxPath-5",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.22,
+  "cpu": 0.25,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode FAIL 148ms org.apache.commons.jxpath.JXPathException: Cannot compare pointers that do not belong to the same tree: '' and '$var'"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/JxPath-5-f": {
+  "bug": "JxPath-5",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.19,
+  "cpu": 0.24,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode PASS 122ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Lang-51-b": {
+  "bug": "Lang-51",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.13,
+  "cpu": 0.13,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String FAIL 57ms java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Lang-51-f": {
+  "bug": "Lang-51",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.11,
+  "cpu": 0.13,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String PASS 52ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Math-3-b": {
+  "bug": "Math-3",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.16,
+  "cpu": 0.18,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray FAIL 91ms java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Math-3-f": {
+  "bug": "Math-3",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.15,
+  "cpu": 0.18,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray PASS 77ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.25,
+  "cpu": 0.36,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 86ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 75ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Mockito-38-f": {
+  "bug": "Mockito-38",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.29,
+  "cpu": 0.37,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull PASS 106ms",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument PASS 94ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Time-7-b": {
+  "bug": "Time-7",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.19,
+  "cpu": 0.25,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear FAIL 118ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear FAIL 3ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17/Time-7-f": {
+  "bug": "Time-7",
+  "v": "f",
+  "mode": "a17",
+  "rc": 0,
+  "wall": 0.21,
+  "cpu": 0.27,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear PASS 139ms",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear PASS 3ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "a17raw/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.22,
+  "cpu": 0.27,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 99ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 42ms java.lang.ExceptionInInitializerError: null"
+  ],
+  "errors": [
+   "D4J-TRACE caused by java.lang.reflect.InaccessibleObjectException: Unable to make protected final java.lang.Class java.lang.ClassLoader.defineClass(java.lang.String,byte[],int,int,java.security.ProtectionDomain) throws java.lang.ClassFormatError accessible: module java.base does not \"opens java.lang\" to unnamed module @70ffb6f"
+  ],
+  "n_errors": 1,
+  "first_exc_lines": []
+ },
+ "a17raw/Mockito-38-f": {
+  "bug": "Mockito-38",
+  "v": "f",
+  "mode": "a17",
+  "rc": 1,
+  "wall": 0.22,
+  "cpu": 0.27,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull PASS 117ms",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 30ms java.lang.ExceptionInInitializerError: null"
+  ],
+  "errors": [
+   "D4J-TRACE caused by java.lang.reflect.InaccessibleObjectException: Unable to make protected final java.lang.Class java.lang.ClassLoader.defineClass(java.lang.String,byte[],int,int,java.security.ProtectionDomain) throws java.lang.ClassFormatError accessible: module java.base does not \"opens java.lang\" to unnamed module @70ffb6f"
+  ],
+  "n_errors": 1,
+  "first_exc_lines": []
+ },
+ "b0/Chart-24-b": {
+  "bug": "Chart-24",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.15,
+  "cpu": 1.48,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint FAIL 144ms java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Chart-24-f": {
+  "bug": "Chart-24",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.16,
+  "cpu": 1.49,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint PASS 64ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Cli-32-b": {
+  "bug": "Cli-32",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.18,
+  "cpu": 2.35,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut FAIL 176ms java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos FAIL 3ms junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Cli-32-f": {
+  "bug": "Cli-32",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.21,
+  "cpu": 2.23,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut PASS 100ms",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos PASS 6ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Closure-73-b": {
+  "bug": "Closure-73",
+  "v": "b",
+  "mode": "b0",
+  "rc": 255,
+  "wall": 2.13,
+  "cpu": 6.39,
+  "results": [],
+  "errors": [
+   "2026-11-24 14:14:47,923 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "2026-11-24 14:14:47,925 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "de.uzl.its.swat.common.exceptions.NoThreadContextException: No context available for thread 1"
+  ]
+ },
+ "b0/Closure-73-f": {
+  "bug": "Closure-73",
+  "v": "f",
+  "mode": "b0",
+  "rc": 255,
+  "wall": 2.58,
+  "cpu": 6.9,
+  "results": [],
+  "errors": [
+   "2026-11-24 14:14:50,476 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "2026-11-24 14:14:50,486 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "de.uzl.its.swat.common.exceptions.NoThreadContextException: No context available for thread 1"
+  ]
+ },
+ "b0/Codec-9-b": {
+  "bug": "Codec-9",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.37,
+  "cpu": 2.76,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 FAIL 238ms java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Codec-9-f": {
+  "bug": "Codec-9",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.39,
+  "cpu": 2.7,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 PASS 148ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Collections-22-b": {
+  "bug": "Collections-22",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.88,
+  "cpu": 4.46,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues FAIL 519ms java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Collections-22-f": {
+  "bug": "Collections-22",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 2.07,
+  "cpu": 4.35,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues PASS 762ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Compress-27-b": {
+  "bug": "Compress-27",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.24,
+  "cpu": 2.17,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal FAIL 191ms java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Compress-27-f": {
+  "bug": "Compress-27",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.32,
+  "cpu": 2.53,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal PASS 171ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Csv-2-b": {
+  "bug": "Csv-2",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.05,
+  "cpu": 1.53,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord FAIL 114ms java.lang.Exception: Unexpected exception, expected<java.lang.IllegalArgumentException> but was<java.lang.ArrayIndexOutOfBoundsException>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Csv-2-f": {
+  "bug": "Csv-2",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.04,
+  "cpu": 1.67,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord PASS 57ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Gson-15-b": {
+  "bug": "Gson-15",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.17,
+  "cpu": 2.11,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient FAIL 180ms java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Gson-15-f": {
+  "bug": "Gson-15",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.26,
+  "cpu": 2.07,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient PASS 93ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JacksonCore-5-b": {
+  "bug": "JacksonCore-5",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.32,
+  "cpu": 2.58,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 FAIL 174ms java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JacksonCore-5-f": {
+  "bug": "JacksonCore-5",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.54,
+  "cpu": 2.6,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 PASS 155ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JacksonDatabind-57-b": {
+  "bug": "JacksonDatabind-57",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 3.99,
+  "cpu": 10.95,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans FAIL 2724ms java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JacksonDatabind-57-f": {
+  "bug": "JacksonDatabind-57",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 2.73,
+  "cpu": 10.2,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans PASS 1512ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JacksonXml-3-b": {
+  "bug": "JacksonXml-3",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 2.09,
+  "cpu": 3.31,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue FAIL 662ms junit.framework.ComparisonFailure: expected:<7> but was:<null>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JacksonXml-3-f": {
+  "bug": "JacksonXml-3",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.86,
+  "cpu": 3.24,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue PASS 395ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Jsoup-34-b": {
+  "bug": "Jsoup-34",
+  "v": "b",
+  "mode": "b0",
+  "rc": 255,
+  "wall": 1.69,
+  "cpu": 3.73,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched FAIL 105ms java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8"
+  ],
+  "errors": [
+   "2026-11-24 14:14:49,963 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "2026-11-24 14:14:49,981 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "de.uzl.its.swat.common.exceptions.NoThreadContextException: No context available for thread 1"
+  ]
+ },
+ "b0/Jsoup-34-f": {
+  "bug": "Jsoup-34",
+  "v": "f",
+  "mode": "b0",
+  "rc": 255,
+  "wall": 1.85,
+  "cpu": 3.73,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched PASS 119ms"
+  ],
+  "errors": [
+   "2026-11-24 14:14:51,856 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "2026-11-24 14:14:51,865 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "de.uzl.its.swat.common.exceptions.NoThreadContextException: No context available for thread 1"
+  ]
+ },
+ "b0/JxPath-5-b": {
+  "bug": "JxPath-5",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 2.99,
+  "cpu": 6.4,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode FAIL 1442ms org.apache.commons.jxpath.JXPathException: Cannot compare pointers that do not belong to the same tree: '' and '$var'"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/JxPath-5-f": {
+  "bug": "JxPath-5",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 2.17,
+  "cpu": 5.57,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode PASS 926ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Lang-51-b": {
+  "bug": "Lang-51",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.88,
+  "cpu": 2.91,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String FAIL 289ms java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Lang-51-f": {
+  "bug": "Lang-51",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.6,
+  "cpu": 2.63,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String PASS 170ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Math-3-b": {
+  "bug": "Math-3",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 1.74,
+  "cpu": 2.82,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray FAIL 250ms java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Math-3-f": {
+  "bug": "Math-3",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.38,
+  "cpu": 2.56,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray PASS 213ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 2.86,
+  "cpu": 7.49,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 378ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 1123ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Mockito-38-f": {
+  "bug": "Mockito-38",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.93,
+  "cpu": 6.83,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull PASS 305ms",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument PASS 852ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Time-7-b": {
+  "bug": "Time-7",
+  "v": "b",
+  "mode": "b0",
+  "rc": 1,
+  "wall": 2.49,
+  "cpu": 6.49,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear FAIL 1031ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear FAIL 33ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0/Time-7-f": {
+  "bug": "Time-7",
+  "v": "f",
+  "mode": "b0",
+  "rc": 0,
+  "wall": 1.56,
+  "cpu": 6.6,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear PASS 691ms",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear PASS 8ms"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Chart-24-b": {
+  "bug": "Chart-24",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.21,
+  "cpu": 1.47,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint FAIL 91ms java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Cli-32-b": {
+  "bug": "Cli-32",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.39,
+  "cpu": 2.34,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut FAIL 181ms java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos FAIL 13ms junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Closure-73-b": {
+  "bug": "Closure-73",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 255,
+  "wall": 1.97,
+  "cpu": 6.38,
+  "results": [],
+  "errors": [
+   "2026-11-24 14:14:57,596 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "2026-11-24 14:14:57,598 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "de.uzl.its.swat.common.exceptions.NoThreadContextException: No context available for thread 1"
+  ]
+ },
+ "b0noea/Codec-9-b": {
+  "bug": "Codec-9",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.47,
+  "cpu": 2.84,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 FAIL 248ms java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Collections-22-b": {
+  "bug": "Collections-22",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.79,
+  "cpu": 4.45,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues FAIL 712ms java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Compress-27-b": {
+  "bug": "Compress-27",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.27,
+  "cpu": 2.32,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal FAIL 295ms java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Csv-2-b": {
+  "bug": "Csv-2",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.11,
+  "cpu": 1.67,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord FAIL 140ms java.lang.Exception: Unexpected exception, expected<java.lang.IllegalArgumentException> but was<java.lang.ArrayIndexOutOfBoundsException>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Gson-15-b": {
+  "bug": "Gson-15",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.23,
+  "cpu": 2.05,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient FAIL 148ms java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/JacksonCore-5-b": {
+  "bug": "JacksonCore-5",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.06,
+  "cpu": 2.55,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 FAIL 140ms java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/JacksonDatabind-57-b": {
+  "bug": "JacksonDatabind-57",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 3.41,
+  "cpu": 9.73,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans FAIL 2254ms java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/JacksonXml-3-b": {
+  "bug": "JacksonXml-3",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.88,
+  "cpu": 3.75,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue FAIL 667ms junit.framework.ComparisonFailure: expected:<7> but was:<null>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Jsoup-34-b": {
+  "bug": "Jsoup-34",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 255,
+  "wall": 1.53,
+  "cpu": 3.44,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched FAIL 76ms java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8"
+  ],
+  "errors": [
+   "2026-11-24 14:14:58,560 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "2026-11-24 14:14:58,562 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "de.uzl.its.swat.common.exceptions.NoThreadContextException: No context available for thread 1"
+  ]
+ },
+ "b0noea/JxPath-5-b": {
+  "bug": "JxPath-5",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 2.38,
+  "cpu": 6.01,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode FAIL 1204ms org.apache.commons.jxpath.JXPathException: Cannot compare pointers that do not belong to the same tree: '' and '$var'"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Lang-51-b": {
+  "bug": "Lang-51",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.48,
+  "cpu": 2.53,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String FAIL 241ms java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Math-3-b": {
+  "bug": "Math-3",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 1.74,
+  "cpu": 2.69,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray FAIL 210ms java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 2.59,
+  "cpu": 7.13,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 332ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 1016ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b0noea/Time-7-b": {
+  "bug": "Time-7",
+  "v": "b",
+  "mode": "b0noea",
+  "rc": 1,
+  "wall": 2.14,
+  "cpu": 6.1,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear FAIL 857ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear FAIL 15ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": []
+ },
+ "b1/Chart-24-b": {
+  "bug": "Chart-24",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 1.37,
+  "cpu": 1.99,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint FAIL 701ms java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "n_traces": 1,
+  "branches": 1,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Cli-32-b": {
+  "bug": "Cli-32",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 1.72,
+  "cpu": 2.92,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut FAIL 700ms java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos FAIL 108ms junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "n_traces": 2,
+  "branches": 99,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 2,
+  "sym_missing_invocations": {}
+ },
+ "b1/Closure-73-b": {
+  "bug": "Closure-73",
+  "v": "b",
+  "mode": "b1",
+  "rc": 255,
+  "wall": 2.59,
+  "cpu": 7.73,
+  "results": [],
+  "errors": [
+   "2026-11-24 14:15:03,139 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: 2920)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "2026-11-24 14:15:03,141 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: 2920)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;"
+  ]
+ },
+ "b1/Codec-9-b": {
+  "bug": "Codec-9",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 15.83,
+  "cpu": 17.53,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 FAIL 14837ms java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "n_traces": 1,
+  "branches": 340,
+  "callback_branches": 2,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Collections-22-b": {
+  "bug": "Collections-22",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 2.15,
+  "cpu": 4.99,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues FAIL 1146ms java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "n_traces": 1,
+  "branches": 10,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Compress-27-b": {
+  "bug": "Compress-27",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 2.13,
+  "cpu": 3.21,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal FAIL 1307ms java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "n_traces": 1,
+  "branches": 489,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "org/apache/commons/compress/archivers/tar/TarUtilsTest.assertEquals(JJ)V [ctx-loss]": 3,
+   "java/lang/IllegalArgumentException.<init>(Ljava/lang/String;)V [ctx-loss]": 1,
+   "java/lang/String.<init>([BII)V [ctx-loss]": 1
+  }
+ },
+ "b1/Csv-2-b": {
+  "bug": "Csv-2",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 1.32,
+  "cpu": 1.92,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord FAIL 614ms java.lang.Exception: Unexpected exception, expected<java.lang.IllegalArgumentException> but was<java.lang.ArrayIndexOutOfBoundsException>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 3"
+  ],
+  "n_traces": 1,
+  "branches": 3,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Gson-15-b": {
+  "bug": "Gson-15",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 1.95,
+  "cpu": 3.1,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient FAIL 1131ms java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "n_traces": 1,
+  "branches": 160,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/JacksonCore-5-b": {
+  "bug": "JacksonCore-5",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 1.63,
+  "cpu": 2.83,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 FAIL 800ms java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "n_traces": 1,
+  "branches": 30,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/JacksonDatabind-57-b": {
+  "bug": "JacksonDatabind-57",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 4.59,
+  "cpu": 12.91,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans FAIL 3534ms java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "n_traces": 1,
+  "branches": 3126,
+  "callback_branches": 543,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "com/fasterxml/jackson/core/JsonFactory.createParser([B)Lcom/fasterxml/jackson/core/JsonParser; [ctx-loss]": 2,
+   "java/io/ByteArrayInputStream.<init>([B)V [ctx-loss]": 1,
+   "java/io/ByteArrayOutputStream.write([B)V [ctx-loss]": 1
+  }
+ },
+ "b1/JacksonXml-3-b": {
+  "bug": "JacksonXml-3",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 2.09,
+  "cpu": 4.13,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue FAIL 1083ms junit.framework.ComparisonFailure: expected:<7> but was:<null>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [],
+  "n_traces": 1,
+  "branches": 43,
+  "callback_branches": 10,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Jsoup-34-b": {
+  "bug": "Jsoup-34",
+  "v": "b",
+  "mode": "b1",
+  "rc": 255,
+  "wall": 2.04,
+  "cpu": 4.42,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched FAIL 689ms java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8"
+  ],
+  "errors": [
+   "2026-11-24 14:15:04,660 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: 165)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "2026-11-24 14:15:04,662 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: 165)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z"
+  ],
+  "n_traces": 1,
+  "branches": 28,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/JxPath-5-b": {
+  "bug": "JxPath-5",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 6.92,
+  "cpu": 13.39,
+  "results": [
+   "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode FAIL 5977ms org.apache.commons.jxpath.JXPathException: Cannot compare pointers that do not belong to the same tree: '' and '$var'"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "org.apache.commons.jxpath.JXPathException: Cannot compare pointers that do not belong to the same tree: '' and '$var'"
+  ],
+  "n_traces": 1,
+  "branches": 3466,
+  "callback_branches": 344,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/io/Reader.read([CII)I [ctx-loss]": 5
+  }
+ },
+ "b1/Lang-51-b": {
+  "bug": "Lang-51",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 2.02,
+  "cpu": 3.69,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String FAIL 930ms java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "n_traces": 1,
+  "branches": 564,
+  "callback_branches": 228,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Math-3-b": {
+  "bug": "Math-3",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 2.08,
+  "cpu": 2.97,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray FAIL 617ms java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "n_traces": 1,
+  "branches": 16,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "b1",
+  "rc": 255,
+  "wall": 11.25,
+  "cpu": 18.83,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 627ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null"
+  ],
+  "errors": [
+   "2026-11-24 14:15:15,062 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: Error visiting Instruction UNPACK_INVOKE_PARAMETER  9655287808026 (id: 9655287808026) (at instruction: 385178)",
+   "2026-11-24 14:15:15,064 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: Error visiting Instruction UNPACK_INVOKE_PARAMETER  9655287808026 (id: 9655287808026) (at instruction: 385178)"
+  ],
+  "n_errors": 2,
+  "first_exc_lines": [
+   "java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "de.uzl.its.swat.common.exceptions.SymbolicInstructionException: Error during symbolic execution of instruction UNPACK_INVOKE_PARAMETER  9655287808026 (id: 9655287808026)"
+  ],
+  "n_traces": 1,
+  "branches": 11,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "b1/Time-7-b": {
+  "bug": "Time-7",
+  "v": "b",
+  "mode": "b1",
+  "rc": 1,
+  "wall": 3.1,
+  "cpu": 9.97,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear FAIL 1963ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear FAIL 300ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "n_traces": 2,
+  "branches": 2359,
+  "callback_branches": 73,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 2,
+  "prec_loss": 2,
+  "approx": 2,
+  "violation": 2,
+  "sym_missing_invocations": {
+   "java/util/Arrays.binarySearch([JJ)I [ctx-loss]": 8,
+   "java/util/List.contains(Ljava/lang/Object;)Z [ctx-loss]": 2,
+   "java/lang/IllegalArgumentException.<init>(Ljava/lang/String;)V [ctx-loss]": 2,
+   "java/lang/IllegalArgumentException.getMessage()Ljava/lang/String; [ctx-loss]": 2
+  }
+ },
+ "c/Chart-24-b": {
+  "bug": "Chart-24",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 1.47,
+  "cpu": 1.98,
+  "results": [
+   "org.jfree.chart.renderer.junit.GrayPaintScaleTests::testGetPaint FAIL 776ms java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Color parameter outside of expected range: Red Green Blue"
+  ],
+  "n_traces": 3,
+  "branches": 0,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 3,
+  "input_types": [
+   "Double"
+  ],
+  "ctx_loss": 3,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/awt/Color.<init>(III)V [ctx-loss]": 3
+  }
+ },
+ "c/Cli-32-b": {
+  "bug": "Cli-32",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.26,
+  "cpu": 3.53,
+  "results": [
+   "org.apache.commons.cli.HelpFormatterTest::testRenderWrappedTextWordCut FAIL 1163ms java.lang.StringIndexOutOfBoundsException: String index out of range: 12",
+   "org.apache.commons.cli.HelpFormatterTest::testFindWrapPos FAIL 223ms junit.framework.AssertionFailedError: wrap position 3 expected:<3> but was:<4>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.StringIndexOutOfBoundsException: String index out of range: 12"
+  ],
+  "n_traces": 4,
+  "branches": 121,
+  "callback_branches": 22,
+  "sym_branches": 121,
+  "max_sym_branches_per_trace": 72,
+  "inputs": 12,
+  "input_types": [
+   "Integer",
+   "String"
+  ],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "c/Closure-73-b": {
+  "bug": "Closure-73",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 4.55,
+  "cpu": 11.46,
+  "results": [
+   "com.google.javascript.jscomp.CodePrinterTest::testUnicode FAIL 3507ms junit.framework.ComparisonFailure: expected:<var x=\"[\\u007f]\"> but was:<var x=\"[\u007f]\">"
+  ],
+  "errors": [
+   "2026-11-24 14:15:18,862 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;",
+   "2026-11-24 14:15:18,866 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: com/google/javascript/jscomp/mozilla/rhino/Interpreter.interpretLoop (Lcom/google/javascript/jscomp/mozilla/rhino/Context;Lcom/google/javascript/jscomp/mozilla/rhino/Interpreter$CallFrame;Ljava/lang/Object;)Ljava/lang/Object;"
+  ],
+  "n_traces": 3,
+  "branches": 49,
+  "callback_branches": 3,
+  "sym_branches": 46,
+  "max_sym_branches_per_trace": 18,
+  "inputs": 15,
+  "input_types": [
+   "Character",
+   "String"
+  ],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 0,
+  "sym_missing_invocations": {}
+ },
+ "c/Codec-9-b": {
+  "bug": "Codec-9",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 15.41,
+  "cpu": 17.26,
+  "results": [
+   "org.apache.commons.codec.binary.Base64Test::testCodec112 FAIL 14396ms java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Input array too big, the output array would be bigger (6) than the specified maxium size of 4"
+  ],
+  "n_traces": 2,
+  "branches": 81,
+  "callback_branches": 2,
+  "sym_branches": 18,
+  "max_sym_branches_per_trace": 14,
+  "inputs": 19,
+  "input_types": [
+   "Boolean",
+   "Integer",
+   "[B"
+  ],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/lang/IllegalArgumentException.<init>(Ljava/lang/String;)V [ctx-loss]": 1
+  }
+ },
+ "c/Collections-22-b": {
+  "bug": "Collections-22",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.15,
+  "cpu": 4.83,
+  "results": [
+   "org.apache.commons.collections4.map.ListOrderedMapTest::testCOLLECTIONS_474_nullValues FAIL 1213ms java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IndexOutOfBoundsException: Index: 2, Size: 1"
+  ],
+  "n_traces": 1,
+  "branches": 7,
+  "callback_branches": 0,
+  "sym_branches": 2,
+  "max_sym_branches_per_trace": 2,
+  "inputs": 1,
+  "input_types": [
+   "Integer"
+  ],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/util/List.add(ILjava/lang/Object;)V [ctx-loss]": 2
+  }
+ },
+ "c/Compress-27-b": {
+  "bug": "Compress-27",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.18,
+  "cpu": 3.71,
+  "results": [
+   "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctal FAIL 1451ms java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Invalid byte 32 at offset 1 in ' {NUL}' len=2"
+  ],
+  "n_traces": 6,
+  "branches": 200,
+  "callback_branches": 0,
+  "sym_branches": 200,
+  "max_sym_branches_per_trace": 60,
+  "inputs": 24,
+  "input_types": [
+   "Integer",
+   "[B"
+  ],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/lang/String.<init>([BII)V [ctx-loss]": 1,
+   "java/lang/IllegalArgumentException.<init>(Ljava/lang/String;)V [ctx-loss]": 1
+  }
+ },
+ "c/Csv-2-b": {
+  "bug": "Csv-2",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 1.53,
+  "cpu": 2.12,
+  "results": [
+   "org.apache.commons.csv.CSVRecordTest::testGetStringInconsistentRecord FAIL 829ms java.lang.Exception: Unexpected exception, expected<java.lang.IllegalArgumentException> but was<java.lang.ArrayIndexOutOfBoundsException>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 3"
+  ],
+  "n_traces": 1,
+  "branches": 2,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 1,
+  "input_types": [
+   "String"
+  ],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/util/Map.get(Ljava/lang/Object;)Ljava/lang/Object; [ctx-loss]": 1
+  }
+ },
+ "c/Gson-15-b": {
+  "bug": "Gson-15",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 1.55,
+  "cpu": 2.88,
+  "results": [
+   "com.google.gson.stream.JsonWriterTest::testNonFiniteDoublesWhenLenient FAIL 753ms java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.IllegalArgumentException: Numeric values must be finite, but was NaN"
+  ],
+  "n_traces": 1,
+  "branches": 2,
+  "callback_branches": 0,
+  "sym_branches": 1,
+  "max_sym_branches_per_trace": 1,
+  "inputs": 1,
+  "input_types": [
+   "Double"
+  ],
+  "ctx_loss": 1,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "java/lang/StringBuilder.append(D)Ljava/lang/StringBuilder; [ctx-loss]": 1
+  }
+ },
+ "c/JacksonCore-5-b": {
+  "bug": "JacksonCore-5",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.06,
+  "cpu": 3.65,
+  "results": [
+   "com.fasterxml.jackson.core.TestJsonPointer::testWonkyNumber173 FAIL 1253ms java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.NumberFormatException: For input string: \"1e0\""
+  ],
+  "n_traces": 1,
+  "branches": 22,
+  "callback_branches": 5,
+  "sym_branches": 21,
+  "max_sym_branches_per_trace": 21,
+  "inputs": 1,
+  "input_types": [
+   "String"
+  ],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "c/JacksonDatabind-57-b": {
+  "bug": "JacksonDatabind-57",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 4.59,
+  "cpu": 12.5,
+  "results": [
+   "com.fasterxml.jackson.databind.seq.ReadValuesTest::testRootBeans FAIL 3524ms java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.io.CharConversionException: Invalid UTF-32 character 0x2261223a(above 10ffff)  at char #1, byte #7)"
+  ],
+  "n_traces": 17,
+  "branches": 215,
+  "callback_branches": 32,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 23,
+  "input_types": [
+   "Integer",
+   "String",
+   "[B"
+  ],
+  "ctx_loss": 15,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {
+   "com/fasterxml/jackson/core/JsonFactory.createParser(Ljava/lang/String;)Lcom/fasterxml/jackson/core/JsonParser; [ctx-loss]": 13,
+   "com/fasterxml/jackson/core/JsonFactory.createParser([B)Lcom/fasterxml/jackson/core/JsonParser; [ctx-loss]": 2
+  }
+ },
+ "c/JacksonXml-3-b": {
+  "bug": "JacksonXml-3",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.01,
+  "cpu": 4.02,
+  "results": [
+   "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue FAIL 1048ms junit.framework.ComparisonFailure: expected:<7> but was:<null>"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [],
+  "n_traces": 1,
+  "branches": 9,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 0,
+  "sym_missing_invocations": {}
+ },
+ "c/Jsoup-34-b": {
+  "bug": "Jsoup-34",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 3.07,
+  "cpu": 6.44,
+  "results": [
+   "org.jsoup.parser.CharacterReaderTest::nextIndexOfUnmatched FAIL 777ms java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8",
+   "org.jsoup.parser.HtmlParserTest::handlesUnclosedCdataAtEOF FAIL 1137ms java.lang.ArrayIndexOutOfBoundsException: Index 11 out of bounds for length 11"
+  ],
+  "errors": [
+   "2026-11-24 14:15:21,113 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "2026-11-24 14:15:21,121 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [INSTRUCTION TRANSFORMER] Error while instrumenting (at instruction: -1)"
+  ],
+  "n_errors": 3,
+  "first_exc_lines": [
+   "java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8",
+   "shadow.swat.objectweb.asm.MethodTooLargeException: Method too large: org/jsoup/parser/HtmlTreeBuilderState$7.process (Lorg/jsoup/parser/Token;Lorg/jsoup/parser/HtmlTreeBuilder;)Z",
+   "java.lang.ArrayIndexOutOfBoundsException: Index 11 out of bounds for length 11"
+  ],
+  "n_traces": 2,
+  "branches": 34,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 2,
+  "sym_missing_invocations": {}
+ },
+ "c/JxPath-5-b": {
+  "bug": "JxPath-5",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.87,
+  "cpu": 6.44,
+  "results": [],
+  "errors": [
+   "2026-11-24 14:15:21,436 ERROR [main] [ErrorHandler.java:99] [SWAT Exception]: [SWAT Assertion]: Object cannot be null (at instruction: 164)",
+   "2026-11-24 14:15:21,439 ERROR [main] [ErrorHandler.java:69] [SWAT Exception]: [SWAT Assertion]: Object cannot be null (at instruction: 164)"
+  ],
+  "n_errors": 2,
+  "first_exc_lines": [
+   "java.lang.AssertionError: [SWAT Assertion]: Object cannot be null",
+   "java.lang.AssertionError: [SWAT Assertion]: Object cannot be null"
+  ],
+  "n_traces": 1,
+  "branches": 12,
+  "callback_branches": 12,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 2,
+  "input_types": [
+   "Boolean",
+   "Integer"
+  ],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 0,
+  "sym_missing_invocations": {}
+ },
+ "c/Lang-51-b": {
+  "bug": "Lang-51",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 3.43,
+  "cpu": 5.16,
+  "results": [
+   "org.apache.commons.lang.BooleanUtilsTest::test_toBoolean_String FAIL 2313ms java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.StringIndexOutOfBoundsException: String index out of range: 3"
+  ],
+  "n_traces": 39,
+  "branches": 612,
+  "callback_branches": 268,
+  "sym_branches": 417,
+  "max_sym_branches_per_trace": 18,
+  "inputs": 38,
+  "input_types": [
+   "String"
+  ],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "c/Math-3-b": {
+  "bug": "Math-3",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 1.79,
+  "cpu": 2.92,
+  "results": [
+   "org.apache.commons.math3.util.MathArraysTest::testLinearCombinationWithSingleElementArray FAIL 550ms java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1"
+  ],
+  "n_traces": 1,
+  "branches": 9,
+  "callback_branches": 0,
+  "sym_branches": 9,
+  "max_sym_branches_per_trace": 9,
+  "inputs": 4,
+  "input_types": [
+   "Integer",
+   "[D"
+  ],
+  "ctx_loss": 0,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 1,
+  "sym_missing_invocations": {}
+ },
+ "c/Mockito-38-b": {
+  "bug": "Mockito-38",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.67,
+  "cpu": 7.55,
+  "results": [
+   "org.mockito.internal.verification.argumentmatching.ArgumentMatchingToolTest::shouldWorkFineWhenGivenArgIsNull FAIL 703ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "org.mockitousage.bugs.ActualInvocationHasNullArgumentNPEBugTest::shouldAllowPassingNullArgument FAIL 921ms java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null",
+   "java.lang.NullPointerException: Cannot invoke \"Object.toString()\" because \"arg\" is null"
+  ],
+  "n_traces": 2,
+  "branches": 0,
+  "callback_branches": 0,
+  "sym_branches": 0,
+  "max_sym_branches_per_trace": 0,
+  "inputs": 0,
+  "input_types": [],
+  "ctx_loss": 2,
+  "prec_loss": 0,
+  "approx": 0,
+  "violation": 2,
+  "sym_missing_invocations": {}
+ },
+ "c/Time-7-b": {
+  "bug": "Time-7",
+  "v": "b",
+  "mode": "c",
+  "rc": 1,
+  "wall": 2.88,
+  "cpu": 8.87,
+  "results": [
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_newYork_startOfYear FAIL 1693ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "org.joda.time.format.TestDateTimeFormatter::testParseInto_monthDay_feb29_tokyo_endOfYear FAIL 240ms org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "errors": [],
+  "n_errors": 0,
+  "first_exc_lines": [
+   "java.lang.NoSuchMethodException: org.joda.time.ReadWritableInstant.SWAT(java.lang.String)",
+   "org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]",
+   "java.lang.NoSuchMethodException: org.joda.time.ReadWritableInstant.SWAT(java.lang.String)",
+   "org.joda.time.IllegalFieldValueException: Cannot parse \"2 29\": Value 29 for dayOfMonth must be in the range [1,28]"
+  ],
+  "n_traces": 2,
+  "branches": 673,
+  "callback_branches": 20,
+  "sym_branches": 98,
+  "max_sym_branches_per_trace": 49,
+  "inputs": 4,
+  "input_types": [
+   "Integer",
+   "String"
+  ],
+  "ctx_loss": 2,
+  "prec_loss": 2,
+  "approx": 2,
+  "violation": 2,
+  "sym_missing_invocations": {
+   "java/lang/IllegalArgumentException.getMessage()Ljava/lang/String; [ctx-loss]": 2,
+   "java/lang/IllegalArgumentException.<init>(Ljava/lang/String;)V [ctx-loss]": 2
+  }
+ }
+}

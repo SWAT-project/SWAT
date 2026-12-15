@@ -1,0 +1,164 @@
+[
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-triangle-nosa",
+  "template": "GET|/api/triangle/<int_0>/<int_1>/<int_2>",
+  "entry": "org.restncs.NcsRest#checkTriangle",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-triangle-sa",
+  "template": "GET|/api/triangle/<int_0>/<int_1>/<int_2>",
+  "entry": "org.restncs.NcsRest#checkTriangle",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-triangle-sa-nre",
+  "template": "GET|/api/triangle/<int_0>/<int_1>/<int_2>",
+  "entry": "org.restncs.NcsRest#checkTriangle",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-bessj-nosa",
+  "template": "GET|/api/bessj/<int_3>/<double_4>",
+  "entry": "org.restncs.NcsRest#bessj",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-bessj-sa",
+  "template": "GET|/api/bessj/<int_3>/<double_4>",
+  "entry": "org.restncs.NcsRest#bessj",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-bessj-sa-nre",
+  "template": "GET|/api/bessj/<int_3>/<double_4>",
+  "entry": "org.restncs.NcsRest#bessj",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-expint-nosa",
+  "template": "GET|/api/expint/<int_5>/<double_6>",
+  "entry": "org.restncs.NcsRest#expint",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-expint-sa",
+  "template": "GET|/api/expint/<int_5>/<double_6>",
+  "entry": "org.restncs.NcsRest#expint",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-expint-sa-nre",
+  "template": "GET|/api/expint/<int_5>/<double_6>",
+  "entry": "org.restncs.NcsRest#expint",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-fisher-nosa",
+  "template": "GET|/api/fisher/<int_7>/<int_8>/<double_9>",
+  "entry": "org.restncs.NcsRest#fisher",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-fisher-sa",
+  "template": "GET|/api/fisher/<int_7>/<int_8>/<double_9>",
+  "entry": "org.restncs.NcsRest#fisher",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-fisher-sa-nre",
+  "template": "GET|/api/fisher/<int_7>/<int_8>/<double_9>",
+  "entry": "org.restncs.NcsRest#fisher",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-gammq-nosa",
+  "template": "GET|/api/gammq/<double_10>/<double_11>",
+  "entry": "org.restncs.NcsRest#gammq",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-gammq-sa",
+  "template": "GET|/api/gammq/<double_10>/<double_11>",
+  "entry": "org.restncs.NcsRest#gammq",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-gammq-sa-nre",
+  "template": "GET|/api/gammq/<double_10>/<double_11>",
+  "entry": "org.restncs.NcsRest#gammq",
+  "mode": "sa-nre",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-remainder-nosa",
+  "template": "GET|/api/remainder/<int_12>/<int_13>",
+  "entry": "org.restncs.NcsRest#remainder",
+  "mode": "nosa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-remainder-sa",
+  "template": "GET|/api/remainder/<int_12>/<int_13>",
+  "entry": "org.restncs.NcsRest#remainder",
+  "mode": "sa",
+  "time_limit": 150
+ },
+ {
+  "jar": "${WORK_DIR}/suts/ncs/target/rest-ncs-sut.jar",
+  "cfg": "${PROBE_DIR}/cfg/ncs.cfg",
+  "label": "ncs-remainder-sa-nre",
+  "template": "GET|/api/remainder/<int_12>/<int_13>",
+  "entry": "org.restncs.NcsRest#remainder",
+  "mode": "sa-nre",
+  "time_limit": 150
+ }
+]

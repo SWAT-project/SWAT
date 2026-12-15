@@ -1,0 +1,152 @@
+[
+ {
+  "sut": "ncs",
+  "endpoint": "org.restncs.NcsRest#checkTriangle",
+  "extract_s": 4.07,
+  "rc": 0,
+  "nodes": 51,
+  "edges": 72,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 4,
+  "incomplete": 0,
+  "branches": 14,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 14,
+   "irrelevant": 14,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 14,
+   "irrelevant": 14,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "ncs",
+  "endpoint": "org.restncs.NcsRest#bessj",
+  "extract_s": 4.39,
+  "rc": 0,
+  "nodes": 236,
+  "edges": 281,
+  "methods": 6,
+  "assert_points": 0,
+  "rte_points": 11,
+  "incomplete": 0,
+  "branches": 16,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 17,
+   "irrelevant": 14,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 17,
+   "irrelevant": 14,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "ncs",
+  "endpoint": "org.restncs.NcsRest#expint",
+  "extract_s": 4.56,
+  "rc": 0,
+  "nodes": 131,
+  "edges": 182,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 9,
+  "incomplete": 0,
+  "branches": 15,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 15,
+   "irrelevant": 0,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 15,
+   "irrelevant": 0,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "ncs",
+  "endpoint": "org.restncs.NcsRest#fisher",
+  "extract_s": 4.33,
+  "rc": 0,
+  "nodes": 137,
+  "edges": 184,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 11,
+  "incomplete": 0,
+  "branches": 10,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 13,
+   "irrelevant": 3,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 13,
+   "irrelevant": 3,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "ncs",
+  "endpoint": "org.restncs.NcsRest#gammq",
+  "extract_s": 4.54,
+  "rc": 0,
+  "nodes": 196,
+  "edges": 276,
+  "methods": 7,
+  "assert_points": 0,
+  "rte_points": 15,
+  "incomplete": 0,
+  "branches": 13,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 21,
+   "irrelevant": 1,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 21,
+   "irrelevant": 1,
+   "all_relevant": false
+  }
+ },
+ {
+  "sut": "ncs",
+  "endpoint": "org.restncs.NcsRest#remainder",
+  "extract_s": 4.02,
+  "rc": 0,
+  "nodes": 83,
+  "edges": 109,
+  "methods": 3,
+  "assert_points": 0,
+  "rte_points": 9,
+  "incomplete": 0,
+  "branches": 16,
+  "async_va": 0,
+  "relevance_va": {
+   "branches": 16,
+   "irrelevant": 16,
+   "all_relevant": false
+  },
+  "async_nre": 0,
+  "relevance_nre": {
+   "branches": 16,
+   "irrelevant": 12,
+   "all_relevant": false
+  }
+ }
+]

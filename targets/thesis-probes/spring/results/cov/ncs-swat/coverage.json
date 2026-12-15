@@ -1,0 +1,15 @@
+{
+ "sut": "ncs",
+ "label": "swat",
+ "requests": 106,
+ "status_codes": {
+  "400": 41,
+  "200": 65
+ },
+ "line_covered": 253,
+ "lines": 265,
+ "line_pct": 95.5,
+ "branch_covered": 151,
+ "branches": 168,
+ "branch_pct": 89.9
+}

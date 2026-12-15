@@ -1,0 +1,33 @@
+Spring probe: JAXB for the JDK 8 SUTs that need it on JDK 17 (JAXB left the JDK in 11). Apply in the
+EMB checkout: git apply <this file>. features-service is then built with -Djava.version=1.8.
+
+diff --git a/jdk_8_maven/cs/rest/original/features-service/pom.xml b/jdk_8_maven/cs/rest/original/features-service/pom.xml
+index 51e025b5..aad3ba3c 100644
+--- a/jdk_8_maven/cs/rest/original/features-service/pom.xml
++++ b/jdk_8_maven/cs/rest/original/features-service/pom.xml
+@@ -26,6 +26,10 @@
+ 
+ 
+     <dependencies>
++        <!-- thesis probe: JAXB is not in JDK 11+, the SWAT agent needs JDK 17 -->
++        <dependency><groupId>javax.xml.bind</groupId><artifactId>jaxb-api</artifactId><version>2.3.1</version></dependency>
++        <dependency><groupId>org.glassfish.jaxb</groupId><artifactId>jaxb-runtime</artifactId><version>2.3.1</version></dependency>
++
+ 
+ 
+ 
+diff --git a/jdk_8_maven/cs/rest/original/proxyprint/pom.xml b/jdk_8_maven/cs/rest/original/proxyprint/pom.xml
+index b56a92b0..a3c6a1b6 100644
+--- a/jdk_8_maven/cs/rest/original/proxyprint/pom.xml
++++ b/jdk_8_maven/cs/rest/original/proxyprint/pom.xml
+@@ -57,6 +57,10 @@
+     </dependencyManagement>
+ 
+     <dependencies>
++        <!-- thesis probe: JAXB is not in JDK 11+, the SWAT agent needs JDK 17 -->
++        <dependency><groupId>javax.xml.bind</groupId><artifactId>jaxb-api</artifactId><version>2.3.1</version></dependency>
++        <dependency><groupId>org.glassfish.jaxb</groupId><artifactId>jaxb-runtime</artifactId><version>2.3.1</version></dependency>
++
+         <dependency>
+             <groupId>org.springframework.boot</groupId>
+             <artifactId>spring-boot-starter-web</artifactId>

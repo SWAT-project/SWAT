@@ -1,0 +1,12 @@
+{
+ "sut": "restcountries",
+ "label": "baseline",
+ "requests": 0,
+ "status_codes": {},
+ "line_covered": 19,
+ "lines": 543,
+ "line_pct": 3.5,
+ "branch_covered": 0,
+ "branches": 220,
+ "branch_pct": 0.0
+}
