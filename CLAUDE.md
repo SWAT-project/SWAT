@@ -579,6 +579,7 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   as its code in both. Change all of them together. Solved Strings are read from Z3 by code point
   (`SolverHandler.encode_value`); `as_string()` output is ambiguous.
 - **Soundness flags that downgrade SAFE to UNKNOWN:** symbolic context loss is also recorded when
-  instrumented code runs untracked ("unknown space", e.g. a callback from library code), and
+  instrumented code runs untracked ("unknown space", e.g. a callback from library code) or a
+  symbolic value is stored into an untracked primitive array (the store is dropped), and
   precision loss when an object array or an untracked array is indexed symbolically (both only
   track the concrete element).

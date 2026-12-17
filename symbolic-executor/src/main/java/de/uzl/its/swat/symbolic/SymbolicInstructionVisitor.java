@@ -186,6 +186,34 @@ public class SymbolicInstructionVisitor implements IVisitor {
         recordConcreteObjectIndex(idx);
     }
 
+    /**
+     * A value stored into a primitive array SWAT does not track is dropped: a later load of the
+     * element is concrete (or a fresh symbol for a named array). If the value depends on an input,
+     * what the target derives from the element is lost to the trace, e.g. {@code u[i] = x; if
+     * (u[i] > 5)} would be a concrete branch: record a symbolic context loss.
+     *
+     * A null array is skipped: the store throws a NullPointerException and stores nothing.
+     *
+     * @param array The array's shadow
+     * @param val The stored value
+     * @param inst The array store instruction
+     */
+    private void recordUntrackedStore(ObjectValue<?, ?> array, Value<?, ?> val, Instruction inst) {
+        if (array.getAddress() == ObjectValue.ADDRESS_NULL) {
+            return;
+        }
+        boolean symbolic;
+        try {
+            symbolic = val != null && val.isSymbolic();
+        } catch (Throwable t) {
+            symbolic = true;
+        }
+        if (symbolic) {
+            logger.warn("[{}]: Symbolic value stored into an untracked array, causes context loss", inst);
+            symbolicTraceHandler.recordSymbolicContextLoss();
+        }
+    }
+
     public boolean checkArrayBounds(Value<?, ?> ref, IntValue idx, long iid) throws NoThreadContextException {
         SWATAssert.check(ref instanceof AbstractArrayValue || ref instanceof ObjectArrayValue, "Unknown array type!");
 
@@ -584,6 +612,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[BASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -654,6 +683,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[CASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -781,6 +811,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[DASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -1168,6 +1199,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[FASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -1899,6 +1931,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[IASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -3150,6 +3183,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[LASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -3897,6 +3931,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[SASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
