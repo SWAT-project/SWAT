@@ -436,7 +436,9 @@ repository), `CFG_DIR` (default: `$SWAT_DIR/../cfg-extraction`), `JDK7_HOME`, `J
 when running from the work directory. `explore.py` passes TargetDriver's settings as the command-line
 options of this branch; the probe passed them as `SWAT_*` environment variables, which its patched
 TargetDriver read and this branch ignores. Added since: `explore.py --rlimit`, `--solver-timeout`,
-`--jdk17-compat`, `--sa-path`/`--sa-entry`, and result fields for this branch's log lines;
+`--jdk17-compat`, `--sa-path`/`--sa-entry` (with a graph, style 1 passes TargetDriver's
+`--sa-assert-oracle`: its drivers throw the `AssertionError` with the marker inside `drive`), and
+result fields for this branch's log lines;
 `retry_wa.sh` takes the opens from SWAT's `jdk17-compat.args` (the same 22 flags as `cfg/opens2.txt`).
 
 | path | content |

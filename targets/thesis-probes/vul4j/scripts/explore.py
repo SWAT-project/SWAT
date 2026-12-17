@@ -11,7 +11,9 @@ TargetDriver's settings are passed as its command-line options (--jvm-args, --vi
 --target-args, --max-iterations, --time-limit, --run-timeout, --jvm-heap). Added after the probe ran:
 --rlimit (TargetDriver's --solver-rlimit escalation), --solver-timeout, --jdk17-compat (the standard
 --add-opens set and JAXB; needs ./gradlew :symbolic-executor:copyJdk17CompatJars), --sa-path (the
-extractor run by TargetDriver, from the PARAMETER window unless --sa-entry names another method). The probe passed them as
+extractor run by TargetDriver, from the PARAMETER window unless --sa-entry names another method; with
+a graph, style 1 passes --sa-assert-oracle, without which TargetDriver does not use a graph with the
+marker oracle, so style 2 runs without SA). The probe passed them as
 the SWAT_* environment variables its patched TargetDriver read (SWAT_EXTRA_JVM, ...), plus
 -Dinstrumentation.parameter.assignments=true, which is no longer needed. The probe ran an agent jar
 built with its patches; the default here is the branch's jar.
@@ -70,6 +72,11 @@ elif a.sa_path:
     cmd += ['--sa-path', a.sa_path]
 if a.sa_entry:
     cmd += ['--sa-entry', a.sa_entry]
+if (a.sa or a.sa_path) and not a.junit:
+    # The style-1 drivers throw the AssertionError with the marker inside drive(), and main does
+    # nothing after it: TargetDriver may then use the graph with the marker oracle and treat
+    # returning from drive as reaching no target
+    cmd += ['--sa-assert-oracle']
 if a.rank:
     cmd += ['--sa-rank-distance']
 open(f'{out}/cmd.txt', 'w').write(' '.join(cmd) + '\n')
