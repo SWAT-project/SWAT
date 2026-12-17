@@ -799,6 +799,106 @@ AB        if (b == 7) {
 """
 
 
+@task('inherited-static')
+def _():
+    """IMPORT
+// The assert is in a static method called through a subclass that only inherits it
+// (invokestatic Main$Sub.check, declared in Main$Base). The extractor found no Main$Sub.check
+// in its view and left the call a library leaf: no CALL edge, no assertion point behind it.
+public class Main {
+    static class Base {
+        static void check(int a) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+
+    static class Sub extends Base {
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            Sub.check(a);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('super-grandparent')
+def _():
+    """IMPORT
+// The assert is in an instance method declared two classes up and called with super.check(a):
+// javac names the direct superclass (invokespecial Main$Mid.check), which does not declare it.
+public class Main {
+    static class Base {
+        void check(int a) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+
+    static class Mid extends Base {
+    }
+
+    static class Leaf extends Mid {
+        int cnt;
+
+        void check(int a) {
+            cnt++;
+        }
+
+        void run(int a) {
+            super.check(a);
+        }
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            new Leaf().run(a);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('super-default')
+def _():
+    """IMPORT
+// The assert is in an interface default method reached with super.check(a) from a subclass of
+// the implementing class: invokespecial Main$Impl.check, which resolves to Main$Checker.check.
+public class Main {
+    interface Checker {
+        default void check(int a) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+
+    static class Impl implements Checker {
+    }
+
+    static class Sub extends Impl {
+        int cnt;
+
+        public void check(int a) {
+            cnt++;
+        }
+
+        void run(int a) {
+            super.check(a);
+        }
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            new Sub().run(a);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
 @task('anonymous-class')
 def _():
     """IMPORT

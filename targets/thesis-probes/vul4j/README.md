@@ -253,10 +253,14 @@ TargetDriver loads the graph (`--sa-file`) and walks it as the sv-comp driver do
   not checked). **0 desyncs in 22 of 24 SA explorations.**
 - **One desync, in both SA runs of 44 fixed:** `[DFS] SA desync: trace
   org/owasp/esapi/codecs/Codec.containsCharacter(C[C)Z|153|if|0, graph ...PercentCodec.encodeCharacter(...)|108|if|1`.
-  The fix calls the inherited `containsCharacter` on a `PercentCodec`; the executor traces its
-  branch, while the graph goes on in `encodeCharacter`, so the extractor did not expand the call to
-  the superclass method **(cause inferred)**. Sound (the verdict stays UNKNOWN), but an
-  extractor/executor disagreement worth a cfg-extraction issue.
+  The fix calls `containsCharacter` unqualified in `PercentCodec`; it is a static of the superclass
+  `Codec`, so javac emits `invokestatic PercentCodec.containsCharacter`. The extractor looked the
+  method up in the named class only and left the call a library leaf; the executor traces its
+  branch, while the graph goes on in `encodeCharacter` **(cause verified by reading ESAPI and
+  javap, 2026-12-17)**. Sound here (the verdict stays UNKNOWN), but the same gap hides an assert
+  behind such a call: a false SAFE (swat-benchmarks `sa-soundness/inherited-static`,
+  `super-grandparent`, `super-default`, all SAFE with the extractor of `v0.3.4`). Fixed in
+  cfg-extraction: static and special calls are resolved like the JVM (`ReceiverTypeResolver`).
 - **Pruning is small:** 0-173 sides per walk, and it never changed a verdict. The walk lines in
   TargetDriver report no sliced branches (whether relevance is active in this driver was not
   checked).
@@ -300,8 +304,8 @@ Judgment, in the order to build:
    cxf and uaa tests, JAX-RS `RuntimeDelegate`, OGNL/SpEL evaluation, Jenkins' `JenkinsRule`). Not
    needed for the driver style.
 6. **Extractor = executor on application code:** passing only the instrumented packages to the
-   extractor gave 0 desyncs here; that should be the default (OWASP probe, blocker 4), plus a fix
-   for the inherited-method case above.
+   extractor gave 0 desyncs here; that should be the default (OWASP probe, blocker 4). The
+   inherited-static case above is fixed in cfg-extraction.
 
 ## 5. Blockers, ranked by how many vulnerabilities they hit
 
@@ -398,8 +402,8 @@ of them.
 - Repetition: one run per configuration (timings: section 1).
 - Traced branches in mode (b) are a lower bound: branches in `@Before` methods, in library code
   and in callbacks from uninstrumented code are not traced.
-- Which branches the walk masked in 44 (checked for one run of 17 only), whether relevance and
-  slicing are active in TargetDriver, and the cause of the 44 desync.
+- Which branches the walk masked in 44 (checked for one run of 17 only), and whether relevance and
+  slicing are active in TargetDriver. (The cause of the 44 desync is verified, see section 4.)
 - Why `JWTDecoder.decode` (48, 49) yields a trace with a symbolic input but no branch and no context
   loss (a silent concretisation somewhere in `String.split` or Base64 is a guess).
 - That retrofit (76) would be found with a solver timeout below 60 s or with `--solver-rlimit`

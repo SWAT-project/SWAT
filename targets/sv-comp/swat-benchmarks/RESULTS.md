@@ -1294,6 +1294,40 @@ No SA desync in any of them (divergences and resync retries as in the base runs)
 0 contradictions (432 no-runtime-exception and 3 valid-assert proofs; the precheck jar does not
 contain the changed classes).
 
+## Static and special calls resolved like the JVM, 2026-12-17
+
+**Bug (false SAFE, SA only).** The extractor looked the target of an `invokestatic` or
+`invokespecial` up in the class the bytecode names. javac names the class the call is written
+against: an inherited static called unqualified or through a subclass (`invokestatic Sub.check`,
+declared in `Base`), and `super.m()` names the direct superclass even when `m` is declared further
+up or is an interface default. The view has the method only in its declaring class, so the call
+became a library leaf: no CALL edge, not incomplete, and static methods are never callback
+targets. An assert behind such a call was missing from the graph and DFS pruned the side leading
+to it. Found through the Vul4J probe (entry 44: `invokestatic PercentCodec.containsCharacter`, a
+static of `Codec`, gave the only SA desync of the probe).
+
+New `sa-soundness` pairs: `inherited-static` (`Sub.check(a)`, `check` static in `Base`),
+`super-grandparent` (`super.check(a)` with `check` two classes up) and `super-default`
+(`super.check(a)` resolving to an interface default). Fix: cfg-extraction `b0d2b8e`
+(`ReceiverTypeResolver.resolveNamed`: invokestatic up the superclass chain, JVMS 5.4.3.3, no
+default methods; invokespecial up the chain, then the most specific default method; a chain that
+leaves the view stays a library leaf, unless an application default could run; a chain without
+the method makes the call incomplete; metadata `callsResolvedThroughSupertype`).
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base (v0.3.4) | new | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261217_151838`: 3 false SAFE | `run_20261217_153012`: 0 | the three new `_false` tasks: SAFE -> VIOLATION |
+| relevance-soundness | `run_20261217_153448`: 0 false SAFE | `run_20261217_153219`: 0 | none |
+| virtual-dispatch | `run_20261217_153538`: 30/30 | `run_20261217_153327`: 30/30 | none |
+| exception-dispatch | `run_20261217_153610`: 20/20 | `run_20261217_153359`: 20/20 | none |
+
+No SA desync in any of them; the new `_true` tasks are SAFE with a verified walk into the callee.
+Sweep over the 636 sv-benchmarks graphs: no call there is resolved through a supertype, and the
+graphs are identical up to the order of edges and sets (which varies between runs of one jar).
+sv-benchmarks harness runs: not done here.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1316,3 +1350,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-11-27 | Merged values may leave their method: `TaintCheck` only rejects library calls, `Merger` undoes a summary where an ignored call drops its value; a diamond is flagged at its join | `niklas/dev` (both repos) | "Merged values that leave their method, 2026-11-27" |
 | 2026-12-04 | Reused local slots: the extractor splits locals and infers their types without changing statements; a call with several callees is a branch on its receiver in the relevance analysis | `niklas/dev` (both repos) | "Reused local slots, 2026-12-03" |
 | 2026-12-04 | Field locations by declaring class, resolved like the JVM | `niklas/dev` (both repos) | "Field locations by declaring class, 2026-12-04" |
+| 2026-12-17 | Static and special calls resolved like the JVM (inherited statics, `super` calls above the direct superclass or to defaults) | `niklas/vul4j-action-items` (cfg-extraction) | "Static and special calls resolved like the JVM, 2026-12-17" |
