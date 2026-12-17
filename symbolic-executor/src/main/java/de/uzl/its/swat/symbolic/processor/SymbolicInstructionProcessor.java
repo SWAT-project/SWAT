@@ -3,11 +3,12 @@ package de.uzl.its.swat.symbolic.processor;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import de.uzl.its.swat.common.ErrorHandler;
-import de.uzl.its.swat.common.StackOverflowGuard;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.Util;
 import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.common.logging.GlobalLogger;
 import de.uzl.its.swat.common.logging.records.InvocationEntry;
+import de.uzl.its.swat.common.exceptions.SWATException;
 import de.uzl.its.swat.config.Config;
 import de.uzl.its.swat.coverage.CoverageType;
 import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
@@ -31,6 +32,8 @@ import java.util.stream.Stream;
 public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
 
     Config config = Config.instance();
+    /** See Config.debugFailInMethod. */
+    private final String failInMethod = config.getDebugFailInMethod();
     ClassDepotRuntime classDepot = ClassDepot.getRuntimeInstance();
 
     /** Constructs a new SymbolicInstructionProcessor. */
@@ -187,8 +190,9 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
      */
     @Override
     public void processInstruction(Instruction nextInstruction) {
-        // After a stack overflow the shadow state is no longer reliable: stop tracking
-        if (StackOverflowGuard.trackingLost | StackOverflowGuard.targetOverflowed) {
+        // After a stack overflow or an internal error the shadow state is no longer reliable.
+        // Field reads, no call (TrackingGuard.isStopped): the stack may be exhausted.
+        if (TrackingGuard.trackingLost | TrackingGuard.targetOverflowed | TrackingGuard.internalError) {
             return;
         }
         try {
@@ -333,9 +337,12 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                         visitor.getStack().getActiveFrame().printStack();
                         logger.info(Util.DIVIDER);
                         logger.info("Instruction: {}", currentInstruction);
+                        if (failInMethod != null && failInMethod.equals(actualMethodName)) {
+                            throw new SWATException("Injected failure (debug.failInMethod) in " + actualMethodIdentifier);
+                        }
                         currentInstruction.accept(visitor);
                     } catch (Exception e) {
-                        new ErrorHandler().handleException("Error visiting Instruction " + currentInstruction, e);
+                        new ErrorHandler().handleRuntimeError("Error visiting Instruction " + currentInstruction, e);
                     }
                 } else {
                     String unknownSpaceState = !isInUnknownSpace ? "Entering" : "In";
@@ -370,17 +377,17 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
         } catch (StackOverflowError e) {
             // Only field writes here: the stack is still exhausted. The error is swallowed, so the
             // target continues as it would without SWAT; the trace is marked as context loss.
-            StackOverflowGuard.trackingLost = true;
+            TrackingGuard.trackingLost = true;
         } catch (Throwable t) {
-            if (StackOverflowGuard.findStackOverflow(t) != null) {
-                StackOverflowGuard.trackingLost = true;
+            if (TrackingGuard.findStackOverflow(t) != null) {
+                TrackingGuard.trackingLost = true;
             } else {
-                new ErrorHandler().handleException("Error visiting Instruction!", t);
+                new ErrorHandler().handleRuntimeError("Error visiting Instruction!", t);
             }
         } finally {
             isActive = false;
         }
-        if (!(StackOverflowGuard.trackingLost | StackOverflowGuard.targetOverflowed)) {
+        if (!(TrackingGuard.trackingLost | TrackingGuard.targetOverflowed | TrackingGuard.internalError)) {
             ThreadHandler.checkThreadContextAbortTimer(Thread.currentThread().getId());
         }
     }
@@ -529,7 +536,7 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
             ThreadHandler.recordContextLossInvocation(threadId, new InvocationEntry(
                     expectedClassFull, expectedMethodName, "", true, -1, true));
         } catch (Throwable t) {
-            new ErrorHandler().handleException("Error recording context loss", t);
+            new ErrorHandler().handleRuntimeError("Error recording context loss", t);
         }
     }
 

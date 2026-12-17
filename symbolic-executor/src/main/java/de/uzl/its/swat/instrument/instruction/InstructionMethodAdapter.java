@@ -1,9 +1,8 @@
 package de.uzl.its.swat.instrument.instruction;
 
 import de.uzl.its.swat.common.ErrorHandler;
-import de.uzl.its.swat.common.StackOverflowGuard;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.exceptions.InstrumentationException;
-import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.config.Config;
 import de.uzl.its.swat.coverage.BranchCoverage;
 import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
@@ -1170,8 +1169,13 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
         String owner;
         if (isStatic) {
             owner = Type.getInternalName(m.getDeclaringClass());
+        } else if (obj == null) {
+            // Method.invoke throws the target's NullPointerException right after this helper.
+            // The shadow call below would not match it: stop tracking (or halt, exitOnError).
+            new ErrorHandler().handleRuntimeError("Method.invoke of instance method " + m + " with a null receiver",
+                    new NullPointerException("null receiver for " + m));
+            owner = Type.getInternalName(m.getDeclaringClass());
         } else {
-            SWATAssert.enforce(obj != null, "Object cannot be null");
             owner = Type.getInternalName(obj.getClass());
         }
 
@@ -1617,14 +1621,14 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
 
     /**
      * Records a StackOverflowError that reaches the exception handler of a call site in
-     * StackOverflowGuard.targetOverflowed, before the exception is reported to SWAT. Expects the
+     * TrackingGuard.targetOverflowed, before the exception is reported to SWAT. Expects the
      * throwable on top of the operand stack and leaves it there. No call and no branch: on an
      * exhausted stack a call could replace the exception in flight.
      *
      * <pre>targetOverflowed |= (throwable instanceof StackOverflowError)</pre>
      */
     private void addStackOverflowCheck(MethodVisitor mv) {
-        String guard = Type.getInternalName(StackOverflowGuard.class);
+        String guard = Type.getInternalName(TrackingGuard.class);
         mv.visitInsn(DUP);
         mv.visitTypeInsn(INSTANCEOF, "java/lang/StackOverflowError");
         mv.visitFieldInsn(GETSTATIC, guard, "targetOverflowed", "Z");

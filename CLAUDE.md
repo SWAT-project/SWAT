@@ -441,6 +441,20 @@ cfg-extraction (see loop facts above).
 - **Hangs**: the executor's `DeadlockWatchdog` (config `deadlockWatchdog`) ends a run whose
   application threads all wait forever, and `ResourceBudget` has a wall-clock deadline (default:
   the CPU limit), so a hang ends UNKNOWN instead of being killed by the harness.
+- **Internal errors** (executor `ErrorHandler`, `TrackingGuard`): with `exitOnError=true` (the
+  default, all sv-comp configs) an error in SWAT halts the JVM. With `exitOnError=false` (probes,
+  agent specs) an error where control returns to the target (the instruction processor,
+  `Intrinsics`, `Verifier`, the reflection helpers, `ConstraintRequest`) goes through
+  `handleRuntimeError`: tracking stops for the rest of the JVM (`TrackingGuard.internalError`,
+  dummy processor), nothing is rethrown into the target, and every later trace is context loss
+  with `internalError`/`abortReason` set. `handleException` still rethrows: instrumentation and
+  `Prepare` rely on it. The handler around the reflection helpers (`Utils.addTryCatchBlock`)
+  exits only with `exitOnError`; otherwise it stops tracking and rethrows (only JVM errors get
+  there). `Method.invoke` with a null receiver stops tracking, the target gets its NPE. Errors are
+  logged rate-limited (10 stack traces, then one line per distinct
+  message, then a count). Agent specs with `exitOnError=false` assert `!trace.internalError`; the
+  test hook `-Ddebug.failInMethod=<name>` makes every instruction of a method fail
+  (`ErrorIsolationAgentSpec`).
 
 Tests for the walk are under "Build and test" at the top. `dfs` only descends into real
 `data.BinaryExecutionTree.Node` instances. In tests, build them with `Node.__new__(Node)` and set

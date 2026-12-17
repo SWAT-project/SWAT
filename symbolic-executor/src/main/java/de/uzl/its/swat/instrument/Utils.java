@@ -430,28 +430,16 @@ public class Utils implements Opcodes {
             mv.visitJumpInsn(Opcodes.GOTO, tryCatchBlock.jumpTarget());
             mv.visitLabel(tryCatchBlock.handler());
 
-            mv.visitInsn(Opcodes.DUP); // The exception object is on the stack
-
+            // The helper cannot resume: the operand stack the target expects after it is gone.
+            // TrackingGuard.helperFailed exits (exitOnError) or stops tracking and hands the
+            // throwable back to be rethrown.
             mv.visitMethodInsn(
-                    Opcodes.INVOKEVIRTUAL, "java/lang/Throwable", "printStackTrace", "()V", false);
-            // Print string unsing system.out
-            mv.visitFieldInsn(
-                    Opcodes.GETSTATIC,
-                    "java/lang/System",
-                    "out",
-                    "Ljava/io/PrintStream;");
-            mv.visitLdcInsn("[SWAT] Unrecoverable exception in symbolic execution");
-            mv.visitMethodInsn(
-                    Opcodes.INVOKEVIRTUAL,
-                    "java/io/PrintStream",
-                    "println",
-                    "(Ljava/lang/String;)V",
+                    Opcodes.INVOKESTATIC,
+                    "de/uzl/its/swat/common/TrackingGuard",
+                    "helperFailed",
+                    "(Ljava/lang/Throwable;)Ljava/lang/Throwable;",
                     false);
-
-            mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/Runtime", "getRuntime", "()Ljava/lang/Runtime;", false);
-            mv.visitLdcInsn(1);
-            mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/Runtime", "exit", "(I)V", false);
-            mv.visitInsn(Opcodes.ATHROW); // Rethrow the exception. This will never happen due to the exit call above but the verifier does not know that.
+            mv.visitInsn(Opcodes.ATHROW);
             mv.visitLabel(tryCatchBlock.jumpTarget());
 
 

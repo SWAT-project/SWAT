@@ -108,7 +108,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return false;
         }
     }
@@ -152,7 +152,7 @@ public class Verifier {
 
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return 0;
         }
     }
@@ -194,7 +194,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return '\u0000';
         }
     }
@@ -237,7 +237,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return 0;
         }
     }
@@ -277,7 +277,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return 0;
         }
     }
@@ -318,7 +318,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return 0L;
         }
     }
@@ -356,7 +356,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return 0.0f;
         }
     }
@@ -394,7 +394,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return 0.0d;
         }
     }
@@ -463,7 +463,7 @@ public class Verifier {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error retrieving value for SV-Comp", t);
+            new ErrorHandler().handleRuntimeError("Error retrieving value for SV-Comp", t);
             return null;
         }
     }

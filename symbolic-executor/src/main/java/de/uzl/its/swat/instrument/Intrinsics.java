@@ -7,7 +7,6 @@ import de.uzl.its.swat.common.PrintBox;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import de.uzl.its.swat.common.exceptions.NoThreadContextException;
 import de.uzl.its.swat.common.exceptions.NotImplementedException;
-import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.common.exceptions.SWATException;
 import de.uzl.its.swat.common.exceptions.ThreadAlreadyDisabledException;
 import de.uzl.its.swat.common.logging.GlobalLogger;
@@ -58,7 +57,8 @@ public class Intrinsics {
 
 
     public static void unsupported() {
-        SWATAssert.enforce(false, "Unsupported functionality triggered");
+        new ErrorHandler().handleRuntimeError("Unsupported functionality triggered",
+                new SWATException("Unsupported functionality triggered"));
     }
 
     /**
@@ -88,7 +88,7 @@ public class Intrinsics {
             startExecution(endpoint);
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error during initialization of symbolic engine: ", t);
+            new ErrorHandler().handleRuntimeError("Error during initialization of symbolic engine: ", t);
         }
     }
 
@@ -111,7 +111,7 @@ public class Intrinsics {
             ThreadHandler.setStartedBeforeEndpoint(threadId);
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error during initialization of symbolic engine: ", t);
+            new ErrorHandler().handleRuntimeError("Error during initialization of symbolic engine: ", t);
         }
     }
 
@@ -222,6 +222,7 @@ public class Intrinsics {
                 Witness.reset();
             }
             ThreadHandler.removeThreadContext(currentThread().getId());
+            ErrorHandler.reportSuppressed();
             Profile.mark("terminate.end");
         } catch (NoThreadContextException | ThreadAlreadyDisabledException e) {
             logger.warn(e.toString());
@@ -231,7 +232,7 @@ public class Intrinsics {
                             + " of symbolicexecution. =======");
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error terminating symbolic tracking", t);
+            new ErrorHandler().handleRuntimeError("Error terminating symbolic tracking", t);
         }
     }
 
@@ -273,6 +274,7 @@ public class Intrinsics {
                 logger.error("Error sending the trace of thread {} on shutdown", threadId, t);
             }
         }
+        ErrorHandler.reportSuppressed();
     }
 
     public static void retrieveAssignments() {
@@ -337,7 +339,7 @@ public class Intrinsics {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error during assignment injection", t);
+            new ErrorHandler().handleRuntimeError("Error during assignment injection", t);
             return value;
         }
     }

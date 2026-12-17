@@ -26,7 +26,7 @@ public class ConstraintRequest extends Request {
         try {
             send(host, port, path, endpointID, traceID, traceDTO);
         } catch (Exception e) {
-            new ErrorHandler().handleException("Unable to send Constraints", e);
+            new ErrorHandler().handleRuntimeError("Unable to send Constraints", e);
         }
     }
 }

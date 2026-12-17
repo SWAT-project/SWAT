@@ -1,6 +1,7 @@
 package de.uzl.its.swat.thread;
 
 import de.uzl.its.swat.common.Profile;
+import de.uzl.its.swat.common.TrackingGuard;
 import ch.qos.logback.classic.Logger;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import de.uzl.its.swat.common.exceptions.*;
@@ -259,7 +260,10 @@ public final class ThreadHandler {
     public static InstructionProcessor getProcessor(long id) {
         ThreadContext context = threadContextHashMap.get(id);
         if (context != null) {
-            return context.isDisabled()
+            // Once an internal error has stopped tracking (TrackingGuard), no instruction is
+            // processed any more. A field read, no call: after a stack overflow the processor
+            // itself returns early, and this runs on an exhausted stack.
+            return context.isDisabled() || TrackingGuard.internalError
                     ? DUMMY_INSTRUCTION_PROCESSOR
                     : SYMBOLIC_INSTRUCTION_PROCESSOR;
         } else {

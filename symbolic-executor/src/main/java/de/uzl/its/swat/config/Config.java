@@ -200,9 +200,19 @@ public class Config {
     @Getter private CoverageType coverageType;
     @Getter private boolean constraintsOnly;
 
-    /** Determines whether an unrecoverable error halts the JVM or rethrows the cause. */
+    /**
+     * Whether an error in SWAT halts the JVM. Otherwise the error is rethrown during
+     * instrumentation and preparation, and stops symbolic tracking at run time (see
+     * ErrorHandler.handleRuntimeError).
+     */
     @Getter private boolean exitOnError;
     private static final boolean DEFAULT_EXIT_ON_ERROR = true;
+
+    /**
+     * Test hook: every instruction of the methods with this name fails inside SWAT, as an internal
+     * error would (see ErrorIsolationAgentSpec). Off (null) by default.
+     */
+    @Getter private String debugFailInMethod;
 
     @Getter private boolean useAbortTimer;
     private static final boolean DEFAULT_USE_ABORT_TIMER = false;
@@ -447,6 +457,7 @@ public class Config {
         coverageOnly = readBoolean("coverageOnly", false);
         constraintsOnly = readBoolean("constraintsOnly", false);
         exitOnError = readBoolean("exitOnError", DEFAULT_EXIT_ON_ERROR);
+        debugFailInMethod = readString("debug.failInMethod", null);
         useAbortTimer = readBoolean("useAbortTimer", DEFAULT_USE_ABORT_TIMER);
         abortTimerValInMS = readInt("abortTimerValInMS", DEFAULT_ABORT_TIMER_VAL_IN_MS);
 
