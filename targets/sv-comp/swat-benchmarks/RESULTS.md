@@ -1328,6 +1328,44 @@ Sweep over the 636 sv-benchmarks graphs: no call there is resolved through a sup
 graphs are identical up to the order of edges and sets (which varies between runs of one jar).
 sv-benchmarks harness runs: not done here.
 
+## Built-in no-callback model; lambda and method-reference initialization, 2026-12-17
+
+**Change.** Once a callback may reach an assert, every library call site is an assertion point,
+except those the extractor proves run only JDK code. That list was a few pure calls; cfg-extraction
+`90dac27` adds `NoCallbackModel` (B3 Part 1 of the Vul4J action items): final value classes with
+value arguments, `append(Object)`/`String.valueOf(Object)`/concatenation of a provable String or
+box, `equals` of String and the boxes, `getClass()`, lambda creation, `print`/`println` on
+`System.out`/`err` if nothing on the classpath names `setOut`/`setErr`, and JDK exception
+constructors on a new object. The Vul4J driver graphs had 68/137/20 assertion points with the rule
+vs. 3/1/1 without (entries 17/42/44). Review fixes in `ec244ae` (concatenation decided by the
+operands' definitions, not the inferred local types; an array base visited twice).
+
+**Bugs (false SAFE, SA only), fixed with it.**
+- N2 (`90dac27`): creating a lambda initializes its functional interface's superinterfaces with
+  default methods (JVMS 5.5); the `invokedynamic` was no static-initializer trigger.
+  `lambda-iface-clinit_false`: SAFE with the old jar.
+- N5 (`f7f9445`): a method reference `Foo::m`/`Foo::new` initializes `Foo` when it runs; run by
+  library code (`IntStream.map(Foo::m)`), the callback check looked only at `Foo.m`'s body.
+  `methodref-clinit-callback_false`: SAFE with `90dac27` (`run_20261217_202042`).
+
+New `sa-soundness` pairs: the traps of the model (`append-object-callback`, `hash-callback`,
+`print-setout-callback`, `super-ctor-callback`: the call must stay a site), `lambda-iface-clinit`,
+`methodref-clinit-callback`.
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base | new (`f7f9445`) | changes |
+|---|---|---|---|
+| sa-soundness | v0.3.4 `run_20261217_155057`: 1 false SAFE (`lambda-iface-clinit_false`); `90dac27` `run_20261217_202042`: 1 (`methodref-clinit-callback_false`) | `run_20261217_202224`: 0 | those two: SAFE -> VIOLATION; `methodref-clinit-callback_true` SAFE -> UNKNOWN |
+| relevance-soundness | v0.3.4 `run_20261217_155206` | `run_20261217_202421` | none |
+
+The four trap pairs are UNKNOWN with both jars (the callback stays a site, so nothing is pruned).
+Sweep over the 636 sv-benchmarks graphs (original and prepared classes), v0.3.4 vs `f7f9445`:
+nodes and edges identical (up to set order); 109 graphs (securibench and others whose callbacks
+reach an assert) lose 267 assertion points, all library call sites the model clears
+(`String.contains("<bad/>")`, `StringBuffer.append(char)`, `println(String)`, `AssertionError()`);
+no `new AssertionError` point is lost and neither N2 nor N5 adds a point there. SAGraph loads all.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1351,3 +1389,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-04 | Reused local slots: the extractor splits locals and infers their types without changing statements; a call with several callees is a branch on its receiver in the relevance analysis | `niklas/dev` (both repos) | "Reused local slots, 2026-12-03" |
 | 2026-12-04 | Field locations by declaring class, resolved like the JVM | `niklas/dev` (both repos) | "Field locations by declaring class, 2026-12-04" |
 | 2026-12-17 | Static and special calls resolved like the JVM (inherited statics, `super` calls above the direct superclass or to defaults) | `niklas/vul4j-action-items` (cfg-extraction) | "Static and special calls resolved like the JVM, 2026-12-17" |
+| 2026-12-17 | Built-in no-callback model; lambda creation and method references initialize their classes | `niklas/vul4j-action-items` (cfg-extraction) | "Built-in no-callback model; lambda and method-reference initialization, 2026-12-17" |

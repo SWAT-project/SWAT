@@ -1673,6 +1673,207 @@ AB        input = a;
 """
 
 
+@task('lambda-iface-clinit')
+def _():
+    """IMPORT
+// Creating a lambda initializes the superinterfaces of its functional interface that declare a
+// default method (JVMS 5.5): here Base, whose static initializer reaches the assert. The
+// invokedynamic is the only trigger of that initializer, so it has to count as one
+// (ClinitTargets); creating the lambda is not a callback (NoCallbackModel R3).
+public class Main {
+    static int input;
+
+    static class Helper {
+        static int k() {
+            if (@HIT(input)@) assert false;
+            return 1;
+        }
+    }
+
+    interface Base {
+        int K = Helper.k();
+
+        default int base() {
+            return K;
+        }
+    }
+
+    interface Fn extends Base {
+        int apply(int x);
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            Fn f = x -> x + 1;
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('print-setout-callback')
+def _():
+    """import java.io.OutputStream;
+import java.io.PrintStream;
+IMPORT
+// System.out is replaced by a PrintStream over an application OutputStream, so println calls
+// back into the application. A println on the JVM's own System.out runs only JDK code, which the
+// extractor may assume only if nothing can replace System.out (NoCallbackModel R4).
+public class Main {
+    static int input;
+
+    static class AppOut extends OutputStream {
+        public void write(int c) {
+            if (@HIT(input)@) assert false;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        System.setOut(new PrintStream(new AppOut()));
+        if (b == 7) {
+            System.out.println("x");
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('super-ctor-callback')
+def _():
+    """IMPORT
+// Throwable's constructor calls fillInStackTrace(), which an application exception overrides:
+// super(message) from its constructor calls back. A JDK exception's constructor with a message
+// runs only JDK code (NoCallbackModel R5), but only on an object created with new, not as super.
+public class Main {
+    static int input;
+
+    static class Failure extends RuntimeException {
+        Failure(String message) {
+            super(message);
+        }
+
+        public synchronized Throwable fillInStackTrace() {
+            if (@HIT(input)@) assert false;
+            return this;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            try {
+                throw new Failure("seven");
+            } catch (Failure f) {
+                a++;
+            }
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('append-object-callback')
+def _():
+    """IMPORT
+// StringBuilder.append(Object) converts its argument with toString(), which calls back for an
+// application object. Appending a String runs only JDK code (NoCallbackModel R1'), so the model
+// has to tell the argument apart by what it is, not by the declared parameter type.
+public class Main {
+    static int input;
+
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        StringBuilder sb = new StringBuilder();
+        Object text = "text";
+        Object item = new Item();
+        sb.append(text);
+        if (b == 7) {
+            sb.append(item);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('hash-callback')
+def _():
+    """import java.util.HashMap;
+IMPORT
+// HashMap.put calls the key's hashCode(), which calls back for an application key. Collections
+// are not in the built-in no-callback model (NoCallbackModel).
+public class Main {
+    static int input;
+
+    static class Key {
+        public int hashCode() {
+            if (@HIT(input)@) assert false;
+            return 1;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        HashMap<Object, Integer> map = new HashMap<>();
+        Key key = new Key();
+        if (b == 7) {
+            map.put(key, 1);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('methodref-clinit-callback')
+def _():
+    """import java.util.stream.IntStream;
+IMPORT
+// Library code runs the method reference Foo::m; running it initializes Foo (JVMS 5.5), whose
+// static initializer reaches the assert. Creating the method reference names no class to
+// initialize, and Foo.m reaches no assert itself, so the callback has to count through its class
+// (ClinitTargets.mayReachTarget).
+public class Main {
+    static int input;
+
+    static class Helper {
+        static int k() {
+            if (@HIT(input)@) assert false;
+            return 1;
+        }
+    }
+
+    static class Foo {
+        static int K = Helper.k();
+
+        static int m(int x) {
+            return x;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            IntStream.of(1).map(Foo::m).sum();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
 @task('exec-loop-iid-wrap', witness=ints([1001, 66]))
 def _():
     """IMPORT
