@@ -12,6 +12,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -124,7 +125,8 @@ class TargetDriverTest(unittest.TestCase):
 
         def solve_branch(branch, **kw):
             self.solver_calls.append((branch.gid, kw))
-            return branch.result, {}
+            # A result, or a function of the query's arguments
+            return (branch.result(kw) if callable(branch.result) else branch.result), {}
         with mock.patch.object(target.StrategyService, 'select_branch', side_effect=select_branch), \
                 mock.patch.object(target.StrategyService, 'is_symbolic_branch', return_value=True), \
                 mock.patch.object(target.StrategyService, 'solve_branch', side_effect=solve_branch), \
@@ -197,7 +199,7 @@ class TargetDriverTest(unittest.TestCase):
                                 (target.ExecutionStatus.SUCCESS, 1)],
                                [[(1, SATResult.SAT)], [(1, SATResult.SAT)], [(2, SATResult.UNSAT)]])
         self.assertEqual(self.db.dropped, [1])
-        self.assertEqual([kw for gid, kw in self.solver_calls if gid == 1], [{}, {'extra_exprs': ['exclude']}])
+        self.assertEqual([kw.get('extra_exprs') for gid, kw in self.solver_calls if gid == 1], [None, ['exclude']])
         self.assertEqual(verdict, target.Verdict.SAFE)
 
     def test_divergence_without_another_solution_rules_out_safe(self):
@@ -220,6 +222,66 @@ class TargetDriverTest(unittest.TestCase):
     def test_sliced_solution_not_reached_rules_out_safe(self):
         verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1, False)],
                                [[(1, SATResult.SAT)], [(2, SATResult.UNSAT)]], sliced={1})
+        self.assertEqual(verdict, target.Verdict.UNKNOWN)
+
+    def test_default_queries_are_unchanged(self):
+        # No rlimit: the 60 s timeout as before, every branch once
+        self.explore([(target.ExecutionStatus.SUCCESS, 1)], [[SATResult.UNSAT, SATResult.UNSAT]])
+        self.assertEqual([kw for _, kw in self.solver_calls],
+                         [dict(solver_timeout_ms=60000, solver_rlimit=None, approximate_rlimit=None)] * 2)
+
+    def test_solver_timeout_and_approximate_rlimit(self):
+        self.driver.args.solver_timeout = 5
+        self.driver.args.approximate_rlimit = 250
+        self.explore([(target.ExecutionStatus.SUCCESS, 1)], [[SATResult.UNSAT]])
+        self.assertEqual(self.solver_calls[0][1], dict(solver_timeout_ms=5000, solver_rlimit=None, approximate_rlimit=250))
+        # The timeout never reaches past --time-limit
+        self.driver.args.solver_timeout = 0
+        self.driver.args.time_limit = 1000
+        self.assertTrue(999_000 < self.driver.solver_timeout_ms() <= 1_000_000)
+
+    def test_rlimit_escalation(self):
+        # Branch 1 needs 5x the base limit, 2 is UNSAT: 1 runs out, 2 is decided, then 1 is retried
+        # alone and unlimited (with the plain timeout)
+        self.driver.escalation = target.RlimitEscalation(1000)
+        needs_more = lambda kw: SATResult.LIMIT if kw['solver_rlimit'] is not None else SATResult.SAT
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1)],
+                               [[(1, needs_more), (2, SATResult.UNSAT)], [(3, SATResult.UNSAT)]])
+        self.assertEqual([(gid, kw['solver_rlimit'], kw['solver_timeout_ms']) for gid, kw in self.solver_calls],
+                         [(1, 1000, None), (2, 1000, None), (1, None, 60000), (3, 1000, None)])
+        self.assertEqual(verdict, target.Verdict.SAFE)
+
+    def test_limit_up_to_the_maximum_is_unknown(self):
+        self.driver.escalation = target.RlimitEscalation(1000)
+        self.driver.escalation.level = {1: 40, 2: 40}
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1)], [[(1, SATResult.LIMIT), (2, SATResult.LIMIT)]])
+        self.assertFalse(self.driver.exhausted)
+        self.assertEqual(verdict, target.Verdict.UNKNOWN)
+
+    def test_deadline_interrupts_a_query(self):
+        # The query runs two checks (a sliced query: full, then sliced); the deadline interrupts
+        # both, and the interrupted query, which looks like LIMIT, is given up on, not retried
+        context = SimpleNamespace(event=threading.Event(), count=0)
+
+        def interrupt():
+            context.count += 1
+            context.event.set()
+        context.interrupt = interrupt
+
+        def two_checks(kw):
+            for _ in range(2):
+                self.assertTrue(context.event.wait(10))
+                context.event.clear()
+            return SATResult.LIMIT
+        self.driver.escalation = target.RlimitEscalation(1000)
+        self.driver.args.time_limit = 0.3
+        with mock.patch.object(target, 'get_constraint_cache', return_value=SimpleNamespace(shared_context=context)), \
+                mock.patch('strategy.SolverEscalation.REFIRE_S', 0.05):
+            verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1)], [[(1, two_checks), (2, SATResult.UNSAT)]])
+        self.assertGreaterEqual(context.count, 2)
+        self.assertEqual([gid for gid, _ in self.solver_calls], [1])
+        self.assertEqual(self.driver.escalation.level, {})
+        self.assertFalse(self.driver.exhausted)
         self.assertEqual(verdict, target.Verdict.UNKNOWN)
 
     def test_violation_marker(self):

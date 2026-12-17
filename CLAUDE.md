@@ -490,7 +490,8 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   (deterministic, unlike a timeout; slow queries run at about 2.5M units/s, so 25000000 is about
   10 s). A branch that runs out is retried later with 5x the limit, after the cheaper queries; a
   lone retry runs unlimited. Off by default. Each query's time and rlimit use are in the
-  `[SOLVER]` debug lines of `explorer.log`.
+  `[SOLVER]` debug lines of `explorer.log`. Annotation and args mode have the same escalation
+  (`strategy/SolverEscalation.py`; SVCompDriver still has its own copy of the loop).
 - **Property pre-check:** before round 0, `svcomp/PropertyPreCheck.py` runs cfg-extraction's
   `cfg-extractor-precheck.jar` (`de.uzl.its.cfg.staticcheck.ExceptionFreedomCheck`, an ASM pass,
   about 0.2 s). A proof of no-runtime-exception or valid-assert gives SAFE without exploring
@@ -567,6 +568,10 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
   executor starts tracing there), else `main`. `--no-sa-slicing` and `--no-loop-state-matching`
   apply; the `Relevance:` log line has the slicing counts; a graph with async entries is rejected.
+  Solver: `--solver-rlimit` escalates as in sv-comp mode (a limited query has no timeout, else
+  Z3 cannot report LIMIT); a query without an rlimit gets `--solver-timeout` (60 s). Past
+  `--time-limit`, the query in progress is interrupted, and again every second (a sliced query
+  runs two checks); an interrupted query is given up on.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
   undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,

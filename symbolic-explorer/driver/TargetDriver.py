@@ -21,6 +21,8 @@ import log
 logger = log.get_logger()
 from solver.SolverHandler import SATResult, Z3Handler
 from strategy.StrategyService import StrategyService
+from strategy.SolverEscalation import RlimitEscalation, DeadlineInterrupt
+from solver.ConstraintCache import get_constraint_cache
 
 
 class ExecutionStatus(Enum):
@@ -55,6 +57,9 @@ class State:
         # SAFE only once the search is exhausted and nothing rules it out (TargetDriver.final_verdict)
         self.verdict = Verdict.UNKNOWN
 
+
+# Wall-clock limit of a query without an rlimit (--solver-timeout), in seconds
+DEFAULT_SOLVER_TIMEOUT_S = 60
 
 # A plain Java identifier: a PARAMETER pattern's method part that names one method, not a regex
 JAVA_IDENTIFIER = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
@@ -100,6 +105,8 @@ class TargetDriver:
         # The solutions of each branch (by gid) whose runs did not reach it
         self.failed_solutions: dict[int, list[dict]] = {}
         self.divergence_retries = getattr(args, 'divergence_retries', DIVERGENCE_RETRIES)
+        # Per-branch solver resource limits (--solver-rlimit; none by default)
+        self.escalation = RlimitEscalation(getattr(args, 'solver_rlimit', 0))
         # Module-wide switches, as SVCompDriver sets them
         self.slicing = not getattr(args, 'no_sa_slicing', False)
         DFS.SLICING = self.slicing
@@ -250,49 +257,24 @@ class TargetDriver:
         possible_branches = StrategyService.select_branch(endpoint_id=self.endpoint_id, sa_node=self.sa_graph.entry_node,
                                                          rank_by_distance=self.args.sa_rank_distance,
                                                          search_order=self.args.search_order)
-        # possible_branches = possible_branches[::-1]  # Reverse the order to prioritize deeper branches
         logger.info(f'[EXPLORER] Found {len(possible_branches)} possible branches')
-        gave_up = False
-        for branch in possible_branches:
-            if not StrategyService.is_symbolic_branch(branch):
-                continue
-            if self.out_of_time():
-                gave_up = True
-                break
+        candidates = [b for b in possible_branches if StrategyService.is_symbolic_branch(b)]
+        branch, sol, gave_up = self.escalation.solve_candidates(candidates, self._solve_one, stop=self.out_of_time)
 
-            failed = self.failed_solutions.get(branch.gid)
-            if failed:
-                # Re-solve without the solutions whose runs missed it. UNSAT under these constraints
-                # proves nothing (and is not recorded): the branch is retired, its side stays
-                # unreached, and final_verdict rules out SAFE.
-                sat, sol = StrategyService.solve_branch(branch, extra_exprs=Z3Handler.retry_constraints(failed))
-                if sat == SATResult.UNSAT:
-                    logger.warning(f'[EXPLORER] Branch {branch.id}: no solution left besides the ones whose runs missed it, giving up on it')
-                    Database.instance().retire_branch(branch.gid)
-            else:
-                sat, sol = StrategyService.solve_branch(branch)
+        if branch is not None:
+            sol_viz = {key: val.get('plain_value', val.get('encoded_value'))
+                      for key, val in sol.items()}
+            logger.info(f'[EXPLORER] Solved branch {branch.id}')
+            logger.info(f'[EXPLORER] Solution: {sol_viz}')
 
-            if self.branch_log is None:
-                self.branch_log = open("branches.log", "w")
-            branch_id = branch.id & 0xFFFFFFFFFFFFFFFF
-            print(f"Branch 0x{branch_id:016x} ({branch_id}) {sat}", flush=True, file=self.branch_log)
-
-            if sat == SATResult.SAT:
-                sol_viz = {key: val.get('plain_value', val.get('encoded_value'))
-                          for key, val in sol.items()}
-                logger.info(f'[EXPLORER] Solved branch {branch.id}')
-                logger.info(f'[EXPLORER] Solution: {sol_viz}')
-
-                # The branch is the tree's own node: it gets its other side once a run reaches it
-                side = branch.branched is None
-                self.pending_target = (branch, side, sol, bool(getattr(branch, 'sliced_query', False)))
-                self.solved_sides.append((branch, side))
-                # Register the solution in symbolic storage
-                self.sym_storage.register_inputs(branch.inputs)
-                self.sym_storage.store_solution(sol)
-                return Action.SYMBOLICNEXT
-            if sat != SATResult.UNSAT:
-                gave_up = True
+            # The branch is the tree's own node: it gets its other side once a run reaches it
+            side = branch.branched is None
+            self.pending_target = (branch, side, sol, bool(getattr(branch, 'sliced_query', False)))
+            self.solved_sides.append((branch, side))
+            # Register the solution in symbolic storage
+            self.sym_storage.register_inputs(branch.inputs)
+            self.sym_storage.store_solution(sol)
+            return Action.SYMBOLICNEXT
 
         if gave_up:
             logger.info(f'[EXPLORER] No solution found, but the solver gave up on some branch or time ran out')
@@ -300,6 +282,50 @@ class TargetDriver:
             logger.info(f'[EXPLORER] No symbolic branch found or UNSAT')
             self.exhausted = True
         return Action.REPORTVERDICT
+
+    def deadline(self) -> float | None:
+        """When --time-limit ends (time.perf_counter()), or None without one."""
+        return self.start_time + self.args.time_limit if self.args.time_limit else None
+
+    def solver_timeout_ms(self) -> int | None:
+        """The wall-clock limit of a query without an rlimit: --solver-timeout (0: none), at most
+        the time left before --time-limit."""
+        timeout_s = getattr(self.args, 'solver_timeout', DEFAULT_SOLVER_TIMEOUT_S)
+        deadline = self.deadline()
+        if deadline is not None:
+            left = max(deadline - time.perf_counter(), 0.001)
+            timeout_s = min(timeout_s, left) if timeout_s else left
+        return max(int(timeout_s * 1000), 1) if timeout_s else None
+
+    def _solve_one(self, branch, rlimit: int | None) -> tuple[SATResult, dict, bool]:
+        """One query for the branch: (result, solution, whether the deadline interrupted it).
+
+        With an rlimit the query has no timeout, as in sv-comp mode: Z3 reports running out of
+        the rlimit as LIMIT only then (Z3Handler._unknown), and LIMIT is what lets the branch be
+        retried later. The wall time is bounded by the --time-limit deadline instead."""
+        timeout_ms = None if rlimit is not None else self.solver_timeout_ms()
+        kwargs = dict(solver_timeout_ms=timeout_ms, solver_rlimit=rlimit,
+                      approximate_rlimit=getattr(self.args, 'approximate_rlimit', None) or None)
+        failed = self.failed_solutions.get(branch.gid)
+        with DeadlineInterrupt(get_constraint_cache().shared_context, self.deadline()) as deadline:
+            if failed:
+                # Re-solve without the solutions whose runs missed it (see check_divergence)
+                sat, sol = StrategyService.solve_branch(branch, extra_exprs=Z3Handler.retry_constraints(failed), **kwargs)
+            else:
+                sat, sol = StrategyService.solve_branch(branch, **kwargs)
+        interrupted = deadline.fired
+
+        if self.branch_log is None:
+            self.branch_log = open("branches.log", "w")
+        branch_id = branch.id & 0xFFFFFFFFFFFFFFFF
+        print(f"Branch 0x{branch_id:016x} ({branch_id}) {'interrupted' if interrupted else sat}", flush=True, file=self.branch_log)
+
+        if failed and sat == SATResult.UNSAT and not interrupted:
+            # UNSAT under the retry constraints proves nothing (and is not recorded): the branch
+            # is retired, its side stays unreached, and final_verdict rules out SAFE.
+            logger.warning(f'[EXPLORER] Branch {branch.id}: no solution left besides the ones whose runs missed it, giving up on it')
+            Database.instance().retire_branch(branch.gid)
+        return sat, sol, interrupted
 
     def run(self):
         verdict = self.exec()
