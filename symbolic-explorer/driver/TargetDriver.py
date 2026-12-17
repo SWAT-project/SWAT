@@ -66,6 +66,21 @@ JAVA_IDENTIFIER = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
 PARAMETER_PATTERN_KEY = 'instrumentation.parameter.symbolicPattern'
 TRANSFORMER_KEY = 'instrumentation.transformer'
 
+# --jdk17-compat: the --add-opens @argfile, and the JAXB jars (./gradlew :symbolic-executor:copyJdk17CompatJars)
+JDK17_COMPAT_ARGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jdk17-compat.args')
+JDK17_COMPAT_JAR_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                                    'symbolic-executor', 'lib', 'jdk17-compat'))
+
+
+def jdk17_compat_jars() -> list[str]:
+    """The JAXB jars --jdk17-compat appends to the target's classpath. Missing ones are an error:
+    java ignores missing -cp entries, so a run without them would only fail inside the target."""
+    jars = sorted(glob.glob(os.path.join(JDK17_COMPAT_JAR_DIR, '*.jar')))
+    if not jars:
+        raise FileNotFoundError(f'--jdk17-compat: no JAXB jars in {JDK17_COMPAT_JAR_DIR}; '
+                                f'run ./gradlew :symbolic-executor:copyJdk17CompatJars')
+    return jars
+
 
 def read_properties(path: str | None) -> dict[str, str]:
     """The key/value lines of an executor config file (java.util.Properties syntax, without line
@@ -111,6 +126,19 @@ class TargetDriver:
         self.slicing = not getattr(args, 'no_sa_slicing', False)
         DFS.SLICING = self.slicing
         Tree.LOOP_STATE_MATCHING = not getattr(args, 'no_loop_state_matching', False)
+        # JDK 17 compatibility (--jdk17-compat): the verdict holds for the JVM configuration it makes
+        self.jdk17_compat = bool(getattr(args, 'jdk17_compat', False))
+        self.compat_jars = jdk17_compat_jars() if self.jdk17_compat else []
+        if self.jdk17_compat:
+            with open(JDK17_COMPAT_ARGS, encoding='utf-8') as f:
+                opens = sum(1 for line in f if line.strip().startswith('--add-opens'))
+            logger.info(f'[EXPLORER] JDK 17 compatibility: {opens} --add-opens from {JDK17_COMPAT_ARGS}, '
+                        f'JAXB: {", ".join(os.path.basename(j) for j in self.compat_jars)}')
+
+    def classpath(self) -> list[str]:
+        """--classpath, followed by the JAXB jars with --jdk17-compat: last, so a target's own JAXB wins."""
+        classpath = list(self.args.classpath or [])
+        return classpath + self.compat_jars if classpath else classpath
 
     def build_command(self) -> list[str]:
         """Builds the Java command list with given parameters."""
@@ -125,16 +153,22 @@ class TargetDriver:
             '-Dsolver.mode=HTTP',
             '-Dagent.logging.level=DEBUG',
             '-ea',  # Enable assertions
+            # Before --jvm-args, so the user's options still come last
+            *([f'@{JDK17_COMPAT_ARGS}'] if self.jdk17_compat else []),
             *shlex.split(self.args.jvm_args),
         ]
 
         # Add target
         if self.args.target.endswith('.jar'):
+            if self.jdk17_compat:
+                logger.warning('[EXPLORER] --jdk17-compat: java ignores -cp for a jar target, so JAXB is not added '
+                               '(the --add-opens still apply)')
             cmd.extend(['-jar', self.args.target])
         else:
             # Assume target is a class name with classpath provided
-            if self.args.classpath:
-                cmd.extend(['-cp', ':'.join(self.args.classpath), self.args.target])
+            classpath = self.classpath()
+            if classpath:
+                cmd.extend(['-cp', ':'.join(classpath), self.args.target])
             else:
                 logger.error('[EXPLORE] No classpath provided for class target')
                 cmd.extend([self.args.target])
@@ -455,7 +489,7 @@ class TargetDriver:
         return getattr(self.args, 'sa_jar', None) or os.path.join(self.args.sa_path, EXTRACTOR_JAR)
 
     def _run_extractor(self, entry: tuple[str, str], extra_args: list[str] | None = None) -> str:
-        """Runs the extractor on --classpath from `entry` (class, method) and returns the graph
+        """Runs the extractor on the runs' classpath from `entry` (class, method) and returns the graph
         file. It writes into a directory of its own, so whatever it names the file, the graph is
         the one `*_interprocedural.json` there."""
         if not self.args.classpath:
@@ -465,7 +499,7 @@ class TargetDriver:
         for old in glob.glob(os.path.join(out_dir, '*_interprocedural.json')):
             os.remove(old)
         cmd = ['java', '-jar', self.extractor_jar(),
-               ':'.join(os.path.abspath(p) for p in self.args.classpath), out_dir, *entry, 'inter',
+               ':'.join(os.path.abspath(p) for p in self.classpath()), out_dir, *entry, 'inter',
                *(['--no-callback-targets'] if getattr(self.args, 'sa_no_callback_targets', False) else []),
                *(extra_args or [])]
         logger.info(f'[EXPLORER] Running static pre-analysis from {entry[0]}.{entry[1]}: {" ".join(cmd)}')

@@ -17,7 +17,7 @@ from coverage.BranchCoverageController import BranchCoverageController
 from coverage.SimpleInstructionCoverageController import SimpleInstructionCoverageController
 from endpoints.EndpointController import EndpointController
 
-from driver.TargetDriver import TargetDriver
+from driver.TargetDriver import TargetDriver, jdk17_compat_jars, JDK17_COMPAT_ARGS
 from driver.PassiveDriver import PassiveDriver
 from driver.SVCompDriver import SVCompDriver
 from driver.HTTPDriver import HTTPDriver
@@ -199,10 +199,29 @@ def init_args(parser: argparse.ArgumentParser):
     parser.add_argument("--run-timeout", type=float, default=0, help="Kill a run of the target that takes longer than this many seconds; the exploration then ends UNKNOWN (annotation and args mode). 0 (default): no limit")
     parser.add_argument("--jvm-heap", default="32g", help="Heap of the target's JVM, as for -Xmx (annotation and args mode)")
     parser.add_argument("--jvm-args", default="", help="More options for the target's JVM, split like a shell command line, e.g. --jvm-args='-Xss16m -Dinstrumentation.transformer=PARAMETER' (annotation and args mode)")
+    parser.add_argument("--jdk17-compat", action="store_true", default=False, help="Annotation and args mode: open the JDK packages old reflection libraries need (driver/jdk17-compat.args, 22 --add-opens) and append JAXB 2.3 (symbolic-executor/lib/jdk17-compat/*.jar, from ./gradlew :symbolic-executor:copyJdk17CompatJars) to the target's classpath and the static pre-analysis'; the verdict then holds for that JVM configuration. Not in sv-comp mode")
     parser.add_argument("--target-args", default="", help="Program arguments for the target, split like a shell command line (annotation and args mode; in args mode they come before the symbolic values)")
     parser.add_argument("--violation-marker", default=None, help="A run violates the property if its output contains this text (annotation and args mode). Default: if it exits with an error and its output contains java.lang.AssertionError")
     parser.add_argument("--solver-timeout", type=float, default=60, help="Wall-clock limit in seconds of a query without a resource limit (annotation and args mode: every query without --solver-rlimit, and the unlimited lone retry with it); one that runs out is given up on, which rules out SAFE. 0: none. Queries never run past --time-limit")
     parser.add_argument("--sa-timeout", type=float, default=120, help="Time limit in seconds for the static pre-analysis that --sa-path runs in annotation and args mode")
+
+
+def check_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Rejects option combinations that cannot work (parser.error exits)."""
+    if getattr(args, 'jdk17_compat', False):
+        if args.mode == 'sv-comp':
+            # A task's behaviour is JDK 17's: opening packages or adding JAXB removes exceptions
+            # (InaccessibleObjectException, NoClassDefFoundError) that may be the violation
+            parser.error('--jdk17-compat is not allowed in sv-comp mode: it changes the behaviour of the task')
+        elif args.mode in ('annotation', 'args'):
+            try:
+                jdk17_compat_jars()
+            except FileNotFoundError as e:
+                parser.error(str(e))
+        else:
+            # E.g. http mode: SWAT does not start the server
+            print(f'Warning: --jdk17-compat has no effect in {args.mode} mode, which does not start the target: '
+                  f'pass @{JDK17_COMPAT_ARGS} on its java command line', file=sys.stderr)
 
 
 if __name__ == '__main__':
@@ -211,6 +230,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="The symbolic explorer")
     init_args(parser=parser)
     args = parser.parse_args()
+    check_args(parser, args)
     
     # Initialize loggers
     log.initialize_loggers(args.logdir, console_level=getattr(logging, args.console_log_level))

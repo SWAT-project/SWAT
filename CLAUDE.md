@@ -572,6 +572,11 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   Z3 cannot report LIMIT); a query without an rlimit gets `--solver-timeout` (60 s). Past
   `--time-limit`, the query in progress is interrupted, and again every second (a sliced query
   runs two checks); an interrupted query is given up on.
+  `--jdk17-compat` (opt-in, this mode only, rejected in sv-comp mode: it removes JDK 17
+  exceptions): `@driver/jdk17-compat.args` (22 `--add-opens`, the Vul4J probe's union) before
+  `--jvm-args`, and JAXB 2.3 (`./gradlew :symbolic-executor:copyJdk17CompatJars` into
+  `symbolic-executor/lib/jdk17-compat/`) last on the runs' and the extractor's classpath. For an
+  HTTP-mode server, put the @argfile on its java line.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
   undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,

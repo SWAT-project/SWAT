@@ -9,6 +9,7 @@ Needs the explorer's dependencies, so run it with the harness venv, from symboli
 """
 
 import io
+import logging
 import os
 import sys
 import tempfile
@@ -435,6 +436,125 @@ class PreAnalysisTest(unittest.TestCase):
         self.driver()
         self.assertTrue(DFS.SLICING)
         self.assertTrue(Tree.LOOP_STATE_MATCHING)
+
+
+class Jdk17CompatTest(unittest.TestCase):
+    """--jdk17-compat: the --add-opens @argfile before the user's JVM options, JAXB last on the
+    classpath of the runs and of the extractor, an error without the jars, never in sv-comp mode."""
+
+    BASE = ['java', '-Xmx4g', '-Dconfig.path=swat.cfg', '-Dexplorer.port=9600', '-javaagent:agent.jar',
+            '-Djava.library.path=z3', '-Dsolver.mode=HTTP', '-Dagent.logging.level=DEBUG', '-ea']
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.jar_dir = os.path.join(self.tmp.name, 'jdk17-compat')
+        os.makedirs(self.jar_dir)
+        for name in ('jaxb-impl.jar', 'jaxb-api.jar'):
+            open(os.path.join(self.jar_dir, name), 'w').close()
+        patcher = mock.patch.object(target, 'JDK17_COMPAT_JAR_DIR', self.jar_dir)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def driver(self, **kw):
+        args = dict(mode='annotation', java_path='java', jvm_heap='4g', config='swat.cfg', port=9600,
+                    agent='agent.jar', z3dir='z3', jvm_args='-Xss16m -Dk=v', target='pkg.Main',
+                    classpath=['cp1', 'cp2'], target_args='a b', logdir=self.tmp.name, sa_file=None,
+                    sa_path='/x/cfg-extraction', sa_jar=None, sa_entry=None, sa_timeout=5,
+                    sa_no_callback_targets=False)
+        args.update(kw)
+        return target.TargetDriver(SimpleNamespace(**args))
+
+    def jars(self):
+        return [os.path.join(self.jar_dir, 'jaxb-api.jar'), os.path.join(self.jar_dir, 'jaxb-impl.jar')]
+
+    def test_off_leaves_the_command_unchanged(self):
+        expected = self.BASE + ['-Xss16m', '-Dk=v', '-cp', 'cp1:cp2', 'pkg.Main', 'a', 'b']
+        self.assertEqual(self.driver().build_command(), expected)
+        self.assertEqual(self.driver(jdk17_compat=False).build_command(), expected)
+
+    def test_on_adds_the_argfile_and_jaxb_last(self):
+        cmd = self.driver(jdk17_compat=True).build_command()
+        self.assertEqual(cmd, self.BASE + [f'@{target.JDK17_COMPAT_ARGS}', '-Xss16m', '-Dk=v',
+                                           '-cp', ':'.join(['cp1', 'cp2'] + self.jars()), 'pkg.Main', 'a', 'b'])
+        self.assertTrue(os.path.isfile(target.JDK17_COMPAT_ARGS))
+
+    def test_jar_target_gets_the_opens_only(self):
+        d = self.driver(jdk17_compat=True, target='app.jar', classpath=None)
+        with self.assertLogs(target.logger, 'WARNING') as logs:
+            cmd = d.build_command()
+        self.assertEqual(cmd, self.BASE + [f'@{target.JDK17_COMPAT_ARGS}', '-Xss16m', '-Dk=v', '-jar', 'app.jar', 'a', 'b'])
+        self.assertTrue(any('JAXB is not added' in line for line in logs.output))
+
+    def test_missing_jars_are_an_error(self):
+        for name in os.listdir(self.jar_dir):
+            os.remove(os.path.join(self.jar_dir, name))
+        with self.assertRaisesRegex(FileNotFoundError, 'copyJdk17CompatJars'):
+            self.driver(jdk17_compat=True)
+        # Without the option the jars are not needed
+        self.driver()
+
+    def test_extractor_gets_the_same_classpath(self):
+        d = self.driver(jdk17_compat=True)
+        calls = []
+
+        def run(cmd, check, timeout):
+            calls.append(cmd)
+            open(os.path.join(cmd[4], 'Main_main_interprocedural.json'), 'w').close()
+        with mock.patch.object(target.subprocess, 'run', side_effect=run), \
+                mock.patch.object(target, 'SAGraph', FakeGraph):
+            d.load_sa_graph()
+        self.assertEqual(calls[0][3], ':'.join(os.path.abspath(p) for p in ['cp1', 'cp2'] + self.jars()))
+
+    def test_argfile_is_the_probes_union(self):
+        """One --add-opens per line, no duplicates, exactly the 22 of the Vul4J probe's opens2.txt
+        (the union of every probe's flags)."""
+        with open(target.JDK17_COMPAT_ARGS) as f:
+            lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
+        for line in lines:
+            self.assertRegex(line, r'^--add-opens=[a-z.]+/[A-Za-z0-9_.]+=ALL-UNNAMED$')
+        self.assertEqual(len(lines), len(set(lines)))
+        opens2 = os.path.join(os.path.dirname(__file__), '..', '..', 'targets', 'thesis-probes', 'vul4j', 'cfg', 'opens2.txt')
+        with open(opens2) as f:
+            self.assertEqual(set(lines), set(f.read().split()))
+        self.assertEqual(len(lines), 22)
+
+    def check_args(self, *argv):
+        # Importing it configures the root logger (logging.basicConfig): undone for the other tests
+        root = logging.getLogger()
+        handlers, level = list(root.handlers), root.level
+        try:
+            import SymbolicExplorer
+        finally:
+            root.handlers[:] = handlers
+            root.setLevel(level)
+        parser = SymbolicExplorer.argparse.ArgumentParser()
+        SymbolicExplorer.init_args(parser)
+        args = parser.parse_args(list(argv))
+        with mock.patch.object(SymbolicExplorer, 'jdk17_compat_jars', target.jdk17_compat_jars), \
+                mock.patch('sys.stderr', new_callable=io.StringIO) as err:
+            try:
+                SymbolicExplorer.check_args(parser, args)
+            except SystemExit as e:
+                return e.code, err.getvalue()
+        return None, err.getvalue()
+
+    def test_rejected_in_sv_comp_mode(self):
+        code, err = self.check_args('-m', 'sv-comp', '--jdk17-compat')
+        self.assertEqual(code, 2)
+        self.assertIn('not allowed in sv-comp mode', err)
+        self.assertEqual(self.check_args('-m', 'sv-comp'), (None, ''))
+
+    def test_option_checks_by_mode(self):
+        self.assertEqual(self.check_args('-m', 'annotation', '--jdk17-compat'), (None, ''))
+        code, err = self.check_args('-m', 'http', '--jdk17-compat')
+        self.assertIsNone(code)
+        self.assertIn('no effect in http mode', err)
+        for name in os.listdir(self.jar_dir):
+            os.remove(os.path.join(self.jar_dir, name))
+        code, err = self.check_args('-m', 'args', '--jdk17-compat')
+        self.assertEqual(code, 2)
+        self.assertIn('copyJdk17CompatJars', err)
 
 
 if __name__ == '__main__':

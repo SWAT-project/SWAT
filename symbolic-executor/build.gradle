@@ -245,6 +245,25 @@ tasks.register('copyJar', Copy) {
     rename (String fileName) -> { fileName = 'symbolic-executor.jar' }
 }
 
+// JAXB 2.3 (javax.*) for old targets on JDK 17, which no longer has java.xml.bind: the explorer's
+// --jdk17-compat (annotation and args mode) appends lib/jdk17-compat/*.jar to the target's -cp.
+// The set the Vul4J probe reproduced its entries with, each jar alone (no transitive dependencies).
+// Not part of copyJar: it fetches from Maven Central.
+configurations {
+    jdk17Compat { transitive = false }
+}
+dependencies {
+    jdk17Compat 'javax.xml.bind:jaxb-api:2.3.1'
+    jdk17Compat 'com.sun.xml.bind:jaxb-impl:2.3.3'
+    jdk17Compat 'com.sun.xml.bind:jaxb-core:2.3.0.1'
+    jdk17Compat 'javax.activation:activation:1.1.1'
+}
+tasks.register('copyJdk17CompatJars', Sync) {
+    description = 'Copies the JAXB jars of the explorer\'s --jdk17-compat into lib/jdk17-compat'
+    from configurations.jdk17Compat
+    into 'lib/jdk17-compat'
+}
+
 
 // Set duplicate strategy to remove a warning
 // distTar.setDuplicatesStrategy(DuplicatesStrategy.INCLUDE)
