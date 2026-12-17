@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Test-seeded exploration of one driver with the patched TargetDriver.
+"""Test-seeded exploration of one driver with TargetDriver.
 usage: explore.py VID ver driverClass symPattern include port tag [--sa graph.json] [--rank] [--cls DIR]
                   [--time T] [--iters N] [--junit Class#method...] [--marker M] [--extra '-Dk=v ...']
 
 Runs SymbolicExplorer.py -m annotation (TargetDriver) on the driver class with a PARAMETER window on
 symPattern. Style 1: the compiled driver in $PROBE_DIR/explore/cls/<DIR> (drivers/), oracle = the
 marker line. Style 2 (--junit): ProbeRunner runs the PoV test as the driver.
-TargetDriver options are passed as the probe's SWAT_* environment variables (SWAT_EXTRA_JVM,
-SWAT_VIOLATION_MARKER, SWAT_TARGET_ARGS, SWAT_MAX_ITER, SWAT_TIME_LIMIT, SWAT_RUN_TIMEOUT, SWAT_XMX)
-and -Dinstrumentation.parameter.assignments=true; on the fixed branch these are command-line options.
-The probe ran an agent jar built with its patches;
-the default here is the branch's jar.
+TargetDriver's settings are passed as its command-line options (--jvm-args, --violation-marker,
+--target-args, --max-iterations, --time-limit, --run-timeout, --jvm-heap). The probe passed them as
+the SWAT_* environment variables its patched TargetDriver read (SWAT_EXTRA_JVM, ...), plus
+-Dinstrumentation.parameter.assignments=true, which is no longer needed. The probe ran an agent jar
+built with its patches; the default here is the branch's jar.
+Set SWAT_DIR when running from a copy of this directory: the default holds only inside the repository.
 Inputs:  $PROBE_DIR/builds/<VID>/<ver>/ (build_one.py), cfg/probe.cfg, a graph from cfg-extraction
          for --sa (entry: <driver> drive inter), the harness venv in $SWAT_DIR.
 Outputs: $PROBE_DIR/explore/runs/<VID>-<ver>-<tag>/{cmd.txt,console.txt,explorer.log,result.json}
@@ -36,15 +37,18 @@ d = f'{W}/builds/{a.vid}/{a.ver}'
 cp = ([f'{W}/runner/classes', f'{W}/m2repo/junit/junit/4.13.2/junit-4.13.2.jar', f'{W}/m2repo/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar', f'{d}/test-classes'] if a.junit else [f'{W}/explore/cls/' + (a.cls or n)]) + [f'{d}/classes'] + [e for e in open(f'{d}/cp.txt').read().strip().split(':') if e]
 out = f'{W}/explore/runs/{a.vid}-{a.ver}-{a.tag}'
 os.makedirs(out, exist_ok=True)
-env = dict(os.environ,
-           SWAT_EXTRA_JVM=' '.join([f'-Dinstrumentation.transformer=PARAMETER', f'-Dinstrumentation.includePackages={a.include}',
-                                    f'-Dinstrumentation.parameter.symbolicPattern={a.sym}', '-Dinstrumentation.parameter.assignments=true',
-                                    f'-Dlogging.directory={out}/swatlogs', '-XX:TieredStopAtLevel=1', '-Xss16m'] + a.extra.split()),
-           SWAT_VIOLATION_MARKER=a.marker, SWAT_TARGET_ARGS=' '.join(a.junit or []), SWAT_MAX_ITER=str(a.iters), SWAT_TIME_LIMIT=str(a.time),
-           SWAT_RUN_TIMEOUT='120', SWAT_XMX='4g')
+# This branch takes TargetDriver's settings as options, not as the probe's SWAT_* variables
+jvm_args = ' '.join([f'-Dinstrumentation.transformer=PARAMETER', f'-Dinstrumentation.includePackages={a.include}',
+                     f'-Dinstrumentation.parameter.symbolicPattern={a.sym}',
+                     f'-Dlogging.directory={out}/swatlogs', '-XX:TieredStopAtLevel=1', '-Xss16m'] + a.extra.split())
+target_opts = [f'--jvm-args={jvm_args}', f'--violation-marker={a.marker}', f'--max-iterations={a.iters}',
+               f'--time-limit={a.time}', '--run-timeout=120', '--jvm-heap=4g']
+if a.junit:
+    target_opts.append('--target-args=' + ' '.join(a.junit))
+env = dict(os.environ)
 cmd = [PY, f'{SWAT}/symbolic-explorer/SymbolicExplorer.py', '-m', 'annotation', '-t', a.driver, '-cp'] + cp + [
        '-a', AGENT, '-c', f'{W}/cfg/probe.cfg', '-z3', f'{SWAT}/libs/java-library-path',
-       '-p', a.port, '-l', out, '-jp', JAVA17, '--console-log-level', 'WARNING']
+       '-p', a.port, '-l', out, '-jp', JAVA17, '--console-log-level', 'WARNING'] + target_opts
 if a.sa:
     cmd += ['--sa-file', a.sa]
 if a.rank:

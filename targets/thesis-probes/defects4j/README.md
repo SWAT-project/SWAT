@@ -346,8 +346,10 @@ Checkouts, builds, run directories and logs (4.7 GB) are not included; the scrip
 The scripts are kept as they ran, with absolute paths replaced by variables at the top: `PROBE_DIR`
 (the work directory; default: the directory above `scripts/`), `SWAT_DIR` (default: this
 repository), `CFG_DIR` (default: `$SWAT_DIR/../cfg-extraction`), `D4J_HOME` (default:
-`$PROBE_DIR/defects4j`), `JDK11_HOME`, `JAVA17`. `d4j_explore.py` subclasses TargetDriver as
-patched in the probe and may need small changes for this branch.
+`$PROBE_DIR/defects4j`), `JDK11_HOME`, `JAVA17`. The default of `SWAT_DIR` holds only when the
+scripts run inside the repository: set it when running from the work directory. `d4j_explore.py`
+subclasses TargetDriver as patched in the probe; it runs unchanged on this branch (checked on
+JacksonCore-5, with and without `--sa`, on 2026-12-16).
 
 | path | content |
 |---|---|

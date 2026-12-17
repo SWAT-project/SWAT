@@ -113,7 +113,9 @@ branch (`spring/patches/probe-swat.diff`).
   are at the end of the recommendations.
 - Reuse the probe scripts rather than starting over. They are kept as they ran, with absolute
   paths replaced by variables at the top. The work directories (benchmark checkouts, builds,
-  run logs; about 31 GB) are not in the repository: the scripts recreate them.
+  run logs; about 31 GB) are not in the repository: the scripts recreate them. Run from a copy,
+  set `SWAT_DIR` to the SWAT checkout and `PROBE_DIR` to the copy; the defaults assume the scripts
+  sit inside the repository.
 - Rule out false SAFE before reporting any result of a mode. The two causes the probes found are
   fixed on this branch; the other bugs are listed in
   [`recommendations.md`](recommendations.md#swat-bugs-the-probes-found).

@@ -425,8 +425,10 @@ The scripts are kept as they ran, with absolute paths replaced by variables at t
 (the work directory; default: the directory above `scripts/`), `SWAT_DIR` (default: this
 repository), `CFG_DIR` (default: `$SWAT_DIR/../cfg-extraction`), `JDK7_HOME`, `JDK8_HOME`,
 `JDK11_HOME` (defaults: the sdkman paths of the versions above), `MAVEN339_HOME`, `JAVA17`,
-`SWAT_AGENT`. `explore.py` passes the TargetDriver options as the `SWAT_*` environment variables the
-probe's patched TargetDriver read; on this branch they are command-line options.
+`SWAT_AGENT`. The default of `SWAT_DIR` holds only when the scripts run inside the repository: set it
+when running from the work directory. `explore.py` passes TargetDriver's settings as the command-line
+options of this branch; the probe passed them as `SWAT_*` environment variables, which its patched
+TargetDriver read and this branch ignores.
 
 | path | content |
 |---|---|
@@ -448,7 +450,7 @@ probe's patched TargetDriver read; on this branch they are command-line options.
 | `results/explore.json` | one record per exploration (`VUL4J-<ID>-<version>-<config>`): verdict, runs, time, last walk, desyncs, solutions. `nosa-assert` is "no SA"; `nosa` (14, 17) is a first round with the drivers before they threw the `AssertionError` (same verdicts); `junitpov` is style 2; the 76 records have no verdict (killed at 600 s) |
 | `results/sa.json` | one record per graph of section 4.1 |
 
-To reproduce (prerequisites: JDK 17 for the runs, JDK 7, 8 and 11 and Maven for the builds, Python 3
+To reproduce (prerequisites: JDK 17 for the runs, JDK 7, 8 and 11 and Maven for the builds (full JDKs: Maven's compiler plugin needs JDK 8's `tools.jar`, which a JRE lacks), Python 3
 with `uv`; SWAT built with `./gradlew :symbolic-executor:copyJar` and the harness venv;
 cfg-extraction v0.3.1 with its jars built; about 25 GB of disk; Docker is not needed):
 
