@@ -24,6 +24,12 @@ public class ClassVariablesClassAdapter extends ClassVisitor {
     private final ArrayList<FieldInfo> fields = new ArrayList<>(0);
     private final String cname;
     private boolean isCreated = false;
+    /**
+     * An interface or annotation gets no lifting method: it has no instance fields, and below class
+     * version 52 a non-abstract interface method is a ClassFormatError ("illegal modifiers").
+     * UtilInstrumented.liftClass then finds no method and leaves the object as it is.
+     */
+    private boolean isInterface = false;
     private final Config config = Config.instance();
 
     /**
@@ -34,6 +40,13 @@ public class ClassVariablesClassAdapter extends ClassVisitor {
     public ClassVariablesClassAdapter(ClassVisitor cv, String cname) {
         super(Opcodes.ASM9, cv);
         this.cname = cname;
+    }
+
+    @Override
+    public void visit(int version, int access, String name, String signature, String superName,
+                      String[] interfaces) {
+        isInterface = (access & (Opcodes.ACC_INTERFACE | Opcodes.ACC_ANNOTATION)) != 0;
+        super.visit(version, access, name, signature, superName, interfaces);
     }
 
     @Override
@@ -73,7 +86,7 @@ public class ClassVariablesClassAdapter extends ClassVisitor {
             return mv;
         }
 
-        if (!isCreated) createMethod();
+        if (!isCreated && !isInterface) createMethod();
 
         return mv;
     }
@@ -158,8 +171,9 @@ public class ClassVariablesClassAdapter extends ClassVisitor {
 
                 }
                 case ARRAY_TYPE -> {
-                    SWATAssert.enforce(false, "Arrays not supported (yet)");
-
+                    // Not lifted: the field keeps its concrete value, like a parameter of a type
+                    // SWAT cannot lift. [this, field] stays for the PUTFIELD.
+                    ClassVariablesTransformer.getPrintBox().addMsg("    => not symbolic (array field)");
                 }
                 default -> SWATAssert.enforce(false, "Unknown data type: " + fieldType);
             }

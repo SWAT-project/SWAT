@@ -11,15 +11,21 @@ public class UtilInstrumented {
 
     @SuppressWarnings("unused")
     public static void liftClass(Object param, String paramCnameDot, String methodName, String symbolicPrefix) {
+        if (param == null) {
+            // A null parameter or field has no fields to lift (the reflective call would fail on
+            // the null receiver). This branch is a SWAT helper's, masked in the walk.
+            return;
+        }
         try {
             Class<?> c  = Class.forName(paramCnameDot, true, Thread.currentThread().getContextClassLoader());
             Method m = c.getDeclaredMethod(methodName, String.class);
 
             m.invoke(param, symbolicPrefix);
         } catch (ClassNotFoundException | IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
+            // E.g. an interface (ClassVariablesClassAdapter adds no lifting method to one): the
+            // object stays concrete
             GlobalLogger.getSymbolicExecutionLogger().warn("Could not call " + methodName + " on "
-                    + paramCnameDot + ".");
-            e.printStackTrace();
+                    + paramCnameDot + ": " + e + "; its fields stay concrete.");
         }
     }
     /**

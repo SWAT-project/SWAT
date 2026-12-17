@@ -460,6 +460,18 @@ Tests for the walk are under "Build and test" at the top. `dfs` only descends in
 `data.BinaryExecutionTree.Node` instances. In tests, build them with `Node.__new__(Node)` and set
 the fields directly (the per-node flags have class defaults).
 
+## Parameter windows
+
+PARAMETER (`instrumentation.parameter.symbolicPattern`) and SPRING_ENDPOINT make the parameters
+of a method symbolic in a prologue (`AbstractMethodAdapter.handleMethodParameters`; ANNOTATION and
+SV_COMP do not use it). Specs: `ParameterTypesAgentSpec`, `ParameterAssignmentAgentSpec`.
+
+- **Objects** are lifted field by field: `UtilInstrumented.liftClass` reflectively calls the
+  method `ClassVariablesClassAdapter` adds to the parameter's class (and, recursively, to the
+  classes of its object fields). A null object, an interface or annotation (no method is added:
+  below class version 52 it would be a ClassFormatError), a non-public class and an array field
+  stay concrete.
+
 ## Decoding executor iids
 
 The branch ids in the explorer log, e.g. `[DFS] @<iid>/<sa node>`, are packed as

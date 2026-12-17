@@ -1,0 +1,133 @@
+package de.uzl.its.swat.instrument
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import spock.lang.Shared
+import spock.lang.Specification
+
+import javax.tools.ToolProvider
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+
+/**
+ * L2 (forked agent): the parameter types of a PARAMETER window that SWAT cannot lift, or lifts
+ * only in part, must neither crash the window nor lose its trace (Vul4J probe, blocker 7). The
+ * targets under {@code targets/parameter-types} (class version 52) and
+ * {@code targets/parameter-legacy} (version 51) are run with the agent in {@code solver.mode=PRINT};
+ * each window prints a CHECK line and its TraceDTO. Runs via the {@code agentTest} Gradle task.
+ */
+class ParameterTypesAgentSpec extends Specification {
+
+    static final Path AGENT_JAR = Path.of("lib", "symbolic-executor.jar").toAbsolutePath()
+    static final Path NATIVE_LIBS = Path.of("..", "libs", "java-library-path").toAbsolutePath()
+    static final Path TARGETS = Path.of("src", "test", "resources", "targets").toAbsolutePath()
+
+    @Shared Path classes
+
+    def setupSpec() {
+        assert Files.isRegularFile(AGENT_JAR): "agent jar missing, run copyJar first: ${AGENT_JAR}"
+        classes = Files.createTempDirectory("swat-parameter-types-agent-spec")
+        compile("parameter-types", "1.8")
+        // Below class version 52 an interface method with code is a ClassFormatError
+        compile("parameter-legacy", "7")
+    }
+
+    def cleanupSpec() {
+        classes?.toFile()?.deleteDir()
+    }
+
+    def "an interface parameter or field is left concrete instead of breaking its class (version 51)"() {
+        when:
+        def out = run("paramlegacy.Iface", "paramlegacy/Iface:check.*", "paramlegacy")
+        def traces = parseTraces(out)
+
+        then:
+        !out.contains("ClassFormatError")
+        out.contains("CHECK iface")
+        out.contains("CHECK holder")
+        traces.size() == 2
+        traces.every { names(it).contains("java/lang/String") && !it.symbolicContextLoss }
+        traces.every { symbolicConstraints(it).any { c -> c.contains("str.prefixof") } }
+    }
+
+    def "a null object parameter and a null object field are not lifted, an array field stays concrete"() {
+        when:
+        def out = run("paramtypes.NullObj", "paramtypes/NullObj:check.*", "paramtypes")
+        def traces = parseTraces(out)
+
+        then:
+        !out.contains("null receiver")
+        !out.contains("Arrays not supported")
+        out.contains("CHECK null true")
+        out.contains("CHECK fields 3 true 4 2")
+        traces.size() == 2
+        traces.every { !it.symbolicContextLoss }
+        names(traces[0]) == ["java/lang/String"]
+        // s, then the int and String fields of Plain and the int field of WithArray
+        names(traces[1]) == ["java/lang/String", "I", "java/lang/String", "I"]
+    }
+
+    private void compile(String dir, String release) {
+        def sources = Files.walk(TARGETS.resolve(dir)).filter { it.toString().endsWith(".java") }
+                .collect { it.toString() }
+        def args = ["-source", release, "-target", release, "-g", "-nowarn", "-d", classes.toString()] + sources
+        def err = new ByteArrayOutputStream()
+        int rc = ToolProvider.getSystemJavaCompiler().run(null, null, err, args as String[])
+        assert rc == 0: "javac failed: ${err}"
+    }
+
+    private String run(String mainClass, String pattern, String pkg, List<String> props = []) {
+        def java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        def cmd = [java,
+                   "-javaagent:${AGENT_JAR}".toString(),
+                   "-Djava.library.path=${NATIVE_LIBS}".toString(),
+                   "-Dconfig.path=/nonexistent/swat.cfg",
+                   "-Dinstrumentation.transformer=PARAMETER",
+                   "-Dinstrumentation.includePackages=${pkg}".toString(),
+                   "-Dinstrumentation.parameter.symbolicPattern=${pattern}".toString(),
+                   "-Dsolver.mode=PRINT",
+                   "-DexitOnError=false",
+                   "-DlogShadowStateToConsole=false"] + props +
+                  ["-cp", classes.toString(), "-ea", mainClass]
+        def proc = new ProcessBuilder(cmd).directory(classes.toFile()).redirectErrorStream(true).start()
+        def out = proc.inputStream.text
+        assert proc.waitFor(5, TimeUnit.MINUTES): "target did not finish:\n${out}"
+        assert proc.exitValue() == 0: "target failed:\n${out}"
+        return out
+    }
+
+    /** Every TraceDTO: a pretty-printed JSON object whose braces are at column 0, one per window. */
+    private static List<Map> parseTraces(String out) {
+        def traces = []
+        int from = 0
+        while (true) {
+            int start = out.indexOf("\n{\n", from)
+            if (start < 0) break
+            int end = out.indexOf("\n}\n", start)
+            assert end > start: "unterminated trace JSON in output:\n${out}"
+            Map trace = new ObjectMapper().readValue(out.substring(start + 1, end + 2), Map)
+            // With exitOnError=false an internal error stops tracking quietly: it must not hide here
+            assert !trace.internalError: "SWAT stopped tracking: ${trace.abortReason}\n${out}"
+            traces << trace
+            from = end + 2
+        }
+        assert !traces.isEmpty(): "no trace JSON in output:\n${out}"
+        return traces
+    }
+
+    /** The type prefixes of the trace's inputs, in order (I, java/lang/String, ...). */
+    private static List<String> names(Map trace) {
+        return trace.inputs*.name.collect { String n -> n.substring(0, n.lastIndexOf('_')) }
+    }
+
+    /** The full input names of the trace, in order. */
+    private static List<String> inputNames(Map trace) {
+        return trace.inputs*.name as List<String>
+    }
+
+    /** The constraints of the trace's symbolic branches. */
+    private static List<String> symbolicConstraints(Map trace) {
+        return trace.trace.findAll { it.type == "Branch" && it.constraint && it.constraint != "(assert true)" }
+                *.constraint as List<String>
+    }
+}
