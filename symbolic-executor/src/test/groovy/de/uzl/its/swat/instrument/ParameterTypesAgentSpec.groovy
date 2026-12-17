@@ -67,6 +67,40 @@ class ParameterTypesAgentSpec extends Specification {
         names(traces[1]) == ["java/lang/String", "I", "java/lang/String", "I"]
     }
 
+    def "a window entered from within a window is a plain call: the inner branches are over the outer inputs"() {
+        when:
+        def out = run("paramtypes.Nested", "paramtypes/Nested:(check|getValid)", "paramtypes")
+        def traces = parseTraces(out)
+
+        then: "one input per outer window, no FreshCopy of a symbolic String (context loss)"
+        out.contains("CHECK int 3")
+        out.contains("CHECK valid seed")
+        traces.size() == 3
+        traces.every { !it.symbolicContextLoss }
+        traces.collect { names(it) } == [["I"], ["java/lang/String"], ["java/lang/String"]]
+
+        and: "the inner windows' branches are over the outer window's input"
+        def (intIn, strIn, validIn) = traces.collect { inputNames(it)[0] }
+        symbolicConstraints(traces[0]).size() == 2
+        symbolicConstraints(traces[0]).every { it.contains(intIn) }
+        symbolicConstraints(traces[1]).size() == 1
+        symbolicConstraints(traces[1])[0].contains(strIn)
+        symbolicConstraints(traces[2]).size() == 1
+        symbolicConstraints(traces[2])[0].contains(validIn)
+
+        when: "the outer inputs take the explorer's values, which reach the inner windows"
+        def solved = run("paramtypes.Nested", "paramtypes/Nested:(check|getValid)", "paramtypes",
+                ["-Dswat.assignment.${intIn}=7".toString(), "-Dswat.assignment.${strIn}=".toString(),
+                 "-Dswat.assignment.${validIn}=xa".toString()])
+
+        then:
+        solved.contains("HIT")
+        solved.contains("CHECK int 7")
+        solved.contains("SAME")
+        solved.contains("CHECK string \n")
+        solved.contains("CHECK valid X")
+    }
+
     private void compile(String dir, String release) {
         def sources = Files.walk(TARGETS.resolve(dir)).filter { it.toString().endsWith(".java") }
                 .collect { it.toString() }

@@ -466,6 +466,15 @@ PARAMETER (`instrumentation.parameter.symbolicPattern`) and SPRING_ENDPOINT make
 of a method symbolic in a prologue (`AbstractMethodAdapter.handleMethodParameters`; ANNOTATION and
 SV_COMP do not use it). Specs: `ParameterTypesAgentSpec`, `ParameterAssignmentAgentSpec`.
 
+- **Only the outermost window lifts.** A window entered from a running one (recursion, an overload
+  the pattern also matches; `Intrinsics.init` counts it in `nestedEndpoints`) skips the prologue
+  (`Intrinsics.isNestedEndpoint`) and is a plain call: its parameters keep the caller's values.
+  Lifting again would rename a value the caller still uses and inject a solution meant for the
+  outer window.
+- **The prologue is inlined SWAT code** (`Intrinsics.enter/leaveInlinedSwatCode`): its branches
+  are reported like a helper's (masked in the walk), and, emitted before the first line number,
+  keyed on line -1.
+
 - **Objects** are lifted field by field: `UtilInstrumented.liftClass` reflectively calls the
   method `ClassVariablesClassAdapter` adds to the parameter's class (and, recursively, to the
   classes of its object fields). A null object, an interface or annotation (no method is added:

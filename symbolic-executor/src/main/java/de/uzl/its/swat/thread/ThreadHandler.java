@@ -110,6 +110,17 @@ public final class ThreadHandler {
     }
 
     /**
+     * Whether the thread runs an endpoint entered while its symbolic execution was already running
+     * (see {@link #enterNestedEndpoint}).
+     *
+     * @param id the thread id
+     */
+    public static boolean inNestedEndpoint(long id) {
+        ThreadContext context = threadContextHashMap.get(id);
+        return context != null && context.getNestedEndpoints() > 0;
+    }
+
+    /**
      * Leaves a nested endpoint if one is open.
      *
      * @param id the thread id

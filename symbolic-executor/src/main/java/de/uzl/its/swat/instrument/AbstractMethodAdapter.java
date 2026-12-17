@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.Setter;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -150,6 +151,25 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
      * @param addAssignment Whether to add an assignment to a fresh variable
      */
     public void handleMethodParameters(int access, PrintBox printBox, boolean addAssignment) {
+        // The prologue lifts only in the outermost window. A window entered from within a running
+        // one (recursion, or an overload the pattern also matches) is a plain call: its parameters
+        // keep the caller's values, symbolic or concrete. Lifting them again would rename a value
+        // the caller still uses (MAKE_SYMBOLIC replaces its formula in place), inject a solution
+        // meant for the outer window, and record FreshCopy of a symbolic String as context loss.
+        // The prologue is not in the original bytecode (nor the graph): its branches, this check
+        // included, are reported like a SWAT helper's. Emitted before the first line number, it
+        // is keyed on line -1 and shifts no ordinal of the method's own branches.
+        String intrinsics = Type.getInternalName(Intrinsics.class);
+        Label lifted = new Label();
+        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "enterInlinedSwatCode", "()V", false);
+        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "isNestedEndpoint", "()Z", false);
+        visitJumpInsn(Opcodes.IFNE, lifted);
+        liftParameters(access, printBox, addAssignment);
+        visitLabel(lifted);
+        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "leaveInlinedSwatCode", "()V", false);
+    }
+
+    private void liftParameters(int access, PrintBox printBox, boolean addAssignment) {
         instrumentEntryPointParameters(access, desc);
 
         boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
@@ -288,11 +308,9 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
         InsnList listInstrumentation = Utils.liftListVariable(paramIdx, addAssignment, false);
 
         // Apply the instrumentation. Its loop over the elements has branches the original method
-        // (and so the SA graph) does not have: they are reported like those of SWAT's helpers.
-        String intrinsics = Type.getInternalName(Intrinsics.class);
-        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "enterInlinedSwatCode", "()V", false);
+        // (and so the SA graph) does not have: like all of the prologue, it runs inside
+        // handleMethodParameters' inlined-SWAT-code region.
         listInstrumentation.accept(this);
-        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "leaveInlinedSwatCode", "()V", false);
     }
 
     private void instrumentEntryPointParameters(int access, String descriptor) {

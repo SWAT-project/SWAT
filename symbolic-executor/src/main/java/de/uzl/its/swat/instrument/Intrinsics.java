@@ -151,9 +151,22 @@ public class Intrinsics {
 
 
     /**
-     * Finishes symbolic tracking and initializes constrain transfer to coordinator. Method call
-     * added during instrumentation.
+     * Whether the running endpoint was entered from within a running one (a recursive call, or an
+     * overload the parameter pattern also matches). Its parameter prologue then lifts nothing: the
+     * parameters keep the caller's values, symbolic or concrete, as for any other call
+     * (AbstractMethodAdapter.handleMethodParameters). The symbolic side only takes the concrete
+     * result (InternalInvocation).
      */
+    public static boolean isNestedEndpoint() {
+        try {
+            return ThreadHandler.inNestedEndpoint(currentThread().getId());
+        } catch (Throwable t) {
+            // The ErrorHandler has to be here as this method transfers control to the target domain
+            new ErrorHandler().handleRuntimeError("Error checking for a nested endpoint", t);
+            return false;
+        }
+    }
+
     /**
      * Marks the start of code SWAT inlined into a target method. Only the symbolic side acts on it
      * (InternalInvocation, ShadowContext.enterInlinedSwatCode).
@@ -163,6 +176,10 @@ public class Intrinsics {
     /** Marks the end of code SWAT inlined into a target method, see {@link #enterInlinedSwatCode}. */
     public static void leaveInlinedSwatCode() {}
 
+    /**
+     * Finishes symbolic tracking and initializes constrain transfer to coordinator. Method call
+     * added during instrumentation.
+     */
     public static void terminate() {
         Profile.mark("terminate.start");
         try {
