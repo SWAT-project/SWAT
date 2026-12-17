@@ -50,6 +50,12 @@ public class Intrinsics {
     public static long getNextUid() {
         return uid++;
     }
+    /** Reserves n consecutive uids and returns the first (see Utils.liftStringArrayElements). */
+    public static long reserveUids(int n) {
+        long first = uid;
+        uid += n;
+        return first;
+    }
     public static long peekCurrentUid() {
         return uid;
     }
@@ -164,6 +170,47 @@ public class Intrinsics {
             // The ErrorHandler has to be here as this method transfers control to the target domain
             new ErrorHandler().handleRuntimeError("Error checking for a nested endpoint", t);
             return false;
+        }
+    }
+
+    /**
+     * The most elements of a String[] parameter that are lifted (Utils.liftStringArrayElements),
+     * each with its own uid from a block the parameter reserves.
+     */
+    public static final int MAX_LIFTED_STRING_ELEMENTS = 99;
+
+    /**
+     * How many elements of a String[] parameter its prologue lifts: all, but at most
+     * {@link #MAX_LIFTED_STRING_ELEMENTS}; the rest stay concrete (recorded as an unlifted
+     * parameter). Concrete on the symbolic side (InternalInvocation).
+     *
+     * @param array the parameter, may be null (nothing to lift)
+     * @param label the parameter as TraceDTO.unliftedParameters names it
+     */
+    public static int liftableStringElements(String[] array, String label) {
+        if (array == null) {
+            return 0;
+        }
+        if (array.length > MAX_LIFTED_STRING_ELEMENTS) {
+            logger.warn("Only the first {} of the {} elements of parameter {} are symbolic",
+                    MAX_LIFTED_STRING_ELEMENTS, array.length, label);
+            unliftedParameter(label + " from element " + MAX_LIFTED_STRING_ELEMENTS);
+            return MAX_LIFTED_STRING_ELEMENTS;
+        }
+        return array.length;
+    }
+
+    /**
+     * Records that a parameter of the running window stays concrete because SWAT cannot lift it
+     * (TraceDTO unliftedParameters, a diagnostic: a verdict holds for the symbolic parameters only).
+     * The call is emitted in the parameter prologue (AbstractMethodAdapter.handleMethodParameters).
+     */
+    public static void unliftedParameter(String label) {
+        try {
+            ThreadHandler.addUnliftedParameter(currentThread().getId(), label);
+        } catch (Throwable t) {
+            // The ErrorHandler has to be here as this method transfers control to the target domain
+            new ErrorHandler().handleRuntimeError("Error recording an unlifted parameter", t);
         }
     }
 

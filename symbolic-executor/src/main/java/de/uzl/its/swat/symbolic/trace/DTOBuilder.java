@@ -153,7 +153,8 @@ class DTOBuilder {
         return new TraceDTO(inputs, trace, ufs, buildMissingInvocations(statsStorage), Witness.getNondetReturns(), Witness.getViolation(), symbolicTrace.isSymbolicContextLoss() || stopped, symbolicPrecisionLoss, symbolicTrace.isReferenceSemanticChange(),
                 symbolicTrace.isSymbolicPrecisionLoss(), TrackingGuard.targetOverflowed)
                 .trackingStopped(TrackingGuard.internalError, TrackingGuard.reason())
-                .userFacts(de.uzl.its.swat.facts.UserFacts.used());
+                .userFacts(de.uzl.its.swat.facts.UserFacts.used())
+                .unliftedParameters(ThreadHandler.getUnliftedParameters(threadId));
     }
 
     /** Symbols already reported as undeclared, so each is logged once. */

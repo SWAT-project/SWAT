@@ -480,6 +480,15 @@ SV_COMP do not use it). Specs: `ParameterTypesAgentSpec`, `ParameterAssignmentAg
   classes of its object fields). A null object, an interface or annotation (no method is added:
   below class version 52 it would be a ClassFormatError), a non-public class and an array field
   stay concrete.
+- **Arrays:** the 1-D primitive arrays are lifted whole (symbolic length). A `String[]` is lifted
+  element by element (`Utils.liftStringArrayElements`, at most 99): element i is the String input
+  `java/lang/String_<base+i>` from a block of uids the parameter reserves (no `<uid>NN` names: the
+  explorer keys inputs by number and drops leading zeros); its length stays concrete. Other arrays
+  (`T[]`, boxed, multi-dimensional) stay concrete: their shadow is a plain `ObjectValue`, which a
+  trace cannot encode as an input.
+- **`unliftedParameters`** (TraceDTO, `Intrinsics.unliftedParameter`): the parameters that stay
+  concrete because SWAT cannot lift them (`#<position> <descriptor>`). A diagnostic, not a loss:
+  a verdict holds for the symbolic parameters with these fixed.
 
 ## Decoding executor iids
 

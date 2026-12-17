@@ -251,6 +251,109 @@ public class Utils implements Opcodes {
         return list;
     }
 
+    /**
+     * Creates an instruction list that lifts the elements of a String[] parameter one by one, as
+     * String inputs, each from a fresh copy (an array may hold one String object twice):
+     * <pre>
+     *     n = Intrinsics.liftableStringElements(arr, label)   // 0 for null, at most the cap
+     *     for (i = 0; i < n; i++)
+     *         if (arr[i] != null)
+     *             arr[i] = liftValue(injectAssignment(FreshCopy.ofString(arr[i]), base + i), base + i)
+     * </pre>
+     * The parameter reserves a block of {@link Intrinsics#MAX_LIFTED_STRING_ELEMENTS} uids, so
+     * element i is the String input {@code java/lang/String_<base + i>}: an ordinary name, which
+     * the explorer and the injection read like any other (the {@code <uid>NN} names of repeated
+     * lifts lose their leading zeros in the explorer, which keys inputs by the number). The
+     * length stays concrete. n and i stay on the operand stack (the prologue has no free local);
+     * no POP2, which the symbolic stack takes for one wide value only. The loop's branches are
+     * concrete; the caller emits this inside the prologue's inlined-SWAT-code region.
+     *
+     * @param localIndex the local variable that holds the array
+     * @param addAssignment whether the explorer's assignments replace the elements
+     * @param label how TraceDTO.unliftedParameters names the parameter if elements are left out
+     * @return the instructions; the first uid of the block is {@code Intrinsics.peekCurrentUid()
+     *     - MAX_LIFTED_STRING_ELEMENTS} after the call
+     */
+    public static InsnList liftStringArrayElements(int localIndex, boolean addAssignment, String label) {
+        InsnList list = new InsnList();
+        String intrinsics = Type.getInternalName(Intrinsics.class);
+        long base = Intrinsics.reserveUids(Intrinsics.MAX_LIFTED_STRING_ELEMENTS);
+        LabelNode loop = new LabelNode();
+        LabelNode nullElement = new LabelNode();
+        LabelNode next = new LabelNode();
+        LabelNode end = new LabelNode();
+
+        list.add(new VarInsnNode(ALOAD, localIndex));
+        list.add(new LdcInsnNode(label));
+        list.add(new MethodInsnNode(INVOKESTATIC, intrinsics, "liftableStringElements",
+                "([Ljava/lang/String;Ljava/lang/String;)I", false));
+        list.add(new InsnNode(ICONST_0));
+        // [n, i]
+        list.add(loop);
+        list.add(new InsnNode(DUP2));
+        list.add(new JumpInsnNode(IF_ICMPLE, end)); // n <= i
+        // [n, i]
+        list.add(new InsnNode(DUP));
+        list.add(new VarInsnNode(ALOAD, localIndex));
+        list.add(new InsnNode(SWAP));
+        list.add(new InsnNode(DUP2));
+        list.add(new InsnNode(AALOAD));
+        // [n, i, arr, i, e]
+        list.add(new InsnNode(DUP));
+        list.add(new JumpInsnNode(IFNULL, nullElement));
+        list.add(new MethodInsnNode(INVOKESTATIC, "de/uzl/its/swat/common/FreshCopy", "ofString",
+                "(Ljava/lang/String;)Ljava/lang/String;", false));
+        if (addAssignment) {
+            addElementUid(list, base);
+            // [n, i, arr, i, e, uid]
+            list.add(new MethodInsnNode(INVOKESTATIC, intrinsics, "injectAssignment",
+                    "(Ljava/lang/String;J)Ljava/lang/String;", false));
+        }
+        addElementUid(list, base);
+        list.add(new MethodInsnNode(INVOKESTATIC, intrinsics, "liftValue",
+                "(Ljava/lang/String;J)Ljava/lang/String;", false));
+        // [n, i, arr, i, e']
+        list.add(new InsnNode(AASTORE));
+        // [n, i]
+        list.add(new JumpInsnNode(GOTO, next));
+        list.add(nullElement);
+        // [n, i, arr, i, null]
+        list.add(new InsnNode(POP));
+        list.add(new InsnNode(POP));
+        list.add(new InsnNode(POP));
+        // [n, i]
+        list.add(next);
+        list.add(new InsnNode(ICONST_1));
+        list.add(new InsnNode(IADD));
+        list.add(new JumpInsnNode(GOTO, loop));
+        list.add(end);
+        // [n, i]
+        list.add(new InsnNode(POP));
+        list.add(new InsnNode(POP));
+        return list;
+    }
+
+    /** [i, e] -> [i, e, (long) (base + i)]: the uid of element i (see liftStringArrayElements). */
+    private static void addElementUid(InsnList list, long base) {
+        list.add(new InsnNode(SWAP));
+        list.add(new InsnNode(DUP_X1));
+        list.add(new InsnNode(I2L));
+        list.add(new LdcInsnNode(base));
+        list.add(new InsnNode(LADD));
+    }
+
+    /**
+     * Records that a parameter of the window stays concrete (TraceDTO unliftedParameters), see
+     * {@link Intrinsics#unliftedParameter}.
+     */
+    public static InsnList recordUnliftedParameter(String label) {
+        InsnList list = new InsnList();
+        list.add(new LdcInsnNode(label));
+        list.add(new MethodInsnNode(INVOKESTATIC, Type.getInternalName(Intrinsics.class),
+                "unliftedParameter", "(Ljava/lang/String;)V", false));
+        return list;
+    }
+
     public static boolean isStatic(int access) {
         return (access & Opcodes.ACC_STATIC) != 0;
     }

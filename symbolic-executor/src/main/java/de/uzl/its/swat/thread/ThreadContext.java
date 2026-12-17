@@ -68,6 +68,10 @@ public class ThreadContext {
     // that calls another main. Their init/terminate calls only adjust this count.
     @Getter @Setter private int nestedEndpoints = 0;
 
+    // The parameters of the window that SWAT could not lift: they stay concrete (a diagnostic,
+    // TraceDTO unliftedParameters)
+    @Getter private final java.util.ArrayList<String> unliftedParameters = new java.util.ArrayList<>();
+
     // Set while the execution was started by the entry class's static initializer and the
     // endpoint itself has not been entered yet.
     @Getter @Setter private boolean startedBeforeEndpoint = false;

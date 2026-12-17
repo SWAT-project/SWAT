@@ -101,6 +101,68 @@ class ParameterTypesAgentSpec extends Specification {
         solved.contains("CHECK valid X")
     }
 
+    def "an array parameter other than String[] and the 1-D primitive arrays stays concrete, the others are lifted"() {
+        when:
+        def out = run("paramtypes.ObjArray", "paramtypes/ObjArray:check.*", "paramtypes")
+        def traces = parseTraces(out)
+
+        then:
+        !out.contains("NoSuchMethodError")
+        out.contains("CHECK opts 1 2")
+        out.contains("CHECK matrix 1 0")
+        out.contains("CHECK ints 2")
+        traces.size() == 3
+        traces.every { !it.symbolicContextLoss }
+        names(traces[0]) == ["java/lang/String"]
+        traces[0].unliftedParameters == ['#2 [Lparamtypes/ObjArray$Opt;']
+        symbolicConstraints(traces[0]).any { it.contains("str.prefixof") }
+        names(traces[1]) == ["java/lang/String"]
+        traces[1].unliftedParameters == ["#2 [[I"]
+        symbolicConstraints(traces[1]).any { it.contains("str.prefixof") }
+        inputNames(traces[2]).any { it.startsWith("[I_") }
+        !traces[2].unliftedParameters
+        symbolicConstraints(traces[2]).any { it.contains("select") }
+    }
+
+    def "a String[] parameter is lifted element by element, each element its own String input"() {
+        when:
+        def out = run("paramtypes.StrArray", "paramtypes/StrArray:check.*", "paramtypes")
+        def traces = parseTraces(out)
+
+        then: "no trace is lost to an input the trace cannot encode"
+        !out.contains("Not implemented")
+        out.count("CHECK 2") == 3
+        out.contains("CHECK 101")
+        traces.size() == 4
+        traces.every { !it.symbolicContextLoss }
+        traces.every { t -> names(t).every { it == "java/lang/String" } }
+        traces.collect { it.inputs.size() } == [2, 1, 2, 99]
+
+        and: "element i is the input <base + i>, null elements included in the count"
+        def (first, second) = inputNames(traces[0])
+        def base = first.substring(first.lastIndexOf('_') + 1) as long
+        second == "java/lang/String_${base + 1}".toString()
+        inputNames(traces[1]) == [second]
+        inputNames(traces[2]) == [first, second]
+
+        and: "one String object at two indices: each element has its own input"
+        symbolicConstraints(traces[2]).find { it.contains("str.prefixof") }.contains(first + " ")
+        !symbolicConstraints(traces[2]).find { it.contains("str.prefixof") }.contains(second)
+        symbolicConstraints(traces[2]).find { it.contains("evil") }.contains(second)
+
+        and: "elements beyond the cap stay concrete"
+        traces[3].unliftedParameters == ['#1 [Ljava/lang/String; from element 99']
+        !traces[0].unliftedParameters
+
+        when: "the elements take the explorer's values"
+        def solved = run("paramtypes.StrArray", "paramtypes/StrArray:check.*", "paramtypes",
+                ["-Dswat.assignment.${first}=xy".toString(), "-Dswat.assignment.${second}=evil".toString()])
+
+        then:
+        solved.contains("X0")
+        solved.contains("HIT")
+    }
+
     private void compile(String dir, String release) {
         def sources = Files.walk(TARGETS.resolve(dir)).filter { it.toString().endsWith(".java") }
                 .collect { it.toString() }

@@ -121,6 +121,23 @@ public final class ThreadHandler {
     }
 
     /**
+     * Records a parameter of the thread's window that stays concrete (TraceDTO unliftedParameters).
+     * Does nothing without a running execution.
+     */
+    public static void addUnliftedParameter(long id, String label) {
+        ThreadContext context = threadContextHashMap.get(id);
+        if (context != null) {
+            context.getUnliftedParameters().add(label);
+        }
+    }
+
+    /** The parameters of the thread's window that stay concrete, see {@link #addUnliftedParameter}. */
+    public static java.util.List<String> getUnliftedParameters(long id) {
+        ThreadContext context = threadContextHashMap.get(id);
+        return context == null ? java.util.List.of() : java.util.List.copyOf(context.getUnliftedParameters());
+    }
+
+    /**
      * Leaves a nested endpoint if one is open.
      *
      * @param id the thread id

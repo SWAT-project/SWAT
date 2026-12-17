@@ -62,6 +62,9 @@ public class InternalInvocation {
             // the branches around it (see ShadowContext.enterInlinedSwatCode)
             ThreadHandler.getSymbolicVisitor(currentThread().getId()).getStack().enterInlinedSwatCode();
             return PlaceHolder.instance;
+        } else if (name.equals("liftableStringElements") || name.equals("unliftedParameter")) {
+            // Concrete (an element count, a diagnostic): GETVALUE takes the value the call returned
+            return PlaceHolder.instance;
         } else if (name.equals("isNestedEndpoint")) {
             // Concrete: GETVALUE takes the value the call returned
             return PlaceHolder.instance;

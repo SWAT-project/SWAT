@@ -66,6 +66,18 @@ public class TraceDTO {
         return this;
     }
 
+    // The parameters of a PARAMETER/SPRING_ENDPOINT window that stayed concrete because SWAT cannot
+    // lift them, as "#<position> <descriptor>" (Intrinsics.unliftedParameter). A diagnostic, not a
+    // loss: a verdict holds for the symbolic parameters, with these fixed.
+    @SuppressWarnings("unused")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private java.util.List<String> unliftedParameters = java.util.List.of();
+
+    public TraceDTO unliftedParameters(java.util.List<String> unliftedParameters) {
+        this.unliftedParameters = unliftedParameters;
+        return this;
+    }
+
     public TraceDTO(ArrayList<InputDTO> inputs, ArrayList<BranchDTO> trace, ArrayList<UFDTO> ufs, ArrayList<InvocationDTO> missingInvocations, ArrayList<NondetReturnDTO> nondetReturns, ViolationDTO violation, boolean symbolicContextLoss, boolean symbolicPrecisionLoss, boolean referenceSemanticChange, boolean approximateModel, boolean stackOverflow) {
         this.trace = trace;
         this.inputs = inputs;

@@ -315,7 +315,7 @@ Counts are entries of the 79 (IDs in brackets); "size" is an estimate.
 | 4 | **SWAT instrumentation/interpreter errors** | 12 of 69 (b) entries: MethodTooLarge 4 (1, 14, 20, 44), JSR/RET 1 (50), shadow interpreter 7 (4, 11, 13, 18, 25, 54, 78), plus 27, where the same `VALUE FETCH` assertion looped and wrote 70 GB of error log in 20 min; they changed the outcome in 3 and aborted 3 | MethodTooLarge: leave the method uninstrumented and mask it ([libraries probe](../libraries/README.md), B6b); JSR/RET: inline subroutines (ASM `JSRInlinerAdapter`) before instrumenting; fix the shadow-heap mismatch on field reads (`[VALUE FETCH] Addresses must match`, 4 entries: a camel context, a fileupload inner class, `StringBuffer`, Jenkins' `XStream2`), `UNPACK_INVOKE_PARAMETER` with object arrays, `MULTIANEWARRAY [[F`; with `exitOnError=false`, stop tracking (context loss) instead of rethrowing into the target | 1 week for all |
 | 5 | **Slowdown vs timeout oracles** | 6 DoS PoVs time out under the agent (6, 8, 13, 36, 53, 55; 5 change the outcome); slowdown at least 100x in 4 (5, 7, 20, 59) and at least 10x in 12 | for DoS/CWE-835, a loop-iteration or step budget inside the executor as the oracle instead of wall time; cut executor cost in static initialisers (libraries probe, B7) | days (oracle); medium (performance) |
 | 6 | **Z3 string queries at the timeout** | 4 of 6 explorations (14 fixed, 42 fixed, 76 both, 38 both): `indexOf`/`substring`, `codePointAt` with `String.indexOf(int)`, quoting | `--solver-rlimit` in TargetDriver (exists in sv-comp mode), the Int2Bv lifting for these patterns, or a second solver (cvc5) for string queries | days (rlimit); weeks (solver) |
-| 7 | **PARAMETER-mode bugs** | 7 entries: object-array parameters → `NoSuchMethodError liftValue(T[])` (1, 48, 49); `String[]` input not encodable in the trace (42); a parameter whose type is a project interface → SWAT adds a method to the interface, `ClassFormatError` (11, 33); nested windows (overloads matching the pattern) → spurious context loss in `FreshCopy.ofString` (1, 24, 67); plus the two fixed on this branch (no injection, char parsing) | lift only supported element types, skip interfaces in `liftClass`, treat a nested window as a call | 2-3 days |
+| 7 | **PARAMETER-mode bugs** | 7 entries: object-array parameters → `NoSuchMethodError liftValue(T[])` (1, 48, 49); `String[]` input not encodable in the trace (42); a parameter whose type is a project interface → SWAT adds a method to the interface, `ClassFormatError` (11, 33); nested windows (overloads matching the pattern) → spurious context loss in `FreshCopy.ofString` (1, 24, 67); plus the two fixed on this branch (no injection, char parsing) | lift only supported element types, skip interfaces in `liftClass`, treat a nested window as a call. **Fixed on this branch** (section 7); entries not re-run | 2-3 days |
 | 8 | **Unbounded string loops** | 1 of 6 explorations (17 fixed: one path per number of leading `/`) | loop summaries over a string's chars (today: int counting loops only), or an input-length bound with a "bounded SAFE" verdict | 1-2 weeks |
 | 9 | **The PoV's assertion as oracle** | 2 of 2 fixed versions gave false alarms | sink checks (a rewrite from a sink list, the OWASP probe's proposal) | 1-2 weeks |
 | 10 | **Build and runner environment** | 7: not built 1 (2), test classpath not reproduced 6 (29, 61, 64, 65, 66, 72); 62 built late, not run | build with Vul4J's Docker image (it caches the SNAPSHOTs), run the PoV through the build tool with the agent in `argLine` | days |
@@ -350,7 +350,7 @@ Plan, in this order:
    adapter). Leave XXE, deserialisation, DoS and crypto entries for later (they need stream
    sources, parser-as-sink or step-budget oracles).
 2. **Infrastructure (about 1 week):** the probe's fixes are on this branch (section 7); still open
-   are `--solver-rlimit` in TargetDriver, the PARAMETER bugs (blocker 7), MethodTooLarge and
+   are `--solver-rlimit` in TargetDriver, MethodTooLarge and
    `exitOnError` isolation (blocker 4), and a standard `--add-opens`/JAXB set in the harness.
 3. **Sink checks as a rewrite** (1-2 weeks), so that drivers only need the call sequence and the
    sink list gives the oracle; the same sink sites become SA targets.
@@ -383,6 +383,15 @@ The SWAT fixes the probe needed are commits on this branch (see
   `AssertionError` in stdout"). The probe passed them as `SWAT_*` environment variables.
 - The java-smt sort crash in `DTOBuilder.hasImpreciseSymbol` (found by the libraries and OWASP
   probes): a constraint with a Z3 Char sort is marked imprecise instead of crashing the run.
+- PARAMETER-mode bugs (blocker 7), after the probe runs: a window entered from a running window
+  (overload, recursion) is a plain call and lifts nothing; `String[]` parameters are lifted element
+  by element (concrete length); other arrays (`T[]`, boxed, multi-dimensional) stay concrete and
+  are listed in the trace's `unliftedParameters`; interfaces get no lifting method; a null object
+  is not lifted. `ParameterTypesAgentSpec` reproduces each case; the entries (1, 11, 24, 33, 42,
+  48, 49, 67) were not re-run. Still open: a constructor as the window (11's
+  `MultipartStream.<init>`) fails to load with a `VerifyError` ("Stack map does not match the one
+  at exception handler"), before and after these fixes: the try/catch SWAT puts around the
+  window also covers the code before the `super(...)` call.
 
 The deployability runs (section 2) used an agent with only the last fix; the explorations used all
 of them.
@@ -401,7 +410,9 @@ of them.
 - Which branches the walk masked in 44 (checked for one run of 17 only), whether relevance and
   slicing are active in TargetDriver, and the cause of the 44 desync.
 - Why `JWTDecoder.decode` (48, 49) yields a trace with a symbolic input but no branch and no context
-  loss (a silent concretisation somewhere in `String.split` or Base64 is a guess).
+  loss. Inferred from the code, not re-run: the `String` parameter is lifted first, then the
+  `Verifier...` parameter's `injectAssignment` throws `NoSuchMethodError` (blocker 7), so the body
+  never runs; not a concretisation in `String.split` or Base64.
 - That retrofit (76) would be found with a solver timeout below 60 s or with `--solver-rlimit`
   (TargetDriver had neither option), and that the fixed versions of 14, 17 and 42 would end with
   more time.
