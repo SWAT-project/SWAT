@@ -1875,6 +1875,261 @@ AB        input = a;
 """
 
 
+# --- callbacks into the objects the program creates (cfg-extraction InstantiatedTypes) ----------
+# The extractor counts a callback only if the program may create an object library code could call
+# it on (a rapid type analysis from main). In each pair the object that calls back is created
+# where the analysis has to look for it; a class that is never created (Never) also asserts, and
+# does not count.
+
+NEVER = '''    static class Never {
+        public String toString() {
+            assert false;
+            return "never";
+        }
+    }
+'''
+
+
+@task('callback-unrelated-class')
+def _():
+    """IMPORT
+// Never.toString asserts but no Never is ever created; Item, created on one path, reaches the
+// assert through String.valueOf(Object). Only Item's callback may count (InstantiatedTypes).
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Object o = "text";
+        if (b == 7) {
+            o = new Item();
+        }
+        String s = String.valueOf(o);
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-entry-clinit')
+def _():
+    """IMPORT
+// The object that calls back is created by the entry class's static initializer, which runs
+// before main.
+public class Main {
+    static int input;
+    static Object ITEM = new Item();
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            String s = String.valueOf(ITEM);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-ctor-ref')
+def _():
+    """import java.util.Optional;
+import java.util.function.Supplier;
+IMPORT
+// The object is created by library code running a constructor reference (Item::new); no `new
+// Item` appears in the program.
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Supplier<Object> make = Item::new;
+        Object o = Optional.empty().orElseGet(make);
+        if (b == 7) {
+            String s = String.valueOf(o);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-enum-literal')
+def _():
+    """import java.util.EnumSet;
+IMPORT
+// The enum constant (an anonymous subclass) is created by the enum's static initializer, which
+// library code runs from the class literal (EnumSet.allOf); its toString reaches the assert.
+public class Main {
+    static int input;
+NEVER
+    enum Kind {
+        A {
+            public String toString() {
+                if (@HIT(input)@) assert false;
+                return "a";
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            String s = EnumSet.allOf(Kind.class).toString();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-in-callback')
+def _():
+    """IMPORT
+// The object that reaches the assert is created inside another callback (Maker.toString), which
+// only library code calls.
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    static class Maker {
+        public String toString() {
+            return String.valueOf(new Item());
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Object maker = new Maker();
+        if (b == 7) {
+            String s = String.valueOf(maker);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-nondet-object')
+def _():
+    """import org.sosy_lab.sv_benchmarks.ObjectFactory;
+IMPORT
+// The object comes from Verifier.nondetObject, which calls the factory: the factory creates it.
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    static class Factory implements ObjectFactory<Object> {
+        public Object createObject() {
+            return new Item();
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Object o = Verifier.nondetObject(Object.class, new Factory());
+        if (b == 7) {
+            String s = String.valueOf(o);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-reflect-instantiate')
+def _():
+    """IMPORT
+// The object is created by reflection: the analysis cannot follow it and must give up (open).
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+AB        input = a;
+        Object o = Item.class.getDeclaredConstructor().newInstance();
+        if (b == 7) {
+            String s = String.valueOf(o);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('methodref-virtual-callback')
+def _():
+    """import java.util.ArrayList;
+import java.util.List;
+IMPORT
+// Library code runs the method reference Base::m on a Sub, which overrides m: the reference
+// dispatches on its receiver, so Sub.m is a callback too, though no library method declares m.
+public class Main {
+    static int input;
+
+    static class Base {
+        void m() {
+        }
+    }
+
+    static class Sub extends Base {
+        void m() {
+            if (@HIT(input)@) assert false;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        List<Base> list = new ArrayList<Base>();
+        list.add(new Sub());
+        if (b == 7) {
+            list.forEach(Base::m);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
 # --- SWAT's instrumentation scope (cfg-extraction ApplicationScope) ------------------------------
 # The helpers are in com/google/swatscope, which sv-comp.cfg does not instrument. With the scope
 # passed to the extractor (--instrumented-include/--instrumented-exclude) they are library code in
@@ -2182,7 +2437,7 @@ AB        {
 
 
 def render(src: str, safe: bool) -> str:
-    src = src.replace('IMPORT\n', IMPORT).replace('CLINIT\n', CLINIT)
+    src = src.replace('IMPORT\n', IMPORT).replace('CLINIT\n', CLINIT).replace('NEVER\n', NEVER)
     src = re.sub(r'^AB', AB, src, flags=re.M)
     hi = '1001' if safe else '100000'
     return re.sub(r'@HIT\((.*?)\)@', lambda m: f'{m.group(1)} > 1000 && {m.group(1)} < {hi}', src)

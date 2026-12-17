@@ -38,7 +38,9 @@ narrowing tasks added after the first runs (`*-noarg`, `library-throw-catch`, `c
 explorer reproducers (`explore-*`), variables in reused local slots (`*-reused-slot`), and calls
 whose named class only inherits the target (`inherited-static`, `super-grandparent`,
 `super-default`), the built-in no-callback model and its traps (`*-callback`,
-`lambda-iface-clinit`, `methodref-clinit-callback`), and SWAT's instrumentation scope in the
+`lambda-iface-clinit`, `methodref-clinit-callback`, `methodref-virtual-callback`), the callback
+RTA (`callback-*`: the object that calls back is created where the extractor's analysis has to
+find it, or by reflection, which makes it give up), and SWAT's instrumentation scope in the
 extractor (`scope-*`, helpers in `com/google/swatscope`, which `sv-comp.cfg` does not instrument;
 they only test the scope once SWAT passes it to the extractor). In
 every pair the assert is `if (x > 1000 && x < HI) assert false;` with HI = 100000 (VIOLATION) or

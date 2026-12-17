@@ -1391,6 +1391,48 @@ Sweep over the 636 sv-benchmarks graphs: without the options identical to the pr
 `sv-comp.cfg`'s lists identical too, original and prepared classes (no sv-benchmarks class is out
 of scope except the harness, a carve-out), up to the new `scope` metadata.
 
+## Callback RTA, 2026-12-17
+
+**Change (cfg-extraction `b8187bb`, B3 Part 2 of the Vul4J action items).** A callback counts only
+if the program may create an object library code could call it on: `InstantiatedTypes`, a rapid
+type analysis from a `main` entry (on by default, `--no-callback-rta`; open, i.e. every callback
+counts as before, on reflection, deserialization, the JDK's by-name services, calls into code
+not in the view, and similar; see cfg-extraction `CLAUDE.md`). Dropped callbacks are listed in
+graph metadata `callbacksDroppedByRta` (nothing in SWAT reads it yet). Also in the commit: a
+class with a supertype missing from the view has all its methods as callback candidates (gap
+(a)), and a method reference `Base::m` may run the overrides of `m`.
+
+**Bug (false SAFE, SA only), fixed with it.** `list.forEach(Base::m)` on a `Sub` whose override
+asserts: only `Base.m` counted as the lambda target. `methodref-virtual-callback_false`: SAFE with
+`b29161b` (`run_20261217_210440`).
+
+**Found, not SA:** an assert in a shutdown hook (`Runtime.addShutdownHook`, the hook reads a
+static set from an input) was SAFE with SA off as well: the graph is rejected
+(`async_entry_sites`) and the executor does not see the input's value as symbolic in the hook
+thread, so the branch is never flipped. Not added as a task (it is an executor issue).
+
+New `sa-soundness` pairs, `callback-*`: the object that calls back is created by the entry
+class's initializer (`entry-clinit`), by library code from `Item::new` (`ctor-ref`), as an enum
+constant reached by a class literal (`enum-literal`), inside another callback (`in-callback`), by
+the factory of `Verifier.nondetObject` (`nondet-object`), by reflection (`reflect-instantiate`:
+the analysis opens), and next to a class never created (`unrelated-class`); plus
+`methodref-virtual-callback`. With `--sa-no-callback-targets` (`run_20261217_211028`) every
+`_false` of them but `ctor-ref` is SAFE, so each one catches a callback dropped wrongly.
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base (`b29161b`) | new (`b8187bb`) | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261217_210440`: 2 false SAFE (`methodref-virtual-callback_false`, `callback-shutdown-hook_false`, the latter since removed) | `run_20261217_212022`: 0 | `methodref-virtual-callback` SAFE -> UNKNOWN (both) |
+| relevance-soundness | `run_20261217_203953` | `run_20261217_212143` | none |
+
+The `callback-*` pairs are UNKNOWN with both jars, like the no-callback traps (the callback
+stays). Sweep over the 636 sv-benchmarks graphs vs `b29161b`, original and prepared classes: nodes,
+edges and `runtimeExceptionPointIds` identical; the analysis is closed on 631 (prepared: 624),
+open on 5 (12: missing classes, `Class.forName`, `Class` reflection); 7 securibench graphs that
+never call `getWriter()` (Basic19/20/21/24, Pred1, Sanitizers3/5) lose their 23 library-call
+points, as the PrintWriter mock is never created; no `new AssertionError` point is lost.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1416,3 +1458,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-17 | Static and special calls resolved like the JVM (inherited statics, `super` calls above the direct superclass or to defaults) | `niklas/vul4j-action-items` (cfg-extraction) | "Static and special calls resolved like the JVM, 2026-12-17" |
 | 2026-12-17 | Built-in no-callback model; lambda creation and method references initialize their classes | `niklas/vul4j-action-items` (cfg-extraction) | "Built-in no-callback model; lambda and method-reference initialization, 2026-12-17" |
 | 2026-12-17 | The extractor takes SWAT's instrumentation scope (`--instrumented-include/-exclude`; SWAT side not wired) | `niklas/vul4j-action-items` (cfg-extraction) | "Instrumentation scope in the extractor (extractor side), 2026-12-17" |
+| 2026-12-17 | Callback RTA: only callbacks into objects a `main` entry may create count; missing supertypes make all methods candidates; `Base::m` runs overrides | `niklas/vul4j-action-items` (cfg-extraction) | "Callback RTA, 2026-12-17" |
