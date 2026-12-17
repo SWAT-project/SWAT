@@ -152,7 +152,7 @@ code, made before the fixes on this branch; the last column says what those fixe
 | 7 | Executor support for the 5xx property: report an exception's RuntimeException/Error kind and the response status; deduplicate faults | Spring | 1-1.5 days | |
 | 8 | Models that stop false context loss: exception constructors with a symbolic message (the only cause in 4 of 9 Defects4J cases), `StringWriter`, `String.toLowerCase`/`split`/`replaceAll`, indy string concatenation, `Objects.requireNonNull`, `codePointAt`, `Set.contains`; logging and `ResponseEntity.ok` as sinks. Regex and the URL codecs (Vul4J) come later: regex is large | all | 3-5 days for the first set | |
 | 9 | Generate request templates from OpenAPI, with an executor map from endpoint to input uid, so that all endpoints of an app run unattended | Spring | 2-3 days | |
-| 10 | Solver rlimit and resource budget in HTTP mode and in the test driver; standard `--add-opens` and JAXB flags for old projects | all | 1 day | Run timeout and time limit in TargetDriver; no solver rlimit yet |
+| 10 | Solver rlimit and resource budget in HTTP mode and in the test driver; standard `--add-opens` and JAXB flags for old projects | all | 1 day | Run timeout and time limit in TargetDriver; since then `--solver-rlimit`/`--solver-timeout` in TargetDriver and the standard set (`symbolic-explorer/driver/jdk17-compat.args`, TargetDriver's `--jdk17-compat`); HTTP mode not yet |
 | 11 | OWASP models: `URLDecoder.decode`, `String.getBytes` and Base64, `Map<String,String[]>` parameter lookups | OWASP | a few days | |
 
 **SA work that is thesis content** (Niklas's side, cfg-extraction and the walk):

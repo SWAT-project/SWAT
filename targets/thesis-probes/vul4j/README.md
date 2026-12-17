@@ -258,8 +258,13 @@ TargetDriver loads the graph (`--sa-file`) and walks it as the sv-comp driver do
   the superclass method **(cause inferred)**. Sound (the verdict stays UNKNOWN), but an
   extractor/executor disagreement worth a cfg-extraction issue.
 - **Pruning is small:** 0-173 sides per walk, and it never changed a verdict. The walk lines in
-  TargetDriver report no sliced branches (whether relevance is active in this driver was not
-  checked).
+  TargetDriver report no sliced branches. Relevance and slicing were active (checked in the code
+  afterwards): TargetDriver loaded the graph with `SAGraph.load_json_graph(path)`, whose `slicing`
+  defaults to true, so the relevance analysis ran on every graph with data-flow facts
+  (cfg-extraction 0.2.0 or later), and `DFS.SLICING` defaults to true. The walk line prints its
+  `sliced, merged, covered, poisoned` part only when one of them is non-zero
+  (`DFS.describe_walk`), so no traced branch was irrelevant. How many branches of the graphs were
+  irrelevant was not logged; TargetDriver now logs it (`Relevance:`) and takes `--no-sa-slicing`.
 - **`--sa-rank-distance` helped on 2 of the 5 violations found and hurt on 1:** 14 vuln 19 → 2 runs
   (21.6 s → 2.1 s), 42 vuln 7 → 4 runs (14.5 s → 7.4 s); 17 and 44 unchanged (3 and 2 runs). On 38
   (CAS) it tried the branches nearest the assert first, whose queries were the slow ones (37-60 s
@@ -311,7 +316,7 @@ Counts are entries of the 79 (IDs in brackets); "size" is an estimate.
 |---|---|---|---|---|
 | 1 | **No symbolic entry point:** the attacker input is not a `String`/primitive/array parameter of a method that encloses the vulnerable code (streams, request mocks, OGNL/SpEL objects, files) | 17 of 48 classified (3, 5, 9, 10, 13, 18, 20, 21, 22, 26, 43, 45, 64, 68, 71, 75, 79); by CWE most XXE, deserialisation, zip-slip and DoS entries **(inferred for the 31 unclassified)** | per-vulnerability drivers that build the stream, archive or request from a symbolic string (generated from the PoV's call sequence); in SWAT, symbolic `byte[]`/`InputStream` sources | driver generator 1-2 weeks; stream sources 1-2 weeks |
 | 2 | **Context loss in JDK and library code** on the input's path | 22 of 30 (c) runs (1, 8, 14, 23, 24, 25, 31, 32, 38, 41, 44, 46, 47, 59, 60, 63, 67, 70, 73, 76, 77, 78); in 3 of 5 explorations it alone rules out SAFE | models, in this order: regex (`Pattern.matcher`/`split`, 7 entries; no Z3-friendly model, at best a regex-to-SMT translation for simple patterns), `StringReader` into XML parsers (5: treat the parser as a sink instead of modelling it), `URLEncoder`/`URLDecoder` (2), `Set.contains` on `Character`, `getBytes`, `toLowerCase`/`toUpperCase`, `CharBuffer.wrap`; or instrument the libraries (commons-lang3, okio, owasp encoder, snakeyaml) | days each; regex weeks |
-| 3 | **Old test stacks on JDK 17** | 16 of 71 runnable (11 fixed by `--add-opens`/JAXB: 3, 15, 21, 23, 24, 25, 52, 54, 56, 58, 78; 5 not: 22, 39, 40, 51, 57) | a standard `--add-opens` set and JAXB in the harness; for the rest, run the target on an older JDK, which needs the agent to run on JDK 8/11 (it needs 17 today) | hours (flags); agent on JDK 11: unknown |
+| 3 | **Old test stacks on JDK 17** | 16 of 71 runnable (11 fixed by `--add-opens`/JAXB: 3, 15, 21, 23, 24, 25, 52, 54, 56, 58, 78; 5 not: 22, 39, 40, 51, 57) | a standard `--add-opens` set and JAXB in the harness (now on this branch: `symbolic-explorer/driver/jdk17-compat.args` and TargetDriver's `--jdk17-compat`); for the rest, run the target on an older JDK, which needs the agent to run on JDK 8/11 (it needs 17 today) | hours (flags); agent on JDK 11: unknown |
 | 4 | **SWAT instrumentation/interpreter errors** | 12 of 69 (b) entries: MethodTooLarge 4 (1, 14, 20, 44), JSR/RET 1 (50), shadow interpreter 7 (4, 11, 13, 18, 25, 54, 78), plus 27, where the same `VALUE FETCH` assertion looped and wrote 70 GB of error log in 20 min; they changed the outcome in 3 and aborted 3 | MethodTooLarge: leave the method uninstrumented and mask it ([libraries probe](../libraries/README.md), B6b); JSR/RET: inline subroutines (ASM `JSRInlinerAdapter`) before instrumenting; fix the shadow-heap mismatch on field reads (`[VALUE FETCH] Addresses must match`, 4 entries: a camel context, a fileupload inner class, `StringBuffer`, Jenkins' `XStream2`), `UNPACK_INVOKE_PARAMETER` with object arrays, `MULTIANEWARRAY [[F`; with `exitOnError=false`, stop tracking (context loss) instead of rethrowing into the target | 1 week for all |
 | 5 | **Slowdown vs timeout oracles** | 6 DoS PoVs time out under the agent (6, 8, 13, 36, 53, 55; 5 change the outcome); slowdown at least 100x in 4 (5, 7, 20, 59) and at least 10x in 12 | for DoS/CWE-835, a loop-iteration or step budget inside the executor as the oracle instead of wall time; cut executor cost in static initialisers (libraries probe, B7) | days (oracle); medium (performance) |
 | 6 | **Z3 string queries at the timeout** | 4 of 6 explorations (14 fixed, 42 fixed, 76 both, 38 both): `indexOf`/`substring`, `codePointAt` with `String.indexOf(int)`, quoting | `--solver-rlimit` in TargetDriver (exists in sv-comp mode), the Int2Bv lifting for these patterns, or a second solver (cvc5) for string queries | days (rlimit); weeks (solver) |
@@ -352,6 +357,8 @@ Plan, in this order:
 2. **Infrastructure (about 1 week):** the probe's fixes are on this branch (section 7); still open
    are `--solver-rlimit` in TargetDriver, the PARAMETER bugs (blocker 7), MethodTooLarge and
    `exitOnError` isolation (blocker 4), and a standard `--add-opens`/JAXB set in the harness.
+   Since then on this branch: `--solver-rlimit` and `--solver-timeout` in TargetDriver, and the
+   standard set (`--jdk17-compat`; `explore.py` passes all three).
 3. **Sink checks as a rewrite** (1-2 weeks), so that drivers only need the call sequence and the
    sink list gives the oracle; the same sink sites become SA targets.
 4. **Measure** per vulnerability: runs and time to the violation from a benign seed, without SA,
@@ -398,13 +405,13 @@ of them.
 - Repetition: one run per configuration (timings: section 1).
 - Traced branches in mode (b) are a lower bound: branches in `@Before` methods, in library code
   and in callbacks from uninstrumented code are not traced.
-- Which branches the walk masked in 44 (checked for one run of 17 only), whether relevance and
-  slicing are active in TargetDriver, and the cause of the 44 desync.
+- Which branches the walk masked in 44 (checked for one run of 17 only) and the cause of the 44
+  desync. (Whether relevance and slicing are active in TargetDriver: they are, see section 4.2.)
 - Why `JWTDecoder.decode` (48, 49) yields a trace with a symbolic input but no branch and no context
   loss (a silent concretisation somewhere in `String.split` or Base64 is a guess).
 - That retrofit (76) would be found with a solver timeout below 60 s or with `--solver-rlimit`
-  (TargetDriver had neither option), and that the fixed versions of 14, 17 and 42 would end with
-  more time.
+  (TargetDriver had neither option; it has both now, `explore.py --solver-timeout`/`--rlimit`, not
+  re-run), and that the fixed versions of 14, 17 and 42 would end with more time.
 - The XXE, deserialisation and DoS entries were not explored (no driver or oracle written); that
   they need an XML or stream harness and a sink or termination oracle is judgment.
 - The vulnerability behind each oracle was taken from the patches and PoVs, not from the advisories.
@@ -428,14 +435,16 @@ repository), `CFG_DIR` (default: `$SWAT_DIR/../cfg-extraction`), `JDK7_HOME`, `J
 `SWAT_AGENT`. The default of `SWAT_DIR` holds only when the scripts run inside the repository: set it
 when running from the work directory. `explore.py` passes TargetDriver's settings as the command-line
 options of this branch; the probe passed them as `SWAT_*` environment variables, which its patched
-TargetDriver read and this branch ignores.
+TargetDriver read and this branch ignores. Added since: `explore.py --rlimit`, `--solver-timeout`,
+`--jdk17-compat`, `--sa-path`/`--sa-entry`, and result fields for this branch's log lines;
+`retry_wa.sh` takes the opens from SWAT's `jdk17-compat.args` (the same 22 flags as `cfg/opens2.txt`).
 
 | path | content |
 |---|---|
 | `selection.txt`, `selection2.txt` | the 37 entries of build stage 1 (`build_all.sh` skips 14, built first) and the 42 of stage 2 |
 | `meta.json` | per entry: the symbolic method for (c), include packages, tests, JVM flags, workarounds, why (c) is not applicable |
 | `cfg/probe.cfg` | the executor config of (b) and (c) |
-| `cfg/opens.txt`, `cfg/opens2.txt` | the 11 and 22 `--add-opens` flags of the JDK 17 workarounds |
+| `cfg/opens.txt`, `cfg/opens2.txt` | the 11 and 22 `--add-opens` flags of the JDK 17 workarounds (the 22 are SWAT's standard set, `symbolic-explorer/driver/jdk17-compat.args`) |
 | `cfg/cp.gradle` | Gradle init script that writes the test classpath |
 | `vul4j_data/vul4j.ini.in` | config of the `vul4j` tool (`envsubst`) |
 | `scripts/checkout_all.sh`, `build_all.sh`, `stage2.sh`, `build_one.py`, `gradle_cp.py` | checkout and build |
