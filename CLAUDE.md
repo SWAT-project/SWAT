@@ -566,7 +566,13 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   sv-comp mode's `check_divergence`.
   Pre-analysis: `--sa-file`, or the extractor (`--sa-path`/`--sa-jar`) run into `<logdir>/sa/`
   from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
-  executor starts tracing there), else `main`. `--no-sa-slicing` and `--no-loop-state-matching`
+  executor starts tracing there), else `main`. An entry other than `main` of `--target` has a
+  caller the graph does not show, which may still decide the property (an assert on the result, a
+  marker printed later): the graph is loaded with `open_entry` (`GraphIndex`), so leaving the
+  entry is interesting and its result, the non-local state written and the exceptions it lets
+  escape are relevant. `--sa-assert-oracle` (the oracle is an `AssertionError` thrown in the
+  entry's call tree, with any `--violation-marker` line) closes it; without it, `--violation-marker`
+  turns the pre-analysis off (the marker is no target point). `--no-sa-slicing` and `--no-loop-state-matching`
   apply; the `Relevance:` log line has the slicing counts; a graph with async entries is rejected.
   Solver: `--solver-rlimit` escalates as in sv-comp mode (a limited query has no timeout, else
   Z3 cannot report LIMIT); a query without an rlimit gets `--solver-timeout` (60 s). Past

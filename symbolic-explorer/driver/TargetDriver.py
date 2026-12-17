@@ -509,18 +509,36 @@ class TargetDriver:
             raise FileNotFoundError(f'expected one *_interprocedural.json in {out_dir}, found {len(graphs)}')
         return graphs[0]
 
+    def open_entry(self, method: str | None) -> bool:
+        """Whether the graph's entry `method` (its signature) has a caller the graph does not show,
+        which may decide the property after the entry returns or throws (SAGraph.GraphIndex): unless
+        --sa-assert-oracle says the oracle is an AssertionError thrown in the entry's call tree,
+        every entry but main of --target."""
+        if getattr(self.args, 'sa_assert_oracle', False):
+            return False
+        return method != f'<{self.args.target}: void main(java.lang.String[])>'
+
     def load_sa_graph(self) -> None:
         """Loads the pre-analysis graph (--sa-file, or the extractor's from --sa-path/--sa-jar), if
         any. Without one, or if it cannot be used, the search runs without pruning."""
         try:
+            if not (self.args.sa_file or self.args.sa_path or getattr(self.args, 'sa_jar', None)):
+                return
+            if getattr(self.args, 'violation_marker', None) is not None and not getattr(self.args, 'sa_assert_oracle', False):
+                # The graph's targets are AssertionErrors: a marker line printed elsewhere is none,
+                # so the graph could prune the branches that decide it
+                logger.warning(f'[EXPLORER] Not using the static pre-analysis: with --violation-marker it needs '
+                               f'--sa-assert-oracle (the marker is printed only where an AssertionError is thrown)')
+                return
             if self.args.sa_file:
                 path = self.args.sa_file
-            elif self.args.sa_path or getattr(self.args, 'sa_jar', None):
-                path = self._run_extractor(self.sa_entry())
             else:
-                return
+                path = self._run_extractor(self.sa_entry())
             graph = SAGraph()
-            graph.load_json_graph(path, slicing=self.slicing)
+            graph.load_json_graph(path, slicing=self.slicing, open_entry=self.open_entry)
+            if graph.entry_node is not None and graph.entry_node.graph_index.open_entry:
+                logger.info(f'[EXPLORER] The pre-analysis entry {graph.entry_node.method} has a caller the graph '
+                            f'does not show: leaving it counts as reaching a target (see --sa-assert-oracle)')
             async_sites = graph.async_entry_sites()
             if async_sites:
                 # As in sv-comp mode: an assert on another thread is on no path the walk follows

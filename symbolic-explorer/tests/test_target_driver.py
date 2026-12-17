@@ -303,13 +303,16 @@ class FakeGraph:
     """An SAGraph that records how it was loaded."""
     loads: list = []
     async_sites: list = []
+    entry_method = '<a.Harness: void drive(java.lang.String)>'
+    opened: list = []  # whether the entry was taken to have an unknown caller, per load
 
     def __init__(self):
         self.relevance_stats = SimpleNamespace(as_dict=lambda: {'irrelevant_branches': 3})
         self.entry_node = None
 
-    def load_json_graph(self, path, slicing=True):
+    def load_json_graph(self, path, slicing=True, open_entry=False):
         FakeGraph.loads.append((path, slicing))
+        FakeGraph.opened.append(open_entry(FakeGraph.entry_method) if callable(open_entry) else open_entry)
 
     def async_entry_sites(self):
         return list(FakeGraph.async_sites)
@@ -326,7 +329,8 @@ class PreAnalysisTest(unittest.TestCase):
         self.addCleanup(restore)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        FakeGraph.loads, FakeGraph.async_sites = [], []
+        FakeGraph.loads, FakeGraph.async_sites, FakeGraph.opened = [], [], []
+        FakeGraph.entry_method = '<a.Harness: void drive(java.lang.String)>'
         patcher = mock.patch.object(target, 'SAGraph', FakeGraph)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -431,6 +435,31 @@ class PreAnalysisTest(unittest.TestCase):
             d.load_sa_graph()
         self.assertEqual(FakeGraph.loads, [('g.json', False)])
         self.assertTrue(any("Relevance: {'irrelevant_branches': 3}" in line for line in logs.output))
+
+    def test_an_entry_other_than_main_has_an_unknown_caller(self):
+        # The window's caller may assert on what drive returns: leaving drive must not prune
+        self.driver(sa_file='g.json', sa_path=None).load_sa_graph()
+        FakeGraph.entry_method = '<pkg.Main: void main(java.lang.String[])>'
+        self.driver(sa_file='g.json', sa_path=None).load_sa_graph()
+        self.assertEqual(FakeGraph.opened, [True, False])
+
+    def test_an_assert_oracle_in_the_entry_closes_it(self):
+        self.driver(sa_file='g.json', sa_path=None, sa_assert_oracle=True).load_sa_graph()
+        self.assertEqual(FakeGraph.opened, [False])
+
+    def test_a_violation_marker_needs_an_assert_oracle(self):
+        # The marker line is no target point of the graph: without the promise that an
+        # AssertionError is thrown with it, the graph is not used
+        d = self.driver(sa_file='g.json', sa_path=None, violation_marker='VIOLATION')
+        empty = d.sa_graph
+        with self.assertLogs(target.logger, 'WARNING'):
+            d.load_sa_graph()
+        self.assertEqual(FakeGraph.loads, [])
+        self.assertIs(d.sa_graph, empty)
+        d = self.driver(sa_file='g.json', sa_path=None, violation_marker='VIOLATION', sa_assert_oracle=True)
+        d.load_sa_graph()
+        self.assertEqual(FakeGraph.loads, [('g.json', True)])
+        self.assertIsNot(d.sa_graph, empty)
 
     def test_slicing_by_default(self):
         self.driver()
