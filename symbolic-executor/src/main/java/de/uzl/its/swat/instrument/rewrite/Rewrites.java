@@ -19,7 +19,8 @@ import java.util.List;
  * SWAT's semantic rewrites: the changes to a class that come before the instrumentation and alter
  * what runs (de-interned strings and boxes, reference comparisons through {@code
  * UtilInstrumented.refEquals}, SV-COMP's {@code Verifier} calls redirected to SWAT's, and with
- * {@code userFacts} the hand-written {@code @Target}s and summaries, see facts/UserFacts). There is one
+ * {@code userFacts} the hand-written {@code @Target}s and summaries, see facts/UserFacts), after
+ * the subroutines of old class files are inlined ({@link JsrInlineTransformer}). There is one
  * implementation, used in two places:
  *
  * <ul>
@@ -36,15 +37,17 @@ import java.util.List;
 public final class Rewrites {
 
     /** Version of the prepared-class format; bump it when the rewrites or the marker change. */
-    public static final int FORMAT_VERSION = 4;
+    public static final int FORMAT_VERSION = 5;
 
     private Rewrites() {}
 
     /** The rewrite steps for the configured transformer type, in the order the agent runs them. */
     public static List<ClassFileTransformer> steps() {
         List<ClassFileTransformer> steps = new ArrayList<>();
+        // First: every later step writes with COMPUTE_FRAMES, which ASM cannot do for JSR/RET
+        steps.add(new JsrInlineTransformer());
         if (Config.instance().isUserFacts()) {
-            // First, so that the later rewrites treat the @Target throw like any other code
+            // Next, so that the later rewrites treat the @Target throw like any other code
             steps.add(new UserFactsTransformer());
         }
         steps.add(new NoCacheTransformer());

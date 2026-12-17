@@ -237,6 +237,12 @@ so that the static analysis and the executor see the same code.
   `i` is copied to `<logdir>/prepared/<i>`, with every class the chain changes replaced by its
   rewritten version; jars stay as they are. At load time, `RewriteTransformer` runs the same chain
   on every class that is not prepared (jars, classes generated at run time, other classpaths).
+- **JSR/RET** (2026-12): the first step, `JsrInlineTransformer`, inlines the subroutines of class
+  files of version < 51 (old `finally` code) with ASM's `JSRInlinerAdapter`, because every later
+  step writes with `COMPUTE_FRAMES`, which ASM cannot do for JSR/RET. Other classes are left
+  byte-identical. SootUp inlines the same way, so the graph has the same code (FORMAT_VERSION 5).
+  The extractor's branch keys read the class file itself: on an unprepared JSR class (TargetDriver)
+  keys on subroutine lines are unchecked (`*`), not desynced, until its `readEvents` inlines too.
 - **Marker:** a prepared class carries an invisible class annotation `Lde/uzl/its/swat/Prepared;`
   with `version` (`Rewrites.FORMAT_VERSION`) and `config` (`Rewrites.configHash()`: transformer
   type, include/exclude packages, `useStringInterning`). The agent passes a matching class on
@@ -285,9 +291,9 @@ its `.yml` (harness `--no-user-facts` overrides). Never for SV-COMP, which measu
     directory, one library method per line (`java.util.HashMap.get(java.lang.Object) reads=HashMap`;
     `reads=`/`writes=` families of library state, `nocallback`, `pure`, `arrays`; format in
     cfg-extraction's `facts/LibraryFacts`).
-- **Where:** `UserFactsTransformer` is the first of SWAT's rewrites (`Rewrites.steps`), so prepared
-  classes have it; the config hash covers `userFacts`. The extractor reads the facts itself
-  (`--user-facts`, cfg-extraction `facts/UserFacts`, also on unprepared classes), and so does the
+- **Where:** `UserFactsTransformer` is the first of SWAT's semantic rewrites (`Rewrites.steps`,
+  after the JSR inlining), so prepared classes have it; the config hash covers `userFacts`. The
+  extractor reads the facts itself (`--user-facts`, cfg-extraction `facts/UserFacts`, also on unprepared classes), and so does the
   property pre-check for `@Target` (a reachable `@Target` method is not assertion-free). So both
   run on the original classes too, and a failed preparation no longer switches anything off.
 - **What the graph does with them** (since 2026-11-13; cfg-extraction "Hand-written facts"):
