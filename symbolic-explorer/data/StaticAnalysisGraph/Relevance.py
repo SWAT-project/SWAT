@@ -24,6 +24,10 @@ Over-approximations that keep this sound:
   harmful) ends the program with an uncaught exception, which SWAT reports, and which rules out
   SAFE (SVCompDriver). A harmful exception that may leave the method makes the branch relevant.
 * A region whose code does not terminate makes its executions time out, which rules out SAFE too.
+* An entry with a caller the graph does not show (GraphIndex.open_entry, e.g. TargetDriver's
+  PARAMETER window): that caller may read whatever the entry returns or leaves behind, and catch
+  whatever it throws. So the entry's return value and every non-local location any code writes are
+  relevant, and every exception that may escape the entry is harmful.
 
 What the static analysis cannot see -- a callback from library code, a static initializer, a branch
 the executor adds (choice branches), an exception the graph does not model -- is caught in dfs,
@@ -91,8 +95,9 @@ class RelevanceStats:
 class Relevance:
     """Computes SANode.irrelevant, summary_ok and region for every branch of a loaded graph."""
 
-    def __init__(self, nodes: Iterable[SANode]) -> None:
+    def __init__(self, nodes: Iterable[SANode], open_entry: SANode | None = None) -> None:
         self.nodes = list(nodes)
+        self.open_entry = open_entry  # the entry node, if its caller is unknown (see the module comment)
         self.stats = RelevanceStats()
         self.by_method: dict[str, list[SANode]] = {}
         for n in self.nodes:
@@ -132,6 +137,8 @@ class Relevance:
                         found.add(h)
             handlers[chain] = found
         harmful: set[ExceptionChain] = set()
+        if self.open_entry is not None:
+            harmful |= set(self.open_entry.escapes)  # the unknown caller may catch them
         changed = True
         while changed:
             changed = False
@@ -499,6 +506,10 @@ class Relevance:
                     add(self.scoped(n.method, n.call.get("base", [])))
             if n.terminates:
                 add(self.scoped(n.method, n.control))
+        if self.open_entry is not None:
+            # The unknown caller may read the entry's result and any state the code leaves behind
+            add({f"{self.open_entry.method}|ret"})
+            add({w for n in nodes for written, _ in n.dataflow for w in written if not is_local(w)})
         decided_dispatchers: set[SANode] = set()
         for n, receiver in dispatchers.items():
             if any(e.reachesTargetSameLevel or terminates.get(e.method) for e in n.callees):

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from data.StaticAnalysisGraph.SAGraph import is_interesting
 from svcomp.StaticPreAnalysis import StaticPreAnalysis, SAStatus
-from tests.test_sa_walk import GraphBuilder
+from tests.test_sa_walk import GraphBuilder, branch_node, candidates, keyed, leaf
 
 HOOK = "virtualinvoke $r1.<java.lang.Runtime: void addShutdownHook(java.lang.Thread)>($r2)"
 
@@ -54,6 +54,41 @@ class AfterMainTest(unittest.TestCase):
         n = hook_graph(callbacks=False).load().nodes
         self.assertFalse(is_interesting(n['b'].next_fallthrough, None))
         self.assertFalse(is_interesting(n['b'].next_branched, None))
+
+
+class OpenEntryTest(unittest.TestCase):
+    """An entry with a caller the graph does not show (TargetDriver's PARAMETER window): the caller
+    may still decide the property once the entry returns or throws."""
+
+    def graph(self, open_entry):
+        # drive: if (x > 10) return 42; else return 0;  -- the caller asserts the result != 42
+        return (GraphBuilder().node('e0').node('b').node('r42', exit=True).node('r0', exit=True)
+                .edge('e0', 'b').branch('b', 'r0', 'r42').load(open_entry=open_entry).nodes)
+
+    def test_leaving_an_open_entry_is_interesting(self):
+        n = self.graph(True)
+        self.assertTrue(is_interesting(n['b'].next_fallthrough, None))
+        self.assertTrue(is_interesting(n['b'].next_branched, None))
+
+    def test_dfs_keeps_the_other_side_of_an_open_entry(self):
+        # One run took x <= 10 (returned 0): x > 10 (return 42) is still a candidate
+        for open_entry, expected in ((True, {'b'}), (False, set())):
+            g = (GraphBuilder().node('e0').node('b').node('r42', exit=True).node('r0', exit=True)
+                 .edge('e0', 'b').branch('b', 'r0', 'r42').load(open_entry=open_entry))
+            self.assertEqual(candidates(branch_node('b', skipped=leaf(), key='b'), keyed(g)), expected, open_entry)
+
+    def test_leaving_main_is_not(self):
+        n = self.graph(False)
+        self.assertFalse(is_interesting(n['b'].next_fallthrough, None))
+        self.assertFalse(is_interesting(n['b'].next_branched, None))
+
+    def test_an_exception_leaving_an_open_entry_is_interesting(self):
+        g = (GraphBuilder().node('e0').node('b').node('x').node('u', chain=['java.lang.IllegalStateException'])
+             .node('spin').edge('e0', 'b').branch('b', 'spin', 'x').edge('x', 'u', 'THROW').edge('spin', 'spin'))
+        self.assertTrue(is_interesting(g.load(open_entry=True).nodes['x'], None))
+        self.assertFalse(is_interesting(g.load(open_entry=False).nodes['x'], None))
+        # A side that never leaves the entry stays uninteresting
+        self.assertFalse(is_interesting(g.load(open_entry=True).nodes['spin'], None))
 
 
 class AsyncEntryTest(unittest.TestCase):
