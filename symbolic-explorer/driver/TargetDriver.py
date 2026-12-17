@@ -1,4 +1,6 @@
+import glob
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -11,6 +13,9 @@ from data.Database import Database
 from driver.SymbolicStorage import SymbolicStorage, DataTypes
 from driver.SVCompDriver import escape_java_string, INCOMPLETE_SEARCH_ERRORS, DIVERGENCE_RETRIES
 from data.StaticAnalysisGraph.SAGraph import SAGraph
+from data.BinaryExecutionTree.Tree import Tree
+from strategy import DFS
+from svcomp.StaticPreAnalysis import EXTRACTOR_JAR
 
 import log
 logger = log.get_logger()
@@ -51,6 +56,29 @@ class State:
         self.verdict = Verdict.UNKNOWN
 
 
+# A plain Java identifier: a PARAMETER pattern's method part that names one method, not a regex
+JAVA_IDENTIFIER = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
+PARAMETER_PATTERN_KEY = 'instrumentation.parameter.symbolicPattern'
+TRANSFORMER_KEY = 'instrumentation.transformer'
+
+
+def read_properties(path: str | None) -> dict[str, str]:
+    """The key/value lines of an executor config file (java.util.Properties syntax, without line
+    continuations and escapes); empty if there is none."""
+    props: dict[str, str] = {}
+    if not path or not os.path.isfile(path):
+        return props
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            line = line.strip()
+            if not line or line[0] in '#!':
+                continue
+            match = re.match(r'([^=:\s]+)\s*[=:\s]\s*(.*)', line)
+            if match:
+                props[match.group(1)] = match.group(2).strip()
+    return props
+
+
 class TargetDriver:
     def __init__(self, args):
         self.state = State()
@@ -72,6 +100,10 @@ class TargetDriver:
         # The solutions of each branch (by gid) whose runs did not reach it
         self.failed_solutions: dict[int, list[dict]] = {}
         self.divergence_retries = getattr(args, 'divergence_retries', DIVERGENCE_RETRIES)
+        # Module-wide switches, as SVCompDriver sets them
+        self.slicing = not getattr(args, 'no_sa_slicing', False)
+        DFS.SLICING = self.slicing
+        Tree.LOOP_STATE_MATCHING = not getattr(args, 'no_loop_state_matching', False)
 
     def build_command(self) -> list[str]:
         """Builds the Java command list with given parameters."""
@@ -285,20 +317,7 @@ class TargetDriver:
         # Build the command to execute target
         base_cmd = self.build_command()
         
-        # Get static pre-analysis information if provided
-        try:
-            if self.args.sa_file:
-                self.sa_graph.load_json_graph(self.args.sa_file)
-            elif self.args.sa_path:
-                logger.info(f'[EXPLORER] Running static pre-analysis...')
-                subprocess.run(["java", "-jar", os.path.join(self.args.sa_path, "build", "libs", "cfg-extractor-1.0-SNAPSHOT-all.jar"),
-                                ':'.join(os.path.abspath(p) for p in self.args.classpath), self.args.logdir, self.args.target, "main", "inter"],
-                               check=True, timeout=self.args.sa_timeout)
-                
-                self.sa_graph.load_json_graph(os.path.join(self.args.logdir, f"{self.args.target}_main_interprocedural.json"))
-                logger.info(f'[EXPLORER] Loaded static pre-analysis graph.')
-        except Exception as e:
-            logger.error(f'[EXPLORER] Failed to get static pre-analysis information. Exception: {e}')
+        self.load_sa_graph()
         
         
         # Main execution loop
@@ -362,6 +381,98 @@ class TargetDriver:
                 logger.info(f'[EXPLORER] Violation: {[vv.__str__() for vv in v]}')
         
         return self.state.verdict
+
+    def jvm_property(self, key: str) -> str | None:
+        """The executor config value of `key` as the target's JVM gets it: a -D option of
+        --jvm-args wins over the config file (as in the executor's Config.readString)."""
+        value = None
+        for arg in shlex.split(getattr(self.args, 'jvm_args', '') or ''):
+            if arg.startswith(f'-D{key}='):
+                value = arg[len(key) + 3:]
+        if value is not None:
+            return value
+        return read_properties(getattr(self.args, 'config', None)).get(key)
+
+    def parameter_window(self) -> tuple[str, str] | None:
+        """The class and method of the PARAMETER window, if the transformer is PARAMETER and its
+        pattern names one method (a single `pkg/Class:method` entry whose method part is a plain
+        name, not a regex)."""
+        if (self.jvm_property(TRANSFORMER_KEY) or '').strip() != 'PARAMETER':
+            return None
+        entries = [e for e in (self.jvm_property(PARAMETER_PATTERN_KEY) or '').split(',') if e]
+        if len(entries) != 1:
+            return None
+        parts = entries[0].split(':')
+        if len(parts) != 2 or not parts[0] or not JAVA_IDENTIFIER.fullmatch(parts[1]):
+            return None
+        return parts[0].replace('/', '.'), parts[1]
+
+    def sa_entry(self) -> tuple[str, str]:
+        """The class and method the pre-analysis graph starts at, which must be where the executor
+        starts tracing. --sa-entry `pkg.Class#method` or `method` (of --target), passed to the
+        extractor as given; else the PARAMETER window's method if the pattern names one; else main
+        of --target."""
+        sa_entry = getattr(self.args, 'sa_entry', None)
+        if sa_entry:
+            entry_class, sep, entry_method = sa_entry.rpartition('#')
+            return (entry_class if sep else self.args.target), entry_method
+        window = self.parameter_window()
+        if window is not None:
+            return window
+        if (self.jvm_property(TRANSFORMER_KEY) or '').strip() == 'PARAMETER':
+            logger.warning(f'[EXPLORER] The PARAMETER pattern does not name one method: the pre-analysis graph '
+                           f'starts at main of {self.args.target} (give the window with --sa-entry)')
+        return self.args.target, 'main'
+
+    def extractor_jar(self) -> str:
+        """--sa-jar, else the fat jar of the --sa-path checkout."""
+        return getattr(self.args, 'sa_jar', None) or os.path.join(self.args.sa_path, EXTRACTOR_JAR)
+
+    def _run_extractor(self, entry: tuple[str, str], extra_args: list[str] | None = None) -> str:
+        """Runs the extractor on --classpath from `entry` (class, method) and returns the graph
+        file. It writes into a directory of its own, so whatever it names the file, the graph is
+        the one `*_interprocedural.json` there."""
+        if not self.args.classpath:
+            raise ValueError('the static pre-analysis needs --classpath')
+        out_dir = os.path.abspath(os.path.join(self.args.logdir, 'sa'))
+        os.makedirs(out_dir, exist_ok=True)
+        for old in glob.glob(os.path.join(out_dir, '*_interprocedural.json')):
+            os.remove(old)
+        cmd = ['java', '-jar', self.extractor_jar(),
+               ':'.join(os.path.abspath(p) for p in self.args.classpath), out_dir, *entry, 'inter',
+               *(['--no-callback-targets'] if getattr(self.args, 'sa_no_callback_targets', False) else []),
+               *(extra_args or [])]
+        logger.info(f'[EXPLORER] Running static pre-analysis from {entry[0]}.{entry[1]}: {" ".join(cmd)}')
+        subprocess.run(cmd, check=True, timeout=self.args.sa_timeout)
+        graphs = glob.glob(os.path.join(out_dir, '*_interprocedural.json'))
+        if len(graphs) != 1:
+            raise FileNotFoundError(f'expected one *_interprocedural.json in {out_dir}, found {len(graphs)}')
+        return graphs[0]
+
+    def load_sa_graph(self) -> None:
+        """Loads the pre-analysis graph (--sa-file, or the extractor's from --sa-path/--sa-jar), if
+        any. Without one, or if it cannot be used, the search runs without pruning."""
+        try:
+            if self.args.sa_file:
+                path = self.args.sa_file
+            elif self.args.sa_path or getattr(self.args, 'sa_jar', None):
+                path = self._run_extractor(self.sa_entry())
+            else:
+                return
+            graph = SAGraph()
+            graph.load_json_graph(path, slicing=self.slicing)
+            async_sites = graph.async_entry_sites()
+            if async_sites:
+                # As in sv-comp mode: an assert on another thread is on no path the walk follows
+                logger.warning(f'[EXPLORER] Not using the static pre-analysis graph: application code may run '
+                               f'outside the entry\'s call tree: {", ".join(async_sites[:5])}')
+                return
+            self.sa_graph = graph
+            logger.info(f'[EXPLORER] Loaded static pre-analysis graph {path}')
+            if graph.relevance_stats is not None:
+                logger.info(f'[EXPLORER] Relevance: {graph.relevance_stats.as_dict()}')
+        except Exception as e:
+            logger.error(f'[EXPLORER] Failed to get static pre-analysis information. Exception of type {type(e).__name__}: {e}')
 
     @staticmethod
     def side_reached(node, branched: bool) -> bool:

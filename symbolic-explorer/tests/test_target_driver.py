@@ -11,6 +11,7 @@ Needs the explorer's dependencies, so run it with the harness venv, from symboli
 import io
 import os
 import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -19,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from data.BinaryExecutionTree.Tree import Tree
 from driver import TargetDriver as target
+from strategy import DFS
 from solver.SolverHandler import SATResult
 
 
@@ -61,6 +63,12 @@ class FakeDatabase:
 class TargetDriverTest(unittest.TestCase):
 
     def setUp(self):
+        # Module-wide switches the driver sets
+        slicing, matching = DFS.SLICING, Tree.LOOP_STATE_MATCHING
+
+        def restore():
+            DFS.SLICING, Tree.LOOP_STATE_MATCHING = slicing, matching
+        self.addCleanup(restore)
         self.db = FakeDatabase()
         patcher = mock.patch.object(target.Database, 'instance', return_value=self.db)
         patcher.start()
@@ -226,6 +234,145 @@ class TargetDriverTest(unittest.TestCase):
         self.driver.args.run_timeout = 0.5
         status, _ = self.run_target([sys.executable, '-c', 'import time; time.sleep(30)'])
         self.assertEqual(status, target.ExecutionStatus.TIMEOUT)
+
+
+class FakeGraph:
+    """An SAGraph that records how it was loaded."""
+    loads: list = []
+    async_sites: list = []
+
+    def __init__(self):
+        self.relevance_stats = SimpleNamespace(as_dict=lambda: {'irrelevant_branches': 3})
+        self.entry_node = None
+
+    def load_json_graph(self, path, slicing=True):
+        FakeGraph.loads.append((path, slicing))
+
+    def async_entry_sites(self):
+        return list(FakeGraph.async_sites)
+
+
+class PreAnalysisTest(unittest.TestCase):
+    """Where TargetDriver's pre-analysis graph starts, how the extractor is run and loaded."""
+
+    def setUp(self):
+        slicing, matching = DFS.SLICING, Tree.LOOP_STATE_MATCHING
+
+        def restore():
+            DFS.SLICING, Tree.LOOP_STATE_MATCHING = slicing, matching
+        self.addCleanup(restore)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        FakeGraph.loads, FakeGraph.async_sites = [], []
+        patcher = mock.patch.object(target, 'SAGraph', FakeGraph)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def driver(self, **kw):
+        args = dict(mode='annotation', target='pkg.Main', classpath=['cp1', 'cp2'], logdir=self.tmp.name,
+                    sa_file=None, sa_path='/x/cfg-extraction', sa_jar=None, sa_entry=None, sa_timeout=5,
+                    sa_no_callback_targets=False, jvm_args='', config=None)
+        args.update(kw)
+        return target.TargetDriver(SimpleNamespace(**args))
+
+    def config(self, text):
+        path = os.path.join(self.tmp.name, 'swat.cfg')
+        with open(path, 'w') as f:
+            f.write(text)
+        return path
+
+    def test_entry_defaults_to_main(self):
+        self.assertEqual(self.driver().sa_entry(), ('pkg.Main', 'main'))
+
+    def test_entry_from_the_parameter_window(self):
+        d = self.driver(jvm_args='-Xss16m -Dinstrumentation.transformer=PARAMETER '
+                                 '-Dinstrumentation.parameter.symbolicPattern=a/b/Harness:drive')
+        self.assertEqual(d.sa_entry(), ('a.b.Harness', 'drive'))
+
+    def test_entry_from_the_config_file(self):
+        d = self.driver(config=self.config('# probe\ninstrumentation.transformer=PARAMETER\n'
+                                           'instrumentation.parameter.symbolicPattern = a/Harness:drive\n'))
+        self.assertEqual(d.sa_entry(), ('a.Harness', 'drive'))
+        # The JVM option wins over the file, as in the executor
+        d = self.driver(config=d.args.config, jvm_args='-Dinstrumentation.parameter.symbolicPattern=a/Other:run')
+        self.assertEqual(d.sa_entry(), ('a.Other', 'run'))
+
+    def test_pattern_naming_no_single_method_falls_back_to_main(self):
+        for pattern in ('a/Harness:drive.*', 'a/Harness:drive,a/Other:run', 'a/Harness'):
+            d = self.driver(jvm_args=f'-Dinstrumentation.transformer=PARAMETER -Dinstrumentation.parameter.symbolicPattern={pattern}')
+            self.assertEqual(d.sa_entry(), ('pkg.Main', 'main'), pattern)
+        # Without the PARAMETER transformer the pattern means nothing
+        d = self.driver(jvm_args='-Dinstrumentation.parameter.symbolicPattern=a/Harness:drive')
+        self.assertEqual(d.sa_entry(), ('pkg.Main', 'main'))
+
+    def test_sa_entry_is_passed_as_given(self):
+        jvm = '-Dinstrumentation.transformer=PARAMETER -Dinstrumentation.parameter.symbolicPattern=a/Harness:drive'
+        self.assertEqual(self.driver(jvm_args=jvm, sa_entry='a.Harness#drive(Ljava/lang/String;)V').sa_entry(),
+                         ('a.Harness', 'drive(Ljava/lang/String;)V'))
+        self.assertEqual(self.driver(sa_entry='test').sa_entry(), ('pkg.Main', 'test'))
+
+    def run_extractor(self, d, names=('Harness_drive_interprocedural.json',)):
+        calls = []
+
+        def run(cmd, check, timeout):
+            calls.append(cmd)
+            for name in names:
+                open(os.path.join(cmd[4], name), 'w').close()
+        with mock.patch.object(target.subprocess, 'run', side_effect=run):
+            d.load_sa_graph()
+        return calls
+
+    def test_extractor_command(self):
+        d = self.driver(jvm_args='-Dinstrumentation.transformer=PARAMETER -Dinstrumentation.parameter.symbolicPattern=a/Harness:drive',
+                        sa_no_callback_targets=True)
+        # A graph left from an earlier run is not taken for this one's
+        empty = d.sa_graph
+        os.makedirs(os.path.join(self.tmp.name, 'sa'))
+        open(os.path.join(self.tmp.name, 'sa', 'Main_main_interprocedural.json'), 'w').close()
+        [cmd] = self.run_extractor(d)
+        out = os.path.join(self.tmp.name, 'sa')
+        self.assertEqual(cmd, ['java', '-jar', '/x/cfg-extraction/build/libs/cfg-extractor-1.0-SNAPSHOT-all.jar',
+                               f'{os.path.abspath("cp1")}:{os.path.abspath("cp2")}', out, 'a.Harness', 'drive', 'inter',
+                               '--no-callback-targets'])
+        self.assertEqual(FakeGraph.loads, [(os.path.join(out, 'Harness_drive_interprocedural.json'), True)])
+        self.assertIsNot(d.sa_graph, empty)
+        # Extra arguments go last
+        with mock.patch.object(target.subprocess, 'run',
+                               side_effect=lambda cmd, check, timeout: open(os.path.join(cmd[4], 'H_m_interprocedural.json'), 'w').close()) as run:
+            d._run_extractor(('a.H', 'm'), ['--x', 'y'])
+        self.assertEqual(run.call_args[0][0][-2:], ['--x', 'y'])
+
+    def test_sa_jar_replaces_sa_path(self):
+        [cmd] = self.run_extractor(self.driver(sa_path=None, sa_jar='/a/cfg-extractor.jar'))
+        self.assertEqual(cmd[2], '/a/cfg-extractor.jar')
+
+    def test_no_graph_file_means_no_graph(self):
+        d = self.driver()
+        empty = d.sa_graph
+        self.run_extractor(d, names=())
+        self.assertIs(d.sa_graph, empty)
+
+    def test_async_entries_reject_the_graph(self):
+        FakeGraph.async_sites = ['n1: java.lang.Thread.start']
+        d = self.driver(sa_file='g.json', sa_path=None)
+        empty = d.sa_graph
+        d.load_sa_graph()
+        self.assertEqual(FakeGraph.loads, [('g.json', True)])
+        self.assertIs(d.sa_graph, empty)
+
+    def test_no_sa_slicing(self):
+        d = self.driver(sa_file='g.json', sa_path=None, no_sa_slicing=True, no_loop_state_matching=True)
+        self.assertFalse(DFS.SLICING)
+        self.assertFalse(Tree.LOOP_STATE_MATCHING)
+        with self.assertLogs(target.logger, 'INFO') as logs:
+            d.load_sa_graph()
+        self.assertEqual(FakeGraph.loads, [('g.json', False)])
+        self.assertTrue(any("Relevance: {'irrelevant_branches': 3}" in line for line in logs.output))
+
+    def test_slicing_by_default(self):
+        self.driver()
+        self.assertTrue(DFS.SLICING)
+        self.assertTrue(Tree.LOOP_STATE_MATCHING)
 
 
 if __name__ == '__main__':

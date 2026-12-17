@@ -563,6 +563,10 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   was taken for reached by some run (or covered on a path with the same relevant decisions): a
   run that misses it is re-solved without the failed solutions (`--divergence-retries`), as in
   sv-comp mode's `check_divergence`.
+  Pre-analysis: `--sa-file`, or the extractor (`--sa-path`/`--sa-jar`) run into `<logdir>/sa/`
+  from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
+  executor starts tracing there), else `main`. `--no-sa-slicing` and `--no-loop-state-matching`
+  apply; the `Relevance:` log line has the slicing counts; a graph with async entries is rejected.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
   undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,
