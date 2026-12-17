@@ -1366,6 +1366,31 @@ reach an assert) lose 267 assertion points, all library call sites the model cle
 (`String.contains("<bad/>")`, `StringBuffer.append(char)`, `println(String)`, `AssertionError()`);
 no `new AssertionError` point is lost and neither N2 nor N5 adds a point there. SAGraph loads all.
 
+## Instrumentation scope in the extractor (extractor side), 2026-12-17
+
+**Change (cfg-extraction, B2 of the Vul4J action items, extractor side only).** With
+`--instrumented-include/-exclude` (the executor's effective scope), classpath classes outside the
+scope become library code in the graph, as the executor does not instrument them (the Vul4J and
+OWASP desyncs in third-party jars, e.g. commons-codec). The extractor keeps a class that names
+`AssertionError`, makes a reflective call or an unusual `invokedynamic`, or names an application
+class (transitively); fields and static initializers of the other classpath classes are library
+state (`g:lib`); classes that may start threads are listed in `libraryAsyncEntries`, and SWAT
+must then not use the graph. SWAT does not pass the options yet, so nothing changes for SWAT runs.
+
+New `sa-soundness` pairs, `scope-*` (helpers in `com/google/swatscope`): `assert-helper` (the assert
+in an out-of-scope class: pulled in), `calls-app` (an out-of-scope class calls an application
+static: pulled in), `lib-field` (a library method writes a field the assert reads: `g:lib`; without
+the mapping the `b == 7` branch is irrelevant, checked on the graph), `override-callback` (an
+application override of an out-of-scope method, called back), `thread` (an out-of-scope class
+starts a thread: `libraryAsyncEntries`). They only test the scope once SWAT passes it; with the
+whole classpath expanded (today) `run_20261217_203753` gives no false SAFE (assert-helper,
+lib-field, thread: both right; calls-app, override-callback: UNKNOWN), and sa-soundness and
+relevance-soundness (`run_20261217_203953`) are otherwise unchanged.
+
+Sweep over the 636 sv-benchmarks graphs: without the options identical to the previous jar; with
+`sv-comp.cfg`'s lists identical too, original and prepared classes (no sv-benchmarks class is out
+of scope except the harness, a carve-out), up to the new `scope` metadata.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1390,3 +1415,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-04 | Field locations by declaring class, resolved like the JVM | `niklas/dev` (both repos) | "Field locations by declaring class, 2026-12-04" |
 | 2026-12-17 | Static and special calls resolved like the JVM (inherited statics, `super` calls above the direct superclass or to defaults) | `niklas/vul4j-action-items` (cfg-extraction) | "Static and special calls resolved like the JVM, 2026-12-17" |
 | 2026-12-17 | Built-in no-callback model; lambda creation and method references initialize their classes | `niklas/vul4j-action-items` (cfg-extraction) | "Built-in no-callback model; lambda and method-reference initialization, 2026-12-17" |
+| 2026-12-17 | The extractor takes SWAT's instrumentation scope (`--instrumented-include/-exclude`; SWAT side not wired) | `niklas/vul4j-action-items` (cfg-extraction) | "Instrumentation scope in the extractor (extractor side), 2026-12-17" |

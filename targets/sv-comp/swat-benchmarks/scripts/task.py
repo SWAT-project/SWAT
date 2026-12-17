@@ -50,6 +50,7 @@ class Task:
         task_dir.mkdir(parents=True, exist_ok=True)
         (task_dir / 'Main.java').write_text(self.header() + self.source)
         for fname, text in (self.extra_files or {}).items():
+            (task_dir / fname).parent.mkdir(parents=True, exist_ok=True)
             (task_dir / fname).write_text(text)
         (suite_dir / f'{self.name}.yml').write_text(
             YML.format(name=self.name, verdict='true' if self.safe else 'false',

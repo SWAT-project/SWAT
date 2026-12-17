@@ -23,9 +23,10 @@ W = ints([1001, 7])  # a = 1001, b = 7
 TASKS = {}
 
 
-def task(name, witness=W):
+def task(name, witness=W, extra=None):
+    """extra: further sources next to Main.java, {path: text}, rendered like Main.java."""
     def register(fn):
-        TASKS[name] = (fn.__doc__, witness)
+        TASKS[name] = (fn.__doc__, witness, extra or {})
         return fn
     return register
 
@@ -1874,6 +1875,186 @@ AB        input = a;
 """
 
 
+# --- SWAT's instrumentation scope (cfg-extraction ApplicationScope) ------------------------------
+# The helpers are in com/google/swatscope, which sv-comp.cfg does not instrument. With the scope
+# passed to the extractor (--instrumented-include/--instrumented-exclude) they are library code in
+# the graph, unless the extractor has to keep them; without it (today's SV-COMP runs) the graph
+# expands them like the rest of the classpath, and the walk desyncs there.
+
+SCOPE = 'com/google/swatscope/'
+
+
+@task('scope-assert-helper', extra={SCOPE + 'Checker.java': """package com.google.swatscope;
+
+public class Checker {
+    public static void fail() {
+        assert false;
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Checker;
+IMPORT
+// The assert is in a class outside the instrumentation scope. Library code reaches no assert, so
+// the extractor keeps a class that names AssertionError in the graph (ApplicationScope hazard);
+// as a library leaf, the call would be pruned.
+public class Main {
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            if (@HIT(a)@) Checker.fail();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-calls-app', extra={SCOPE + 'Relay.java': """package com.google.swatscope;
+
+public class Relay {
+    public static void run() {
+        scopeapp.Hook.check();
+    }
+}
+""", 'scopeapp/Hook.java': """package scopeapp;
+
+public class Hook {
+    public static int input;
+
+    public static void check() {
+        if (@HIT(input)@) assert false;
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Relay;
+import scopeapp.Hook;
+IMPORT
+// A class outside the instrumentation scope calls an application method directly (not an override
+// of a library method, so not a callback the extractor would look for). Library code knows no
+// application code, so the extractor keeps a class that names an application class
+// (ApplicationScope closure).
+public class Main {
+    public static void main(String[] args) {
+AB        Hook.input = a;
+        if (b == 7) {
+            Relay.run();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-lib-field', extra={SCOPE + 'Counter.java': """package com.google.swatscope;
+
+public class Counter {
+    public static int count;
+
+    public static void bump(int k) {
+        count += k;
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Counter;
+IMPORT
+// A library method writes a field of its class; the application reads it at the assert. The call is
+// a library leaf that writes library state (g:lib), so the read has to be library state too
+// (FieldLocations), or the branch around the call is irrelevant and never flipped.
+public class Main {
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            Counter.bump(1);
+        }
+        if (@HIT(a)@) {
+            if (Counter.count == 1) assert false;
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-override-callback', extra={SCOPE + 'Base.java': """package com.google.swatscope;
+
+public class Base {
+    public void hook() {
+    }
+
+    public static void runHook(Base base) {
+        base.hook();
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Base;
+IMPORT
+// An application class overrides a method of a class outside the instrumentation scope, which
+// calls it back: a callback like one from the JDK (CallbackTargets), now from a classpath library.
+public class Main {
+    static int input;
+
+    static class Mine extends Base {
+        public void hook() {
+            if (@HIT(input)@) assert false;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            Base.runHook(new Mine());
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-thread', extra={SCOPE + 'Spawner.java': """package com.google.swatscope;
+
+public class Spawner {
+    public static void spawn(Runnable job) {
+        Thread t = new Thread(job);
+        t.start();
+        try {
+            t.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Spawner;
+IMPORT
+// A class outside the instrumentation scope runs application code on a thread of its own. The
+// graph cannot show that code (it is outside main's call tree), so the extractor lists the class
+// (libraryAsyncEntries) and SWAT must not use the graph; the job's write must also reach the
+// assert's condition as a callback effect.
+public class Main {
+    static boolean done;
+
+    static class Job implements Runnable {
+        public void run() {
+            done = true;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            Spawner.spawn(new Job());
+        }
+        if (@HIT(a)@) {
+            if (done) assert false;
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
 @task('exec-loop-iid-wrap', witness=ints([1001, 66]))
 def _():
     """IMPORT
@@ -2008,6 +2189,7 @@ def render(src: str, safe: bool) -> str:
 
 
 def all_soundness_tasks():
-    for name, (src, witness) in TASKS.items():
+    for name, (src, witness, extra) in TASKS.items():
         for safe in (True, False):
-            yield Task('sa-soundness', name, safe, render(src, safe), witness, SAFE_REASON)
+            yield Task('sa-soundness', name, safe, render(src, safe), witness, SAFE_REASON,
+                       extra_files={path: render(text, safe) for path, text in extra.items()} or None)
