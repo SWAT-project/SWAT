@@ -1,7 +1,8 @@
 """
 Unit tests for TargetDriver's verdict (annotation and args mode): SAFE only when the search is
 exhausted and nothing rules it out, UNKNOWN by default, and a run that sends no trace never ends in
-SAFE (nor in a failed assert that leaves the explorer hanging).
+SAFE (nor in a failed assert that leaves the explorer hanging). A run that misses the branch side its
+solution was solved for is re-solved, and SAFE needs every such side reached.
 
 Needs the explorer's dependencies, so run it with the harness venv, from symbolic-explorer/:
     ../targets/sv-comp/scripts/.venv/bin/python3 -m unittest tests.test_target_driver -v
@@ -26,6 +27,8 @@ class FakeDatabase:
         self.tree = Tree(0)
         self.endpoints = []
         self.traces = 0
+        self.dropped, self.retired = [], []
+        self.covered = set()  # (ident, side) the last walk found covered
 
     def get_endpoints(self):
         return list(self.endpoints)
@@ -45,6 +48,15 @@ class FakeDatabase:
     def add_violation(self, endpoint_id, sym_vars):
         pass
 
+    def drop_solution(self, gid):
+        self.dropped.append(gid)
+
+    def retire_branch(self, gid):
+        self.retired.append(gid)
+
+    def projected_covered(self, endpoint_id, ident, branched):
+        return (ident, branched) in self.covered
+
 
 class TargetDriverTest(unittest.TestCase):
 
@@ -56,7 +68,7 @@ class TargetDriverTest(unittest.TestCase):
         self.driver = target.TargetDriver(SimpleNamespace(mode='annotation', sa_file=None, sa_path=None,
                                                           sa_rank_distance=False, search_order='coverage',
                                                           max_iterations=150, time_limit=0, run_timeout=0,
-                                                          violation_marker=None))
+                                                          violation_marker=None, divergence_retries=1))
         self.driver.build_command = lambda: ['java']
         self.driver.branch_log = io.StringIO()
         # Each run "sends" the traces given for it
@@ -64,27 +76,51 @@ class TargetDriverTest(unittest.TestCase):
         self.run_target = self.driver.run_command_with_timeout
 
         def run(cmd):
-            status, traces = self.runs.pop(0)
+            status, traces, *reach = self.runs.pop(0)
             if traces:
                 self.db.endpoints = ['0']
                 self.db.traces += traces
+                # The run takes the side its solution was solved for, unless told otherwise
+                pending = self.driver.pending_target
+                if pending is not None and (not reach or reach[0]):
+                    node, branched = pending[0], pending[1]
+                    setattr(node, 'branched' if branched else 'skipped', SimpleNamespace())
             return status, []
         self.driver.run_command_with_timeout = run
 
-    def explore(self, runs, rounds):
-        """Runs exec with the given runs ((status, traces sent)) and, per round, the solver's
-        result for each branch the round offers."""
+    def explore(self, runs, rounds, sliced=()):
+        """Runs exec with the given runs ((status, traces sent[, whether it reaches the side its
+        solution was solved for, default yes])) and, per round, the solver's result for each branch
+        the round offers: a result, or (gid, result) to offer the tree node gid again. Branches in
+        `sliced` have a sliced query."""
         self.runs = list(runs)
         rounds = [list(r) for r in rounds]
+        self.nodes = {}
+        self.solver_calls = []
+
+        def node(gid):
+            if gid not in self.nodes:
+                # A tree node whose skipped side a trace took, so the branched side is open
+                self.nodes[gid] = SimpleNamespace(id=gid, gid=gid, inputs=[], branched=None, skipped=SimpleNamespace(),
+                                                  ident=('sig', gid), sliced_query=gid in sliced, result=None)
+            return self.nodes[gid]
 
         def select_branch(**kwargs):
-            return [SimpleNamespace(id=1, inputs=[], result=r) for r in (rounds.pop(0) if rounds else [])]
+            offered = []
+            for i, r in enumerate(rounds.pop(0) if rounds else []):
+                gid, result = r if isinstance(r, tuple) else (100 * len(self.solver_calls) + i + 1, r)
+                n = node(gid)
+                n.result = result
+                offered.append(n)
+            return offered
 
-        def solve_branch(branch):
+        def solve_branch(branch, **kw):
+            self.solver_calls.append((branch.gid, kw))
             return branch.result, {}
         with mock.patch.object(target.StrategyService, 'select_branch', side_effect=select_branch), \
                 mock.patch.object(target.StrategyService, 'is_symbolic_branch', return_value=True), \
-                mock.patch.object(target.StrategyService, 'solve_branch', side_effect=solve_branch):
+                mock.patch.object(target.StrategyService, 'solve_branch', side_effect=solve_branch), \
+                mock.patch.object(target.Z3Handler, 'retry_constraints', side_effect=lambda failed: ['exclude'] * len(failed)):
             return self.driver.exec()
 
     def test_exhausted_search_is_safe(self):
@@ -129,6 +165,53 @@ class TargetDriverTest(unittest.TestCase):
     def test_iteration_limit_is_unknown(self):
         self.driver.args.max_iterations = 1
         verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1)], [[SATResult.SAT]])
+        self.assertEqual(verdict, target.Verdict.UNKNOWN)
+
+    def test_run_missing_its_side_rules_out_safe(self):
+        # The run of branch 1's solution takes the other side; with no retry left, DFS never offers
+        # branch 1 again (it counts as claimed), so an exhausted search proves nothing
+        self.driver.args.divergence_retries = self.driver.divergence_retries = 0
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1, False)],
+                               [[(1, SATResult.SAT)], [(2, SATResult.UNSAT)]])
+        self.assertTrue(self.driver.exhausted)
+        self.assertEqual(verdict, target.Verdict.UNKNOWN)
+        self.assertEqual(self.db.dropped, [])
+
+    def test_run_reaching_its_side_allows_safe(self):
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1)],
+                               [[(1, SATResult.SAT)], [(2, SATResult.UNSAT)]])
+        self.assertEqual(verdict, target.Verdict.SAFE)
+
+    def test_divergence_is_resolved_without_the_failed_solution(self):
+        # The second run misses branch 1, which is offered again and re-solved with the failed
+        # solution excluded; the third run reaches it
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1, False),
+                                (target.ExecutionStatus.SUCCESS, 1)],
+                               [[(1, SATResult.SAT)], [(1, SATResult.SAT)], [(2, SATResult.UNSAT)]])
+        self.assertEqual(self.db.dropped, [1])
+        self.assertEqual([kw for gid, kw in self.solver_calls if gid == 1], [{}, {'extra_exprs': ['exclude']}])
+        self.assertEqual(verdict, target.Verdict.SAFE)
+
+    def test_divergence_without_another_solution_rules_out_safe(self):
+        # The re-solve finds no other solution: that proves nothing, the branch is retired
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1, False)],
+                               [[(1, SATResult.SAT)], [(1, SATResult.UNSAT)]])
+        self.assertEqual(self.db.retired, [1])
+        self.assertTrue(self.driver.exhausted)
+        self.assertEqual(verdict, target.Verdict.UNKNOWN)
+
+    def test_sliced_solution_reached_on_another_path(self):
+        # A sliced query's run may take other irrelevant decisions: the side counts once the walk
+        # finds it covered on a path with the same relevant decisions
+        self.db.covered = {(('sig', 1), True)}
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1, False)],
+                               [[(1, SATResult.SAT)], [(2, SATResult.UNSAT)]], sliced={1})
+        self.assertEqual(self.db.dropped, [])
+        self.assertEqual(verdict, target.Verdict.SAFE)
+
+    def test_sliced_solution_not_reached_rules_out_safe(self):
+        verdict = self.explore([(target.ExecutionStatus.SUCCESS, 1), (target.ExecutionStatus.SUCCESS, 1, False)],
+                               [[(1, SATResult.SAT)], [(2, SATResult.UNSAT)]], sliced={1})
         self.assertEqual(verdict, target.Verdict.UNKNOWN)
 
     def test_violation_marker(self):

@@ -9,12 +9,12 @@ from enum import Enum
 
 from data.Database import Database
 from driver.SymbolicStorage import SymbolicStorage, DataTypes
-from driver.SVCompDriver import escape_java_string, INCOMPLETE_SEARCH_ERRORS
+from driver.SVCompDriver import escape_java_string, INCOMPLETE_SEARCH_ERRORS, DIVERGENCE_RETRIES
 from data.StaticAnalysisGraph.SAGraph import SAGraph
 
 import log
 logger = log.get_logger()
-from solver.SolverHandler import SATResult
+from solver.SolverHandler import SATResult, Z3Handler
 from strategy.StrategyService import StrategyService
 
 
@@ -61,6 +61,17 @@ class TargetDriver:
         self.sa_graph = SAGraph() # static analysis graph
         self.exhausted = False  # every symbolic branch was tried and found UNSAT
         self.start_time = time.perf_counter()
+        # Divergence (see check_divergence): the branch the next run's solution was solved for, as
+        # (the tree's node, whether its branched side is the open one, the solution, whether the
+        # solution came from a sliced query)
+        self.pending_target: tuple[object, bool, dict, bool] | None = None
+        # Every branch side a solution was taken for, as (node, branched side). DFS never offers a
+        # solved branch again, so a side no run reached would stay unexplored for good: SAFE needs
+        # each of them reached (see final_verdict).
+        self.solved_sides: list[tuple[object, bool]] = []
+        # The solutions of each branch (by gid) whose runs did not reach it
+        self.failed_solutions: dict[int, list[dict]] = {}
+        self.divergence_retries = getattr(args, 'divergence_retries', DIVERGENCE_RETRIES)
 
     def build_command(self) -> list[str]:
         """Builds the Java command list with given parameters."""
@@ -217,7 +228,17 @@ class TargetDriver:
                 gave_up = True
                 break
 
-            sat, sol = StrategyService.solve_branch(branch)
+            failed = self.failed_solutions.get(branch.gid)
+            if failed:
+                # Re-solve without the solutions whose runs missed it. UNSAT under these constraints
+                # proves nothing (and is not recorded): the branch is retired, its side stays
+                # unreached, and final_verdict rules out SAFE.
+                sat, sol = StrategyService.solve_branch(branch, extra_exprs=Z3Handler.retry_constraints(failed))
+                if sat == SATResult.UNSAT:
+                    logger.warning(f'[EXPLORER] Branch {branch.id}: no solution left besides the ones whose runs missed it, giving up on it')
+                    Database.instance().retire_branch(branch.gid)
+            else:
+                sat, sol = StrategyService.solve_branch(branch)
 
             if self.branch_log is None:
                 self.branch_log = open("branches.log", "w")
@@ -230,6 +251,10 @@ class TargetDriver:
                 logger.info(f'[EXPLORER] Solved branch {branch.id}')
                 logger.info(f'[EXPLORER] Solution: {sol_viz}')
 
+                # The branch is the tree's own node: it gets its other side once a run reaches it
+                side = branch.branched is None
+                self.pending_target = (branch, side, sol, bool(getattr(branch, 'sliced_query', False)))
+                self.solved_sides.append((branch, side))
                 # Register the solution in symbolic storage
                 self.sym_storage.register_inputs(branch.inputs)
                 self.sym_storage.store_solution(sol)
@@ -301,11 +326,15 @@ class TargetDriver:
                 logger.error(f'[EXPLORER] Expected the traces of one endpoint, got {len(endpoints)}: stopping')
                 break
             self.endpoint_id = endpoints[0]
-            if status != ExecutionStatus.VIOLATION and Database.instance().trace_count() == traces_before:
+            received_trace = Database.instance().trace_count() > traces_before
+            if status != ExecutionStatus.VIOLATION and not received_trace:
                 # E.g. the executor failed to send its trace: the branch this run's input was solved
                 # for may be uncovered, so the search can no longer show SAFE
                 logger.warning(f'[EXPLORER] Run {iteration} sent no trace')
                 Database.instance().record_execution_error(self.endpoint_id, 'no_trace', f'run {iteration} sent no trace')
+            if received_trace and status != ExecutionStatus.VIOLATION:
+                self.check_divergence()
+            self.pending_target = None
 
             # Visualize DB tree
             # print("Plotting DB Tree...", flush=True)
@@ -334,14 +363,62 @@ class TargetDriver:
         
         return self.state.verdict
 
+    @staticmethod
+    def side_reached(node, branched: bool) -> bool:
+        """Whether some run took the given side of the tree's node."""
+        return (node.branched if branched else node.skipped) is not None
+
+    def check_divergence(self) -> None:
+        """Checks that the last run took the side of the branch its solution was solved for.
+
+        If not, the branch is re-solved with the failed solutions excluded (see retrieve_solution),
+        up to divergence_retries times. A solution from a sliced query may lead the run to the side
+        on another path with the same relevant decisions, which only the next walk can tell; that,
+        and a branch whose retries ran out, is left to final_verdict, which rules out SAFE while
+        the side is unreached.
+        """
+        if self.pending_target is None:
+            return
+        node, branched, sol, sliced = self.pending_target
+        if self.side_reached(node, branched):
+            return
+        if sliced:
+            logger.info(f'[EXPLORER] The run did not take the side of branch {node.id} its sliced query was solved for; '
+                        f'it counts once a path with the same relevant decisions reaches it')
+            return
+        failed = self.failed_solutions.setdefault(node.gid, [])
+        failed.append(sol or {})
+        if len(failed) <= self.divergence_retries:
+            logger.warning(f'[EXPLORER] Diverged from branch {node.id}: the run did not take the side its solution was '
+                           f'solved for. Re-solving it without the failed solutions ({len(failed)}/{self.divergence_retries}).')
+            Database.instance().drop_solution(node.gid)
+        else:
+            logger.warning(f'[EXPLORER] Diverged from branch {node.id}, giving up on it after {len(failed)} solutions')
+
+    def unreached_solved_sides(self) -> list:
+        """The branches a solution was taken for whose side no run has reached, not even on a path
+        with the same relevant decisions (see dfs: covered)."""
+        db = Database.instance()
+        unreached, seen = [], set()
+        for node, branched in self.solved_sides:
+            if (id(node), branched) in seen or self.side_reached(node, branched):
+                continue
+            seen.add((id(node), branched))
+            ident = getattr(node, 'ident', None)
+            if ident is not None and db.projected_covered(self.endpoint_id, ident, branched):
+                continue
+            unreached.append(node)
+        return unreached
+
     def out_of_time(self) -> bool:
         return bool(self.args.time_limit) and time.perf_counter() - self.start_time > self.args.time_limit
 
     def final_verdict(self) -> Verdict:
         """
         The verdict: VIOLATION once a run violated the property; SAFE only if the search is
-        exhausted and no trace lost symbolic context or precision, the SA walk stayed in step
-        and every run's path is in the tree; UNKNOWN otherwise.
+        exhausted and no trace lost symbolic context or precision, the SA walk stayed in step,
+        every run's path is in the tree and every branch side a solution was solved for was
+        reached; UNKNOWN otherwise.
         """
         if self.state.verdict == Verdict.VIOLATION or not self.exhausted or self.endpoint_id is None:
             return self.state.verdict
@@ -358,6 +435,9 @@ class TargetDriver:
         incomplete = sorted({e.get('kind') for e in tree.execution_errors if e.get('kind') in INCOMPLETE_SEARCH_ERRORS})
         if incomplete:
             reasons.append(f'the search is incomplete ({", ".join(incomplete)})')
+        unreached = self.unreached_solved_sides()
+        if unreached:
+            reasons.append(f'no run reached the side of branch(es) {[n.id for n in unreached]} their solutions were solved for')
         if reasons:
             logger.warning(f'[EXPLORER] The search is exhausted, but not SAFE: {"; ".join(reasons)}')
             return Verdict.UNKNOWN

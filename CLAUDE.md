@@ -558,6 +558,11 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
     true; not reported upstream yet.
 - **Verdicts:** false SAFE (`violation -> safe`) is the outcome that matters most, and a pruning
   bug causes exactly that. Check any new one before trusting a run.
+- **Annotation and args mode** (`driver/TargetDriver.py`, the thesis probes' driver): one JVM per
+  run. SAFE needs an exhausted search, no loss flag or desync, and every branch side a solution
+  was taken for reached by some run (or covered on a path with the same relevant decisions): a
+  run that misses it is re-solved without the failed solutions (`--divergence-retries`), as in
+  sv-comp mode's `check_divergence`.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
   undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,
