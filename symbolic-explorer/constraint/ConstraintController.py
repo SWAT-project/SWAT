@@ -47,6 +47,7 @@ class ConstraintController:
         approximateModel = request.approximateModel
         stackOverflow = request.stackOverflow
         userFacts = request.userFacts
+        callbacks = request.callbacks
 
         # Start a new thread to add constraints
         thread = threading.Thread(target=ConstraintService.add_constraints, kwargs={
@@ -63,7 +64,8 @@ class ConstraintController:
             'violation': violation,
             'approximate_model': approximateModel,
             'stack_overflow': stackOverflow,
-            'user_facts': userFacts})
+            'user_facts': userFacts,
+            'callbacks': callbacks})
         thread.start()
         thread.join() # To ensure trace is added in SV-Comp mode
         # Return a response indicating that the request has been accepted

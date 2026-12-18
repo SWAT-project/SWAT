@@ -44,6 +44,9 @@ class Tree:
         self.approximate_traces: set[str] = set()
         # The hand-written facts any execution relied on (user facts): a SAFE verdict assumes them.
         self.user_facts: set[str] = set()
+        # The callbacks from library code any execution made, as "<owner.name(desc)> <call site key>"
+        # (see SAGraph.refuted_by_callbacks): one the graph ruled out rules out SAFE.
+        self.callbacks: set[str] = set()
         # The hand-written facts a walk relied on (see DFS._classify): a SAFE verdict assumes them.
         self.relied_facts: set[str] = set()
         # Traces whose execution had a StackOverflowError reach the target's code: their outcome

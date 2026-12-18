@@ -154,7 +154,17 @@ class DTOBuilder {
                 symbolicTrace.isSymbolicPrecisionLoss(), TrackingGuard.targetOverflowed)
                 .trackingStopped(TrackingGuard.internalError, TrackingGuard.reason())
                 .userFacts(de.uzl.its.swat.facts.UserFacts.used())
+                .callbacks(callbacksOf(symbolicTrace))
                 .unliftedParameters(ThreadHandler.getUnliftedParameters(threadId));
+    }
+
+    /** The trace's callbacks (SymbolicTraceHandler.recordCallback), with the overflow marker last. */
+    static java.util.List<String> callbacksOf(SymbolicTrace symbolicTrace) {
+        java.util.List<String> callbacks = new java.util.ArrayList<>(symbolicTrace.getCallbacks());
+        if (symbolicTrace.isCallbacksOverflowed()) {
+            callbacks.add(SymbolicTraceHandler.CALLBACKS_OVERFLOWED);
+        }
+        return callbacks;
     }
 
     /** Symbols already reported as undeclared, so each is logged once. */

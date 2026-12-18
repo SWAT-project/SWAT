@@ -593,6 +593,42 @@ def is_async_entry(declaring_class: str, return_type: str, name: str, params: st
     return declaring_class == "java.lang.ref.Cleaner" and name == "register"
 
 
+# --- callbacks the graph ruled out ----------------------------------------------------------------
+
+# The executor reports each callback from library code into application code (TraceDTO.callbacks) as
+# "<owner.name(desc)> <call site key or ->"; this one stands for more than it lists.
+CALLBACKS_OVERFLOWED = "* *"
+
+_PRIMITIVE_DESCRIPTORS = {"boolean": "Z", "byte": "B", "char": "C", "short": "S", "int": "I", "long": "J",
+                          "float": "F", "double": "D", "void": "V"}
+# `<declaring class: return type name(parameters)>`, constructors and initializers included
+_SIGNATURE = re.compile(r"<([^:<>]+): (\S+) (<?[^ (<>]+>?)\(([^)]*)\)>")
+
+
+def jvm_descriptor(soot_type: str) -> str:
+    """A SootUp type name (`int`, `java.lang.String[]`) as a JVM descriptor."""
+    dims = 0
+    while soot_type.endswith("[]"):
+        soot_type, dims = soot_type[:-2], dims + 1
+    return "[" * dims + (_PRIMITIVE_DESCRIPTORS.get(soot_type) or "L" + soot_type.replace(".", "/") + ";")
+
+
+def _name_and_descriptor(match: re.Match[str]) -> tuple[str, str]:
+    declaring, ret, name, params = match.groups()
+    desc = "(" + "".join(jvm_descriptor(p.strip()) for p in params.split(",") if p.strip()) + ")" + jvm_descriptor(ret)
+    return declaring.replace(".", "/"), name + desc
+
+
+def method_key(signature: str | None) -> str | None:
+    """A SootUp method signature (`<pkg.C: int m(java.lang.String)>`) as the executor names the
+    method (`pkg/C.m(Ljava/lang/String;)I`, the first part of a key); None if it is none."""
+    match = _SIGNATURE.fullmatch(signature or "")
+    if match is None:
+        return None
+    owner, name_desc = _name_and_descriptor(match)
+    return f"{owner}.{name_desc}"
+
+
 # --- loading -----------------------------------------------------------------------------------
 
 # Edge types that continue within the method along the one fall-through slot. THROW is an explicit
@@ -612,6 +648,13 @@ class SAGraph:
         self.entry_node: SANode | None = None
         # The relevance analysis' statistics, None if it did not run (see load_json_graph).
         self.relevance_stats: RelevanceStats | None = None
+        # The callbacks the graph rules out (see refuted_by_callbacks): the keys of the library call
+        # sites the extractor's no-callback model cleared (noCallback nodes), as (method, call kind)
+        # for those without an exact key, and the methods its callback RTA dropped.
+        self.no_callback_keys: set[str] = set()
+        self.no_callback_open_keys: list[str] = []
+        self.no_callback_sites: set[tuple[str, str]] = set()
+        self.rta_dropped: set[str] = set()
 
     def assumed_facts(self) -> list[str]:
         """
@@ -643,6 +686,41 @@ class SAGraph:
         for name in (self.json_graph.get("metadata") or {}).get("libraryAsyncEntries") or []:
             sites.append(f'library class: {name}')
         return sites
+
+    def refuted_by_callbacks(self, callbacks: Any) -> list[str]:
+        """
+        What the executions' callbacks (Tree.callbacks, as the executor reports them) refute of
+        the graph: a callback from a library call the extractor's no-callback model cleared (a
+        noCallback node: it is no assertion point even when a callback may reach an assert,
+        cfg-extraction NoCallbackModel), or into a method its callback RTA dropped because the
+        program never creates an object library code could call it on (`callbacksDroppedByRta`,
+        InstantiatedTypes). Either way the graph may have pruned the path to a violation, so SAFE
+        is ruled out. Only explored paths can show it: a check of the analysis, not a proof.
+
+        A call site without an exact key matches by method and call kind (any line); a key with an
+        open ordinal by keys_match. Both err towards refuting.
+        """
+        refuted: list[str] = []
+        anything = bool(self.no_callback_keys or self.no_callback_open_keys or self.no_callback_sites
+                        or self.rta_dropped)
+        if not anything:
+            return refuted
+        for entry in sorted(callbacks):
+            if entry == CALLBACKS_OVERFLOWED:
+                refuted.append("an execution made more callbacks than it reports, so they cannot be checked")
+                continue
+            method, _, key = entry.partition(" ")
+            if method in self.rta_dropped:
+                refuted.append(f"callback RTA: {method} was called back (from {key}), but no object for it was found")
+            if key and key != "-" and self._no_callback_site(key):
+                refuted.append(f"no-callback model: the library call {key} called back into {method}")
+        return refuted
+
+    def _no_callback_site(self, key: str) -> bool:
+        if key in self.no_callback_keys or any(keys_match(k, key) for k in self.no_callback_open_keys):
+            return True
+        parts = key.split("|")
+        return len(parts) >= 3 and (parts[0], parts[2]) in self.no_callback_sites
 
     def load_json_graph(self, path: str, targets: str = "assertionPointIds", slicing: bool = True,
                         open_entry: bool | Callable[[str | None], bool] = False) -> None:
@@ -731,6 +809,21 @@ class SAGraph:
                 keys[n.key] = n
         for k in duplicates: # cannot tell which one is meant
             del keys[k]
+
+        for json_node in self.json_graph["nodes"]:
+            if json_node.get("noCallback") is not True:
+                continue
+            key = json_node.get("key")
+            if key is not None and "|*" not in key:
+                self.no_callback_keys.add(key)
+            elif key is not None:
+                self.no_callback_open_keys.append(key)
+            else:
+                match = _SIGNATURE.search(json_node.get("statement") or "")
+                method = method_key(self.nodes[json_node["id"]].method)
+                if match is not None and method is not None:
+                    self.no_callback_sites.add((method, "call:" + _name_and_descriptor(match)[1]))
+        self.rta_dropped = {m for m in map(method_key, metadata.get("callbacksDroppedByRta") or ()) if m is not None}
 
         self.entry_node = self.nodes[self.json_graph["entryNodeId"]]
         # Callbacks are only an extra concern for asserts: for runtime exceptions, every library call

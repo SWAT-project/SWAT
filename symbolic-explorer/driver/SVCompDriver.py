@@ -919,6 +919,14 @@ class SVCompDriver:
             logger.warning(f'[USER FACTS] Refuted at run time: {"; ".join(refuted)} - downgrading {verdict.name} to UNKNOWN')
             verdict = Verdict.UNKNOWN
 
+        refuting = self.refuting_callbacks()
+        if refuting and verdict in (Verdict.SAFE, Verdict.NO_SYMBOLIC_VARS):
+            # A run made a callback the graph ruled out (SAGraph.refuted_by_callbacks): the pruning
+            # that relied on it may have hidden a violation
+            logger.warning(f'[SA] A run refuted the static pre-analysis: {"; ".join(refuting[:5])} - '
+                           f'downgrading {verdict.name} to UNKNOWN')
+            verdict = Verdict.UNKNOWN
+
         if verdict == Verdict.NO_SYMBOLIC_VARS:
             verdict = Verdict.SAFE
         with self.verdict_lock:
@@ -951,11 +959,23 @@ class SVCompDriver:
 
         self.kill_current_process()
 
+    def refuting_callbacks(self) -> list[str]:
+        """The callbacks of the runs that the adopted graph ruled out (SAGraph.refuted_by_callbacks)."""
+        graph = getattr(self, 'sa_graph', None)
+        if graph is None or graph.entry_node is None:
+            return []
+        return graph.refuted_by_callbacks(Database.instance().get_tree(ENDPOINT_ID).callbacks)
+
     def sa_stats(self) -> dict[str, Any]:
         """The pre-analysis' statistics, with the counts of the last walk (Tree.walk) and what the
         relevance analysis did in the walks."""
         stats = self.sa.stats(self.sa_adopted_round)
         stats['last_walk'] = dict(StrategyService.walk_stats)
+        # Callbacks from library code the runs made, and those the graph ruled out
+        stats['callbacks'] = len(Database.instance().get_tree(ENDPOINT_ID).callbacks)
+        refuting = self.refuting_callbacks()
+        if refuting:
+            stats['refuted_by_callbacks'] = refuting
         if self.sa.slicing and stats.get('relevance') is not None:
             tree = Database.instance().get_tree(ENDPOINT_ID)
             stats['relevance'] = dict(stats['relevance'],

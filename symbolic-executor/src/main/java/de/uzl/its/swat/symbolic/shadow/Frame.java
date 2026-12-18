@@ -48,6 +48,14 @@ public class Frame {
     }
 
     /**
+     * The method library code last called back into in this library frame (as the class depot
+     * names it), so that each callback is reported once per frame and method
+     * (SymbolicTraceHandler.recordCallback), not once per instruction.
+     */
+    @Getter @lombok.Setter
+    private String callbackMethod;
+
+    /**
      * Whether code runs in this frame that SWAT does not track: a method left uninstrumented
      * because it is too large once instrumented (see UntrackedMethodAdapter). The instruction
      * processor skips everything until the frame's own end (see SymbolicInstructionProcessor).

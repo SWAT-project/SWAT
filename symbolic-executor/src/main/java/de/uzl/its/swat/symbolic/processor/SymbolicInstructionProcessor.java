@@ -91,6 +91,24 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
      * Records the context loss of an untracked method (see UntrackedMethodAdapter): the trace's
      * flag, and the method as a missing, context-loss invocation (TestcaseStats names it).
      */
+    /**
+     * Reports a callback into application code (see SymbolicTraceHandler.recordCallback): the
+     * method, and the call site of the library frame it runs in. Once per frame and method (the
+     * class depot gives the same identifier object each time, so the check is cheap).
+     */
+    private static void recordCallback(long threadId, Frame libraryFrame, String className, String methodIdentifier)
+            throws de.uzl.its.swat.common.exceptions.NoThreadContextException {
+        if (libraryFrame.getCallbackMethod() == methodIdentifier) {
+            return;
+        }
+        libraryFrame.setCallbackMethod(methodIdentifier);
+        String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
+        String method = Util.formatClassName(className) + "." + parts[parts.length - 2] + parts[parts.length - 1];
+        String key = libraryFrame.getCallSite() < 0 ? null
+                : de.uzl.its.swat.instrument.BranchKeys.keyOf(libraryFrame.getCallSite());
+        ThreadHandler.getSymbolicTraceHandler(threadId).recordCallback(method, key);
+    }
+
     private void recordUntrackedMethodContextLoss(long threadId, long iid) {
         try {
             int cid = (int) GlobalStateForInstrumentation.extractCid(iid);
@@ -354,6 +372,7 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                     // application itself through that type, e.g. Runnable.run(): the graph has it.)
                     visitor.getStack().markActiveFrameCallback();
                     de.uzl.its.swat.facts.UserFacts.calledBack(Util.formatClassName(actualClassNameFull), actualMethodIdentifier);
+                    recordCallback(id, visitor.getStack().getActiveFrame(), actualClassNameFull, actualMethodIdentifier);
                 }
 
                 // Track when we enter delegation context
@@ -403,6 +422,12 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                         // it branches on or writes is lost to the symbolic state.
                         recordUnknownSpaceContextLoss(id, expectedCnameFull, expectedMethodName,
                                 actualMethodIdentifier, logger);
+                        if (!Util.shouldInstrument(expectedCnameFull) && Util.shouldInstrument(actualClassNameFull)) {
+                            // A callback the instructions of which are skipped: the context loss
+                            // rules out SAFE already, reported for the explorer's check all the same
+                            recordCallback(id, visitor.getStack().getActiveFrame(), actualClassNameFull,
+                                    actualMethodIdentifier);
+                        }
                     }
                     isInUnknownSpace = true;
                     logger.info(Util.DIVIDER);

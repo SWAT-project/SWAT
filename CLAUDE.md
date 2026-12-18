@@ -166,7 +166,17 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   turns that off, which is unsound. The extractor gets the target's classpath without Z3's jar
   (`StaticPreAnalysis._is_swat_library`): its classes would count as application code. Only
   callbacks into classes the program may create count (cfg-extraction `InstantiatedTypes`, from a
-  `main` entry; the rest are in graph metadata `callbacksDroppedByRta`, nothing reads it yet).
+  `main` entry, or from the roots `--callback-rta-roots` names: TargetDriver passes main of
+  `--target` for any other entry, none for a `-jar` target or a JUnit/TestNG runner, which keeps
+  every callback; the rest are in graph metadata `callbacksDroppedByRta`).
+- **Run-time check of those assumptions** (`SAGraph.refuted_by_callbacks`): the executor reports
+  each callback from library code once per library frame and method (`TraceDTO.callbacks`,
+  `"<owner.name(desc)> <key of the library call>"`, also one run in unknown space, at most 1000,
+  then `"* *"`). A callback under a call site the extractor's no-callback model cleared
+  (`noCallback` node; without an exact key by method and call kind) or into a method in
+  `callbacksDroppedByRta` refutes the graph: SAFE (and `NO_SYMBOLIC_VARS`) becomes UNKNOWN
+  (SVCompDriver, TargetDriver, HTTPDriver; `stats.json` `static_analysis.refuted_by_callbacks`,
+  `callbacks`). Only explored paths show it: a check, not a proof.
 - **Code outside main's call tree** (threads, shutdown hooks, executors: `SAGraph.async_entry_sites`)
   makes the graph unusable: it is rejected and the run explores unpruned. So does a classpath
   library class that may run such code (graph metadata `libraryAsyncEntries`, below).

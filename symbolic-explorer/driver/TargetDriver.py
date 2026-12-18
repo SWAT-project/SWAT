@@ -66,6 +66,9 @@ DEFAULT_SOLVER_TIMEOUT_S = 60
 # A plain Java identifier: a PARAMETER pattern's method part that names one method, not a regex
 JAVA_IDENTIFIER = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
 PARAMETER_PATTERN_KEY = 'instrumentation.parameter.symbolicPattern'
+# Main classes of test runners: what they run before a test (the runner itself, @Before methods,
+# rules) is open-ended, so the callback RTA gets no roots for an entry they run (see callback_rta_roots)
+TEST_RUNNER_PREFIXES = ('org.junit.', 'junit.', 'org.testng.')
 TRANSFORMER_KEY = 'instrumentation.transformer'
 
 # --jdk17-compat: the --add-opens @argfile, and the JAXB jars (./gradlew :symbolic-executor:copyJdk17CompatJars)
@@ -540,19 +543,39 @@ class TargetDriver:
             raise FileNotFoundError(f'expected one *_interprocedural.json in {out_dir}, found {len(graphs)}')
         return graphs[0]
 
+    def callback_rta_roots(self, entry: tuple[str, str]) -> list[str]:
+        """The extractor's --callback-rta-roots for `entry`: the code that runs before it in the
+        target's JVM (a fresh one per run), main of --target. The extractor's callback RTA (which
+        callbacks count: only those into objects the program may create) applies to a main entry by
+        itself, and to no other entry without roots, which then keeps every callback. None for a
+        -jar target (its main class is not known here) or a test runner (open-ended)."""
+        target = self.args.target
+        entry_class, entry_method = entry
+        if entry_class == target and entry_method.split('(')[0] == 'main':
+            return []
+        if target.endswith('.jar'):
+            return []
+        if target.startswith(TEST_RUNNER_PREFIXES):
+            logger.info(f'[EXPLORER] {target} runs code before the entry that the static pre-analysis cannot '
+                        f'see: every callback counts')
+            return []
+        return [f'--callback-rta-roots={target}.main([Ljava/lang/String;)V']
+
     def extractor_args(self, entry: tuple[str, str]) -> list[str]:
-        """The extractor's options besides the entry: the executor's instrumentation scope
+        """The extractor's options besides the entry: the roots of its callback RTA
+        (callback_rta_roots), and the executor's instrumentation scope
         (svcomp/InstrumentationScope.py; from class preparation, else the helper with the runs'
         -D options; none with --sa-whole-classpath)."""
+        roots = self.callback_rta_roots(entry)
         scope, why = resolve_scope(self.args, self.preparation.scope, getattr(self.args, 'java_path', None),
                                    getattr(self.args, 'agent', None), getattr(self.args, 'config', None),
                                    self.jvm_defines())
         if scope is None:
             logger.info(f'[EXPLORER] The static pre-analysis expands the whole classpath ({why})')
-            return []
+            return roots
         logger.info(f'[EXPLORER] Instrumentation scope ({scope.source}): include {list(scope.include)}, '
                     f'exclude {list(scope.exclude)}')
-        return extractor_scope_args(scope)
+        return roots + extractor_scope_args(scope)
 
     def open_entry(self, method: str | None) -> bool:
         """Whether the graph's entry `method` (its signature) has a caller the graph does not show,
@@ -670,6 +693,10 @@ class TargetDriver:
         incomplete = sorted({e.get('kind') for e in tree.execution_errors if e.get('kind') in INCOMPLETE_SEARCH_ERRORS})
         if incomplete:
             reasons.append(f'the search is incomplete ({", ".join(incomplete)})')
+        if self.sa_graph.entry_node is not None:
+            refuting = self.sa_graph.refuted_by_callbacks(tree.callbacks)
+            if refuting:
+                reasons.append(f'a run refuted the static pre-analysis: {"; ".join(refuting[:5])}')
         unreached = self.unreached_solved_sides()
         if unreached:
             reasons.append(f'no run reached the side of branch(es) {[n.id for n in unreached]} their solutions were solved for')

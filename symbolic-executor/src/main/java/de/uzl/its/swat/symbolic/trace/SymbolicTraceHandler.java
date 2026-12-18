@@ -344,6 +344,28 @@ public class SymbolicTraceHandler {
      * with new String() in user code. In such cases, the original reference equality check would
      * return false for different objects, but value equality returns true for equal content.
      */
+    /** How many distinct callbacks a trace lists (see {@link #recordCallback}). */
+    static final int MAX_CALLBACKS = 1000;
+
+    /** What a trace lists in place of the callbacks past {@link #MAX_CALLBACKS}: any method, any call site. */
+    static final String CALLBACKS_OVERFLOWED = "* *";
+
+    /**
+     * Records that library code called back into application code: into {@code method}
+     * ({@code owner.name(desc)}), inside the library call made at {@code callSiteKey} (its
+     * BranchKeys key, null if it has none). The explorer checks them against the static
+     * pre-analysis graph, which may have assumed that call cannot call back, or that no object of
+     * the method's class reaches library code (callback RTA): a callback it ruled out refutes the
+     * graph, and SAFE with it (cfg-extraction NoCallbackModel and InstantiatedTypes).
+     */
+    public void recordCallback(String method, String callSiteKey) {
+        if (symbolicTrace.getCallbacks().size() >= MAX_CALLBACKS) {
+            symbolicTrace.setCallbacksOverflowed(true);
+            return;
+        }
+        symbolicTrace.getCallbacks().add(method + " " + (callSiteKey == null ? "-" : callSiteKey));
+    }
+
     public void recordReferenceSemanticChange() {
         logger.warn("Reference semantic change detected: user-de-interned strings compared via Objects.equals");
         symbolicTrace.setReferenceSemanticChange(true);

@@ -37,6 +37,7 @@ class HTTPDriverTest(unittest.TestCase):
         self.driver.endpoint_id = '0'
         self.driver.last_trace_id = None
         self.driver.stats = {'server_errors': 0, 'no_trace': 0}
+        self.driver.sa_graph = http.SAGraph()
         self.driver.url_template = '/api/pat/<string_18>/<int_3>?q=<string_19>'
         self.driver.parsed_url_vars = self.driver._parse_url_template()
 
@@ -56,6 +57,16 @@ class HTTPDriverTest(unittest.TestCase):
         self.assertEqual(self.driver.stats['no_trace'], 0)
         self.driver.state.verdict = http.Verdict.SAFE
         self.assertEqual(self.driver.final_verdict(), http.Verdict.SAFE)
+
+    def test_a_callback_the_graph_ruled_out_rules_out_safe(self):
+        from tests.test_callback_refutation import APPEND_KEY, graph
+        self.witness = {'trace_id': 't1', 'violation': None}
+        self.driver.determine_next_step(http.ExecutionStatus.SUCCESS, {'status_code': 200})
+        self.driver.state.verdict = http.Verdict.SAFE
+        self.driver.sa_graph = graph()
+        self.tree.callbacks.add(f'Main$Item.toString()Ljava/lang/String; {APPEND_KEY}')
+        with self.assertLogs(http.logger, 'WARNING'):
+            self.assertEqual(self.driver.final_verdict(), http.Verdict.UNKNOWN)
 
     def test_path_segment_domain(self):
         for value, outside in (('', True), ('.', True), ('..', True), ('a/b', True), ('...', False), ('a b', False)):

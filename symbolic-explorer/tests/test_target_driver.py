@@ -406,7 +406,7 @@ class PreAnalysisTest(unittest.TestCase):
         out = os.path.join(self.tmp.name, 'sa')
         self.assertEqual(cmd, ['java', '-jar', '/x/cfg-extraction/build/libs/cfg-extractor-1.0-SNAPSHOT-all.jar',
                                f'{os.path.abspath("cp1")}:{os.path.abspath("cp2")}', out, 'a.Harness', 'drive', 'inter',
-                               '--no-callback-targets'])
+                               '--no-callback-targets', '--callback-rta-roots=pkg.Main.main([Ljava/lang/String;)V'])
         self.assertEqual(FakeGraph.loads, [(os.path.join(out, 'Harness_drive_interprocedural.json'), True)])
         self.assertIsNot(d.sa_graph, empty)
         # Extra arguments go last
@@ -427,6 +427,21 @@ class PreAnalysisTest(unittest.TestCase):
         self.assertIs(args, d.args)
         self.assertEqual((prepared, java, agent, config, defines),
                          (None, 'java', 'agent.jar', 'swat.cfg', ['-Dinstrumentation.includePackages=a']))
+
+    def test_callback_rta_roots_are_the_code_before_the_window(self):
+        # A window runs in a fresh JVM after main of --target: that is what may create callback objects
+        d = self.driver()
+        self.assertEqual(d.callback_rta_roots(('a.Harness', 'drive')),
+                         ['--callback-rta-roots=pkg.Main.main([Ljava/lang/String;)V'])
+        self.assertEqual(d.callback_rta_roots(('a.Harness', 'drive(Ljava/lang/String;)V')),
+                         ['--callback-rta-roots=pkg.Main.main([Ljava/lang/String;)V'])
+        # main itself: the extractor's own roots
+        self.assertEqual(d.callback_rta_roots(('pkg.Main', 'main')), [])
+        self.assertEqual(d.callback_rta_roots(('pkg.Main', 'main([Ljava/lang/String;)V')), [])
+        # A test runner runs code before the test the graph cannot see; a jar's main class is unknown
+        for runner in ('org.junit.runner.JUnitCore', 'org.junit.platform.console.ConsoleLauncher', 'org.testng.TestNG',
+                       'junit.textui.TestRunner', 'app.jar'):
+            self.assertEqual(self.driver(target=runner).callback_rta_roots(('a.Harness', 'drive')), [], runner)
 
     def test_sa_jar_replaces_sa_path(self):
         [cmd] = self.run_extractor(self.driver(sa_path=None, sa_jar='/a/cfg-extractor.jar'))

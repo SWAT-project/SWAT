@@ -66,6 +66,17 @@ public class TraceDTO {
         return this;
     }
 
+    // The callbacks from library code into application code: "<owner.name(desc)> <call site key or ->",
+    // "* *" if there were too many (SymbolicTraceHandler.recordCallback)
+    @SuppressWarnings("unused")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private java.util.List<String> callbacks = java.util.List.of();
+
+    public TraceDTO callbacks(java.util.List<String> callbacks) {
+        this.callbacks = callbacks;
+        return this;
+    }
+
     // The parameters of a PARAMETER/SPRING_ENDPOINT window that stayed concrete because SWAT cannot
     // lift them, as "#<position> <descriptor>" (Intrinsics.unliftedParameter). A diagnostic, not a
     // loss: a verdict holds for the symbolic parameters, with these fixed.

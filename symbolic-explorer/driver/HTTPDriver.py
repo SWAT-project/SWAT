@@ -885,6 +885,10 @@ class HTTPDriver:
         if tree.symbolic_context_loss or tree.symbolic_precision_loss:
             logger.warning(f'[HTTP DRIVER] Found symbolic context or precision loss')
             return Verdict.UNKNOWN
+        refuting = self.sa_graph.refuted_by_callbacks(tree.callbacks) if self.sa_graph.entry_node is not None else []
+        if refuting:
+            logger.warning(f'[HTTP DRIVER] A request refuted the static pre-analysis: {"; ".join(refuting[:5])}')
+            return Verdict.UNKNOWN
         return verdict
 
     def write_stats(self, verdict: Verdict):
