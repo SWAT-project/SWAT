@@ -22,6 +22,10 @@ original program is what the verdict needs.
 If preparation fails, the run goes on with the original classpath, as before (the agent then
 rewrites everything at load time, and loop facts mostly come from the executor's own analysis);
 a failure never costs a verdict. Off with --no-prepare-classes.
+
+TargetDriver (annotation and args mode) uses it too, opt-in (--prepare-classes), with the target
+JVM's -D options: the configuration decides which rewrites run and on which classes, and its hash
+in each prepared class must match the agent's.
 """
 
 import json
@@ -40,9 +44,18 @@ PREPARE_TIMEOUT_S = 60
 
 
 class ClassPreparation:
-    def __init__(self, args: Any) -> None:
+    def __init__(self, args: Any, classpath: list[str] | None = None, defines: list[str] | None = None,
+                 enabled: bool | None = None, user_facts: bool | None = None) -> None:
+        """`classpath`: the entries to prepare (default --classpath); `defines`: the -D options the
+        executor's JVM gets besides -Dconfig.path (they change its configuration); `enabled`
+        (default: not --no-prepare-classes) and `user_facts` (default --user-facts) as the run has
+        them."""
         self.args = args
-        self.enabled: bool = not getattr(args, "no_prepare_classes", False)
+        self.input_classpath: list[str] = list(classpath if classpath is not None else (getattr(args, "classpath", None) or []))
+        # -DexitOnError is left out: Prepare fails a class instead of halting (see Prepare.main)
+        self.defines: list[str] = [d for d in (defines or []) if not d.startswith("-DexitOnError=")]
+        self.user_facts: bool = getattr(args, "user_facts", False) if user_facts is None else user_facts
+        self.enabled: bool = (not getattr(args, "no_prepare_classes", False)) if enabled is None else enabled
         self.status: str = "disabled" if not self.enabled else "not_started"
         self.classpath: list[str] | None = None  # the prepared classpath, once preparation succeeded
         self.duration: float | None = None
@@ -58,9 +71,10 @@ class ClassPreparation:
     def command(self) -> list[str]:
         return [getattr(self.args, "java_path", None) or "java", "-Xmx1g",
                 f"-Dconfig.path={self.args.config}",
-                *(["-DuserFacts=true"] if getattr(self.args, "user_facts", False) else []),
+                *(["-DuserFacts=true"] if self.user_facts else []),
+                *self.defines,
                 "-cp", self.args.agent, PREPARE_CLASS,
-                self.out_dir, *[os.path.abspath(p) for p in self.args.classpath]]
+                self.out_dir, *[os.path.abspath(p) for p in self.input_classpath]]
 
     def run(self) -> list[str] | None:
         """Prepares the classpath (blocking); returns the prepared classpath, or None to use the original."""
@@ -74,8 +88,8 @@ class ClassPreparation:
                 raise RuntimeError(f"exit status {proc.returncode}: {proc.stderr.strip()[-500:]}")
             result = json.loads(proc.stdout.strip().splitlines()[-1])
             classpath = result["classpath"]
-            if len(classpath) != len(self.args.classpath):
-                raise RuntimeError(f"prepared classpath has {len(classpath)} entries, expected {len(self.args.classpath)}")
+            if len(classpath) != len(self.input_classpath):
+                raise RuntimeError(f"prepared classpath has {len(classpath)} entries, expected {len(self.input_classpath)}")
             self.prepared = result.get("prepared", 0)
             self.copied = result.get("copied", 0)
             self.failed = result.get("failed", [])

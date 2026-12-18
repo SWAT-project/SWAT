@@ -270,6 +270,10 @@ so that the static analysis and the executor see the same code.
 - **Fallback:** if preparation fails or times out, the run uses the original classpath, as
   before; `stats.json` has `class_preparation` (status, counts, duration). Off with
   `--no-prepare-classes` (explorer and harness).
+- **TargetDriver** (annotation and args mode): opt-in, `--prepare-classes`, with the `-D` options
+  of `--jvm-args` (the transformer and scope are in the config hash, so the agent would refuse
+  classes prepared without them; `-DexitOnError` is left out). The runs and the extractor get the
+  prepared classpath; a `-jar` target is not prepared.
 
 **Hand-written facts** (user facts, since 2026-11-12; `annotations/` module, executor `facts/`):
 facts a person (or an LLM) writes into the program's source, for real applications whose loops
@@ -676,7 +680,7 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   run that misses it is re-solved without the failed solutions (`--divergence-retries`), as in
   sv-comp mode's `check_divergence`.
   Pre-analysis: `--sa-file`, or the extractor (`--sa-path`/`--sa-jar`) run into `<logdir>/sa/`
-  from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
+  (on the prepared classes with `--prepare-classes`, see "Class preparation") from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
   executor starts tracing there), else `main`. An entry other than `main` of `--target` has a
   caller the graph does not show, which may still decide the property (an assert on the result, a
   marker printed later): the graph is loaded with `open_entry` (`GraphIndex`), so leaving the

@@ -16,6 +16,7 @@ from data.StaticAnalysisGraph.SAGraph import SAGraph
 from data.BinaryExecutionTree.Tree import Tree
 from strategy import DFS
 from svcomp.StaticPreAnalysis import EXTRACTOR_JAR
+from svcomp.ClassPreparation import ClassPreparation
 
 import log
 logger = log.get_logger()
@@ -134,11 +135,38 @@ class TargetDriver:
                 opens = sum(1 for line in f if line.strip().startswith('--add-opens'))
             logger.info(f'[EXPLORER] JDK 17 compatibility: {opens} --add-opens from {JDK17_COMPAT_ARGS}, '
                         f'JAXB: {", ".join(os.path.basename(j) for j in self.compat_jars)}')
+        # Class preparation (--prepare-classes, see prepare_classes): the prepared classpath once it succeeded
+        self.prepared_classpath: list[str] | None = None
+        self.preparation = ClassPreparation(args, classpath=self.original_classpath(), defines=self.jvm_defines(),
+                                            enabled=bool(getattr(args, 'prepare_classes', False)), user_facts=False)
+
+    def original_classpath(self) -> list[str]:
+        """--classpath, followed by the JAXB jars with --jdk17-compat: last, so a target's own JAXB wins."""
+        classpath = list(getattr(self.args, 'classpath', None) or [])
+        return classpath + self.compat_jars if classpath else classpath
 
     def classpath(self) -> list[str]:
-        """--classpath, followed by the JAXB jars with --jdk17-compat: last, so a target's own JAXB wins."""
-        classpath = list(self.args.classpath or [])
-        return classpath + self.compat_jars if classpath else classpath
+        """The classpath of the runs and the extractor: the prepared one once class preparation
+        succeeded (see prepare_classes), else the original one."""
+        if self.prepared_classpath is not None:
+            return list(self.prepared_classpath)
+        return self.original_classpath()
+
+    def jvm_defines(self) -> list[str]:
+        """The -D options of --jvm-args: with -Dconfig.path, the executor's configuration."""
+        return [a for a in shlex.split(getattr(self.args, 'jvm_args', '') or '') if a.startswith('-D')]
+
+    def prepare_classes(self) -> None:
+        """--prepare-classes: SWAT's semantic rewrites applied once, ahead of time, as in sv-comp mode
+        (svcomp/ClassPreparation.py), with the target JVM's configuration, so that the extractor
+        analyses the code the executor runs (JSR inlined, reference comparisons and no-cache
+        rewritten). If it fails, the runs and the extractor use the original classpath."""
+        if not self.preparation.enabled:
+            return
+        if self.args.target.endswith('.jar') or not self.args.classpath:
+            logger.warning('[EXPLORER] --prepare-classes needs a class target with --classpath: not preparing classes')
+            return
+        self.prepared_classpath = self.preparation.run()
 
     def build_command(self) -> list[str]:
         """Builds the Java command list with given parameters."""
@@ -374,6 +402,8 @@ class TargetDriver:
         if self.args.mode == "args":
             self.sym_storage.register_vars(self.args.symbolicvars)
             self.sym_storage.init_values()
+        # Before the command: the runs get the prepared classpath
+        self.prepare_classes()
         # Build the command to execute target
         base_cmd = self.build_command()
         

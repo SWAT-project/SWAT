@@ -9,6 +9,7 @@ Needs the explorer's dependencies, so run it with the harness venv, from symboli
 """
 
 import io
+import json
 import logging
 import os
 import sys
@@ -584,6 +585,104 @@ class Jdk17CompatTest(unittest.TestCase):
         code, err = self.check_args('-m', 'args', '--jdk17-compat')
         self.assertEqual(code, 2)
         self.assertIn('copyJdk17CompatJars', err)
+
+
+SWAT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+AGENT = os.path.join(SWAT, 'symbolic-executor', 'lib', 'symbolic-executor.jar')
+SVCOMP_CONFIG = os.path.join(SWAT, 'targets', 'sv-comp', 'sv-comp.cfg')
+BENCH = os.path.join(SWAT, 'targets', 'sv-comp', 'sv-benchmarks', 'java')
+
+
+class PrepareClassesTest(unittest.TestCase):
+    """--prepare-classes: Prepare with the target JVM's -D options; the runs and the extractor get
+    the prepared classpath; off by default; a failure keeps the original classpath."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def driver(self, **kw):
+        args = dict(mode='annotation', java_path='java', jvm_heap='4g', config='swat.cfg', port=9600,
+                    agent='agent.jar', z3dir='z3', target='pkg.Main', classpath=['cp1', 'cp.jar'], target_args='',
+                    logdir=self.tmp.name, sa_file=None, sa_path='/x/cfg-extraction', sa_jar=None, sa_entry=None,
+                    sa_timeout=5, sa_no_callback_targets=False, user_facts=True,
+                    jvm_args='-Xss16m -Dinstrumentation.transformer=PARAMETER -DexitOnError=true')
+        args.update(kw)
+        return target.TargetDriver(SimpleNamespace(**args))
+
+    def prepare(self, d, result=None, returncode=0):
+        out = os.path.join(self.tmp.name, 'prepared')
+        if result is None:
+            result = {'classpath': [os.path.join(out, '0'), os.path.abspath('cp.jar')], 'prepared': 3}
+        proc = SimpleNamespace(returncode=returncode, stdout=json.dumps(result) + '\n', stderr='boom')
+        with mock.patch('svcomp.ClassPreparation.subprocess.run', return_value=proc) as run:
+            d.prepare_classes()
+        return run
+
+    def test_off_by_default(self):
+        d = self.driver()
+        with mock.patch('svcomp.ClassPreparation.subprocess.run') as run:
+            d.prepare_classes()
+        run.assert_not_called()
+        self.assertEqual(d.classpath(), ['cp1', 'cp.jar'])
+
+    def test_prepare_command_has_the_jvm_defines(self):
+        d = self.driver(prepare_classes=True)
+        run = self.prepare(d)
+        cmd = run.call_args[0][0]
+        self.assertEqual(cmd, ['java', '-Xmx1g', '-Dconfig.path=swat.cfg', '-Dinstrumentation.transformer=PARAMETER',
+                               '-cp', 'agent.jar', 'de.uzl.its.swat.prepare.Prepare', os.path.join(self.tmp.name, 'prepared'),
+                               os.path.abspath('cp1'), os.path.abspath('cp.jar')])
+        # --user-facts is not what the runs get (TargetDriver passes no -DuserFacts), exitOnError never
+        self.assertNotIn('-DuserFacts=true', cmd)
+
+    def test_runs_and_extractor_get_the_prepared_classpath(self):
+        d = self.driver(prepare_classes=True)
+        self.prepare(d)
+        prepared = [os.path.join(self.tmp.name, 'prepared', '0'), os.path.abspath('cp.jar')]
+        self.assertEqual(d.classpath(), prepared)
+        cmd = d.build_command()
+        self.assertEqual(cmd[cmd.index('-cp') + 1], ':'.join(prepared))
+        calls = []
+
+        def run(cmd, check, timeout):
+            calls.append(cmd)
+            open(os.path.join(cmd[4], 'Main_main_interprocedural.json'), 'w').close()
+        with mock.patch.object(target.subprocess, 'run', side_effect=run), \
+                mock.patch.object(target, 'SAGraph', FakeGraph):
+            d.load_sa_graph()
+        self.assertEqual(calls[0][3], ':'.join(prepared))
+
+    def test_failure_keeps_the_original_classpath(self):
+        d = self.driver(prepare_classes=True)
+        self.prepare(d, returncode=1)
+        self.assertEqual(d.preparation.status, 'failed')
+        self.assertEqual(d.classpath(), ['cp1', 'cp.jar'])
+        # A result that does not name every entry is a failure too
+        d = self.driver(prepare_classes=True)
+        self.prepare(d, result={'classpath': ['x']})
+        self.assertEqual(d.classpath(), ['cp1', 'cp.jar'])
+
+    def test_jar_target_is_not_prepared(self):
+        d = self.driver(prepare_classes=True, target='app.jar', classpath=None)
+        with mock.patch('svcomp.ClassPreparation.subprocess.run') as run, self.assertLogs(target.logger, 'WARNING'):
+            d.prepare_classes()
+        run.assert_not_called()
+
+    @unittest.skipUnless(os.path.isfile(AGENT) and os.path.isdir(BENCH), 'needs the agent jar and sv-benchmarks')
+    def test_real_preparation_uses_the_runs_configuration(self):
+        """The prepared classes carry the configuration hash of the target's JVM, -D options
+        included, so the agent there accepts them (a mismatch halts it)."""
+        task = os.path.join(BENCH, 'jbmc-regression', 'aastore_aaload1')
+        hashes = []
+        for jvm_args in ('', '-Dinstrumentation.transformer=PARAMETER -Dinstrumentation.includePackages=Main'):
+            d = self.driver(prepare_classes=True, agent=AGENT, config=SVCOMP_CONFIG, classpath=[task], jvm_args=jvm_args)
+            d.prepare_classes()
+            self.assertEqual(d.preparation.status, 'prepared', d.preparation.reason)
+            with open(os.path.join(self.tmp.name, 'prepared', 'prepared.json')) as f:
+                hashes.append(json.load(f)['config'])
+            self.assertTrue(os.path.isfile(os.path.join(d.classpath()[0], 'Main.class')))
+        self.assertNotEqual(hashes[0], hashes[1])
 
 
 if __name__ == '__main__':
