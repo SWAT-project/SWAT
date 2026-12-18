@@ -49,6 +49,14 @@ translate, flags, `find()` and a matcher reused with `reset` are not (`regex-unt
 `regex-flags`, `regex-find`, `regex-reset*`: the SAFE variant must stay UNKNOWN, the VIOLATION
 variant must not be SAFE).
 
+`untracked-soundness` (`scripts/untracked.py`, 2026-12): SAFE/VIOLATION pairs where the assert
+depends on a method SWAT leaves uninstrumented because it is too large once instrumented (2000
+`if (x == -i) y += i;` statements): its result, a static it writes or reads, an exception it
+throws, a static initializer, and instrumented code it calls (including an overload of its own
+name). Entering such a method is a symbolic context loss, so no task may come out SAFE; the
+`_false` tasks whose violation does not need a decision inside the method (`static-flag`,
+`clinit-table`) should still be found.
+
 `relevance` and `relevance-soundness` (`scripts/relevance.py`): tasks for the relevance analysis
 (slicing). `relevance` has the design example verbatim (`example`, `example-long`) and families over
 the loop length n in {10, 100, 1000} whose input-dependent branches cannot affect the assert
