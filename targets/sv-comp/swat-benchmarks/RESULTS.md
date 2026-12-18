@@ -1444,6 +1444,34 @@ sa-soundness `run_20261218_040924` vs `run_20261217_212022` and relevance-soundn
 `run_20261218_041102` vs `run_20261217_212143`: no change but the new pair (both UNKNOWN), no false
 SAFE. Sweep vs `b8187bb`, original and prepared classes: identical graphs and RTA states.
 
+## Instrumentation scope and callback checks in SWAT, 2026-12-18
+
+**Change (SWAT, B2 SWAT side and B3 part 4 of the Vul4J action items).** SWAT's drivers pass the
+executor's instrumentation scope to the extractor (`svcomp/InstrumentationScope.py`: from
+`Prepare`'s JSON, else the helper main `prepare/InstrumentationScope`; `--sa-whole-classpath`
+for the old behaviour), and reject a graph with `libraryAsyncEntries`. The executor reports each
+callback from library code with the library call it ran under (`TraceDTO.callbacks`); one under a
+`noCallback` call site or into a method in `callbacksDroppedByRta` rules out SAFE
+(`SAGraph.refuted_by_callbacks`). TargetDriver passes `--callback-rta-roots` (main of `--target`)
+for a window entry, and has opt-in class preparation (`--prepare-classes`).
+
+Checks (by hand, `SymbolicExplorer.py`, sv-comp.cfg, SA on, `--cpu-limit 200`, not the harness):
+
+- Extractor on the prepared classes of 212 of the 636 sv-benchmarks tasks (every third), with and
+  without the scope SWAT passes for sv-comp.cfg: identical graphs, up to the order of edges and of
+  the callback metadata lists.
+- `scope-*`, scope / whole classpath: `assert-helper`, `lib-field`, `thread` right in both
+  (`thread`'s graph rejected with the scope: `com/google/swatscope/Spawner`); `calls-app`,
+  `override-callback` UNKNOWN in both (context loss from the callback). `loop-state/
+  excluded-package_false`: VIOLATION in both (15 nodes instead of 19).
+- sa-soundness (176) vs `run_20261218_040924`: no false SAFE, no refutation; one change,
+  `callback-enum-literal_false` UNKNOWN -> VIOLATION. relevance-soundness (56) vs
+  `run_20261218_041102`: no change. 38 sa-soundness tasks report callbacks (1 or 2 each).
+- `library-callback-assert_true` (SAFE) with its `read()` call site flagged `noCallback`, or
+  `Main$Chars.read()` added to `callbacksDroppedByRta` (`--sa-file`): UNKNOWN, refutation logged.
+
+Harness pairs (both properties) still to run.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1470,3 +1498,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-17 | Built-in no-callback model; lambda creation and method references initialize their classes | `niklas/vul4j-action-items` (cfg-extraction) | "Built-in no-callback model; lambda and method-reference initialization, 2026-12-17" |
 | 2026-12-17 | The extractor takes SWAT's instrumentation scope (`--instrumented-include/-exclude`; SWAT side not wired) | `niklas/vul4j-action-items` (cfg-extraction) | "Instrumentation scope in the extractor (extractor side), 2026-12-17" |
 | 2026-12-17 | Callback RTA: only callbacks into objects a `main` entry may create count; missing supertypes make all methods candidates; `Base::m` runs overrides | `niklas/vul4j-action-items` (cfg-extraction) | "Callback RTA, 2026-12-17" |
+| 2026-12-18 | SWAT passes the instrumentation scope to the extractor; runs check the graph's callback assumptions (noCallback sites, RTA-dropped callbacks); TargetDriver class preparation and RTA roots | `niklas/vul4j-action-items-2` (SWAT) | "Instrumentation scope and callback checks in SWAT, 2026-12-18" |
