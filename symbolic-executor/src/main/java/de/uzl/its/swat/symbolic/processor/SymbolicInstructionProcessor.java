@@ -71,6 +71,46 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
         return isInDelegation;
     }
 
+    /**
+     * The entry probe of an untracked method records its context loss right away, when the probe
+     * runs: the processor handles an instruction only once the next one arrives, and in an
+     * untracked entry method (an SV-COMP main, a PARAMETER window) none may follow before the
+     * trace is sent ({@code terminate} is not instrumented). The rest (marking the frame, unknown
+     * space, the UNTRACKED_CODE marker) waits for the processor (enterUntrackedMethod).
+     */
+    @Override
+    public void SPECIAL(long iid, int i) {
+        if (i == UntrackedMethodAdapter.UNTRACKED_METHOD_PROBE
+                && !(TrackingGuard.trackingLost | TrackingGuard.targetOverflowed | TrackingGuard.internalError)) {
+            recordUntrackedMethodContextLoss(Thread.currentThread().getId(), iid);
+        }
+        super.SPECIAL(iid, i);
+    }
+
+    /**
+     * Records the context loss of an untracked method (see UntrackedMethodAdapter): the trace's
+     * flag, and the method as a missing, context-loss invocation (TestcaseStats names it).
+     */
+    private void recordUntrackedMethodContextLoss(long threadId, long iid) {
+        try {
+            int cid = (int) GlobalStateForInstrumentation.extractCid(iid);
+            int mid = (int) GlobalStateForInstrumentation.extractMid(iid);
+            String owner = classDepot.getClassName(cid);
+            String methodIdentifier = classDepot.getMethodIdentifier(cid, mid);
+            GlobalLogger.getSymbolicExecutionLogger().warn(
+                    "Untracked method {} ({}) entered: recording symbolic context loss", methodIdentifier, owner);
+            ThreadHandler.getSymbolicTraceHandler(threadId).recordSymbolicContextLoss();
+            String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
+            InvocationEntry entry = new InvocationEntry(parts.length == 3 ? parts[0] : owner,
+                    parts.length == 3 ? parts[1] : methodIdentifier, parts.length == 3 ? parts[2] : "",
+                    true, -1, true);
+            ThreadHandler.recordMissingInvocation(threadId, entry);
+            ThreadHandler.recordContextLossInvocation(threadId, entry);
+        } catch (Throwable t) {
+            new ErrorHandler().handleRuntimeError("Error recording the context loss of an untracked method", t);
+        }
+    }
+
     private boolean isSpecialInstruction(
             Instruction currentInstruction, String expectedMethodName) {
         return currentInstruction.iid == -1
@@ -557,14 +597,9 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                 frame.getClassName(), frame.getMethodName());
         frame.markUntracked();
         isInUnknownSpace = true;
-        ThreadHandler.getSymbolicTraceHandler(threadId).recordSymbolicContextLoss();
+        // The context loss itself was recorded when the probe ran (SPECIAL)
         String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
         String name = parts.length == 3 ? parts[1] : methodIdentifier;
-        InvocationEntry entry = new InvocationEntry(parts.length == 3 ? parts[0] : frame.getClassName(), name,
-                parts.length == 3 ? parts[2] : "", true, -1, true);
-        // Listed with the trace's missing invocations, flagged as context loss (TestcaseStats)
-        ThreadHandler.recordMissingInvocation(threadId, entry);
-        ThreadHandler.recordContextLossInvocation(threadId, entry);
         if (!name.equals("<clinit>")) {
             visitor.recordUntrackedCode(probe.iid);
         }

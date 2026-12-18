@@ -508,8 +508,11 @@ cfg-extraction (see loop facts above).
   `SPECIAL 422`; a `<clinit>` keeps its `CLINIT`/`INVOKECLINIT_END` bracket), once per method, with
   the same cid (`GlobalStateForInstrumentation.forgetClass` drops the first attempt's ids, keys,
   facts, loop and summary registrations). At run time the probe records symbolic context loss and
-  the method as a context-loss invocation, marks its frame untracked and skips everything (unknown
-  space) until that frame's own end: a same-named overload or recursive call does not end it. An
+  the method as a context-loss invocation as soon as it runs (`SymbolicInstructionProcessor.SPECIAL`:
+  the processor is one instruction behind, and in a too-large entry method, an SV-COMP `main` or a
+  PARAMETER window, no instrumented instruction follows before `terminate` sends the trace). Once
+  processed, it marks its frame untracked and skips everything (unknown space) until that frame's
+  own end: a same-named overload or recursive call does not end it. An
   exception out of it is an `UNMODELLED_EXCEPTION`. A violation is still concrete (asserts and
   rewrites are in the bytes). If not even the probe fits, or the constant pool overflows, the
   class runs uninstrumented and tracking stops (`TrackingGuard.stop`), as for any instrumentation

@@ -32,9 +32,14 @@ class UntrackedMethodAgentSpec extends Specification {
         classes = Files.createTempDirectory("swat-untracked-agent-spec")
         Path src = classes.resolve("Main.java")
         Files.writeString(src, source())
+        Path bigMain = classes.resolve("BigMain.java")
+        Files.writeString(bigMain, bigMainSource())
+        Path window = Files.createDirectories(classes.resolve("src-bigwin")).resolve("Win.java")
+        Files.writeString(window, windowSource())
         def err = new ByteArrayOutputStream()
         int rc = ToolProvider.getSystemJavaCompiler().run(null, null, err,
                 "-source", "1.8", "-target", "1.8", "-g", "-nowarn", "-d", classes.toString(), src.toString(),
+                bigMain.toString(), window.toString(),
                 TARGETS.resolve("svcomp/org/sosy_lab/sv_benchmarks/Verifier.java").toString())
         assert rc == 0: "javac failed: ${err}"
     }
@@ -85,6 +90,81 @@ class UntrackedMethodAgentSpec extends Specification {
         r.out.contains("done")
         !trace.symbolicContextLoss
         !trace.trace.any { it.inst == "UNTRACKED_CODE" }
+    }
+
+    def "a too-large entry method is a context loss although no instrumented instruction follows its probe"() {
+        // The processor handles an instruction once the next one arrives; in an untracked main
+        // none does before terminate sends the trace, so the loss is recorded when the probe runs
+        when:
+        def r = runTarget("BigMain", ["-Dinstrumentation.transformer=SV_COMP", "-DexitOnError=true"])
+        def trace = parseTrace(r.out)
+
+        then:
+        r.exit == 0
+        r.out.contains("bigmain done")
+        !r.out.contains("[SWAT Exception]")
+        r.out.contains("[UNTRACKED] BigMain.main([Ljava/lang/String;)V is too large once instrumented")
+        trace.symbolicContextLoss
+        !trace.internalError
+        trace.missingInvocations.any { it.name == "main" && it.owner == "BigMain" && it.contextLoss }
+    }
+
+    def "a too-large PARAMETER window is a context loss"() {
+        when:
+        def r = runTarget("bigwin.Win", ["-Dinstrumentation.transformer=PARAMETER",
+                                         "-Dinstrumentation.includePackages=bigwin",
+                                         "-Dinstrumentation.parameter.symbolicPattern=bigwin/Win:check.*",
+                                         "-DexitOnError=true"])
+        def trace = parseTrace(r.out)
+
+        then:
+        r.exit == 0
+        r.out.contains("window done")
+        !r.out.contains("[SWAT Exception]")
+        r.out.contains("[UNTRACKED] bigwin/Win.check(I)I is too large once instrumented")
+        trace.symbolicContextLoss
+        !trace.internalError
+        trace.missingInvocations.any { it.name == "check" && it.contextLoss }
+    }
+
+    /** A main that is itself too large once instrumented, reading a nondet value. */
+    static String bigMainSource() {
+        StringBuilder body = new StringBuilder()
+        for (int i = 0; i < N; i++) {
+            body.append("        if (x == ").append(i).append(") y += ").append(i + 1).append(";\n")
+        }
+        return """import org.sosy_lab.sv_benchmarks.Verifier;
+
+public class BigMain {
+    public static void main(String[] args) {
+        int x = Verifier.nondetInt();
+        int y = 0;
+${body}        System.out.println("bigmain done " + y);
+    }
+}
+"""
+    }
+
+    /** A PARAMETER window, check(int), that is too large once instrumented. */
+    static String windowSource() {
+        StringBuilder body = new StringBuilder()
+        for (int i = 0; i < N; i++) {
+            body.append("        if (x == ").append(i).append(") y += ").append(i + 1).append(";\n")
+        }
+        return """package bigwin;
+
+public class Win {
+    public static int check(int x) {
+        int y = 0;
+${body}        return y;
+    }
+
+    public static void main(String[] args) {
+        System.out.println("window " + check(3));
+        System.out.println("window done");
+    }
+}
+"""
     }
 
     /**
@@ -172,6 +252,21 @@ ${table}        VALUE = c;
                    "-Dswat.input.I_${ids[0]}=${opts.x}".toString(),
                    "-Dswat.input.I_${ids[1]}=${opts.call}".toString(),
                    "-cp", classes.toString(), "-ea", "Main"]
+        def proc = new ProcessBuilder(cmd).directory(classes.toFile()).redirectErrorStream(true).start()
+        def out = proc.inputStream.text
+        assert proc.waitFor(5, TimeUnit.MINUTES): "target did not finish:\n${out}"
+        return [out: out, exit: proc.exitValue()]
+    }
+
+    private Map runTarget(String mainClass, List<String> props) {
+        def java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        def cmd = [java,
+                   "-javaagent:${AGENT_JAR}".toString(),
+                   "-Djava.library.path=${NATIVE_LIBS}".toString(),
+                   "-Dconfig.path=/nonexistent/swat.cfg",
+                   "-Dsolver.mode=PRINT",
+                   "-DlogShadowStateToConsole=false"] + props +
+                  ["-cp", classes.toString(), "-ea", mainClass]
         def proc = new ProcessBuilder(cmd).directory(classes.toFile()).redirectErrorStream(true).start()
         def out = proc.inputStream.text
         assert proc.waitFor(5, TimeUnit.MINUTES): "target did not finish:\n${out}"
