@@ -18,6 +18,7 @@ from strategy import DFS
 from svcomp.StaticPreAnalysis import EXTRACTOR_JAR
 from svcomp.ClassPreparation import ClassPreparation
 from svcomp.InstrumentationScope import resolve as resolve_scope, extractor_args as extractor_scope_args
+from svcomp import Sinks
 
 import log
 logger = log.get_logger()
@@ -187,6 +188,8 @@ class TargetDriver:
             '-ea',  # Enable assertions
             # Before --jvm-args, so the user's options still come last
             *([f'@{JDK17_COMPAT_ARGS}'] if self.jdk17_compat else []),
+            # Sink checks (--sinks, svcomp/Sinks.py)
+            *Sinks.jvm_defines(self.args),
             *shlex.split(self.args.jvm_args),
         ]
 
@@ -268,6 +271,9 @@ class TargetDriver:
             for l in stdout:
                 if '*** java.lang.instrument ASSERTION FAILED ***' in l:
                     return ExecutionStatus.ERROR, stdout
+            if Sinks.spec(self.args) and any(Sinks.is_violation_line(l) for l in stdout):
+                # The sink oracle's line, also when the program caught its AssertionError
+                return ExecutionStatus.VIOLATION, stdout
             if self.args.violation_marker is not None:
                 # The target's own oracle: an AssertionError may also come from elsewhere (a test
                 # framework's assertions, SWAT's own asserts)
@@ -566,7 +572,7 @@ class TargetDriver:
         (callback_rta_roots), and the executor's instrumentation scope
         (svcomp/InstrumentationScope.py; from class preparation, else the helper with the runs'
         -D options; none with --sa-whole-classpath)."""
-        roots = self.callback_rta_roots(entry)
+        roots = self.callback_rta_roots(entry) + Sinks.extractor_args(self.args)
         scope, why = resolve_scope(self.args, self.preparation.scope, getattr(self.args, 'java_path', None),
                                    getattr(self.args, 'agent', None), getattr(self.args, 'config', None),
                                    self.jvm_defines())
@@ -600,6 +606,11 @@ class TargetDriver:
                 return
             if self.args.sa_file:
                 path = self.args.sa_file
+            elif Sinks.spec(self.args) and self.prepared_classpath is None:
+                # The graph of unprepared classes lacks the sink checks the runs execute
+                logger.warning('[EXPLORER] Not using the static pre-analysis: with --sinks it needs prepared classes '
+                               '(--prepare-classes, which must succeed)')
+                return
             else:
                 entry = self.sa_entry()
                 path = self._run_extractor(entry, self.extractor_args(entry))
@@ -697,6 +708,10 @@ class TargetDriver:
             refuting = self.sa_graph.refuted_by_callbacks(tree.callbacks)
             if refuting:
                 reasons.append(f'a run refuted the static pre-analysis: {"; ".join(refuting[:5])}')
+        if Sinks.spec(self.args):
+            refusal = Sinks.safe_refusal(self.sa_graph if self.sa_graph.entry_node is not None else None)
+            if refusal:
+                reasons.append(f'sinks: {refusal}')
         unreached = self.unreached_solved_sides()
         if unreached:
             reasons.append(f'no run reached the side of branch(es) {[n.id for n in unreached]} their solutions were solved for')

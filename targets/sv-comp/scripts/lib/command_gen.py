@@ -68,6 +68,7 @@ def generate_command(ver_task: VerificationTask, logging_dir: Path, port: int=80
                     (["--no-property-precheck"] if no_property_precheck else []) + \
                     (["--no-prepare-classes"] if no_prepare_classes else []) + \
                     (["--user-facts"] if ver_task.get('user_facts') and not no_user_facts else []) + \
+                    (["--sinks", ver_task['sinks']] if ver_task.get('sinks') else []) + \
                     (["--no-prefer-small-models"] if no_prefer_small_models else []) + \
                     (["--solver-rlimit", str(solver_rlimit)] if solver_rlimit else []) + \
                     ["--search-order", search_order] + \

@@ -294,6 +294,15 @@ class TargetDriverTest(unittest.TestCase):
         status, _ = self.run_target([sys.executable, '-c', 'print("java.lang.AssertionError"); exit(1)'])
         self.assertEqual(status, target.ExecutionStatus.ERROR)
 
+    def test_sink_violation_line(self):
+        # With --sinks the oracle's line is a violation, also when the program caught the error
+        self.driver.args.sinks = 'default'
+        status, _ = self.run_target([sys.executable, '-c', 'print("SWAT sink violation: path at x: ../PWN")'])
+        self.assertEqual(status, target.ExecutionStatus.VIOLATION)
+        self.driver.args.sinks = None
+        status, _ = self.run_target([sys.executable, '-c', 'print("SWAT sink violation: path at x: ../PWN")'])
+        self.assertEqual(status, target.ExecutionStatus.SUCCESS)
+
     def test_run_timeout_kills_the_run(self):
         self.driver.args.run_timeout = 0.5
         status, _ = self.run_target([sys.executable, '-c', 'import time; time.sleep(30)'])
@@ -494,6 +503,17 @@ class PreAnalysisTest(unittest.TestCase):
         d.load_sa_graph()
         self.assertEqual(FakeGraph.loads, [('g.json', True)])
         self.assertIsNot(d.sa_graph, empty)
+
+    def test_sinks_need_prepared_classes(self):
+        # The graph of unprepared classes lacks the sink checks: the extractor is not run
+        d = self.driver(sa_file=None, sa_path='/x/cfg-extraction', sinks='default')
+        with mock.patch.object(d, '_run_extractor') as run, self.assertLogs(target.logger, 'WARNING'):
+            d.load_sa_graph()
+        run.assert_not_called()
+        self.assertEqual(FakeGraph.loads, [])
+        # A given graph is used (SAFE then needs it to have been built with the sinks)
+        self.driver(sa_file='g.json', sa_path=None, sinks='default').load_sa_graph()
+        self.assertEqual(FakeGraph.loads, [('g.json', True)])
 
     def test_slicing_by_default(self):
         self.driver()

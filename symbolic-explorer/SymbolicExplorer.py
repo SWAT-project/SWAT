@@ -159,6 +159,7 @@ def init_args(parser: argparse.ArgumentParser):
     parser.add_argument("--solver-rlimit", type=int, default=0, help="Z3 resource limit (rlimit) for the first query of each branch (sv-comp, annotation and args mode); a branch that runs out is retried later with a growing limit. 0 (default): unlimited")
     parser.add_argument("--precheck-jar", default=None, help="cfg-extraction's cfg-extractor-precheck.jar for the property pre-check (default: next to symbolic-explorer in the SV-COMP archive, else ../cfg-extraction/build/libs/)")
     parser.add_argument("--user-facts", action="store_true", help="Use the hand-written facts in the program's source (de.uzl.its.swat.annotations: @Irrelevant, @Target, Swat.beginIrrelevant/endIrrelevant/summary). They are trusted; a SAFE verdict that relied on them says so in the log and stats.json (user_facts). Never for SV-COMP", default=False)
+    parser.add_argument("--sinks", default=None, help="Sink checks (sv-comp, annotation and args mode): a sink list file (cfg-extraction's SinkList format) or 'default' (command, SQL and path injection). The executor checks the arguments of each listed call and a run that passes an attack (the canary escaping the argument's syntax) prints 'SWAT sink violation' and throws an AssertionError: a violation (sv-comp: of valid-assert). The static pre-analysis marks the sink calls as targets; it needs prepared classes (annotation and args mode: --prepare-classes). The property pre-check is off. SAFE needs the pre-analysis graph (its check of calls through owners the list does not name). See svcomp/Sinks.py")
     parser.add_argument("--no-prepare-classes", action="store_true", help="Do not apply SWAT's semantic rewrites to the classpath ahead of time (sv-comp mode); the static analysis then sees the classes on disk and the agent rewrites every class at load time", default=False)
     parser.add_argument("--no-property-precheck", action="store_true", help="Do not run the static property pre-check (sv-comp mode), which can prove no-runtime-exception (no uncaught RuntimeException is possible) or valid-assert (no AssertionError is ever created) for the whole program", default=False)
     parser.add_argument("--divergence-retries", type=int, default=3, help="How often a branch is re-solved (with the failed solutions excluded) when the run of its solution does not reach it, before it is given up on, which rules out SAFE (sv-comp, annotation and args mode)")
@@ -225,6 +226,13 @@ def check_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> Non
             # E.g. http mode: SWAT does not start the server
             print(f'Warning: --jdk17-compat has no effect in {args.mode} mode, which does not start the target: '
                   f'pass @{JDK17_COMPAT_ARGS} on its java command line', file=sys.stderr)
+    if getattr(args, 'sinks', None):
+        if args.mode not in ('sv-comp', 'annotation', 'args'):
+            parser.error(f'--sinks is not supported in {args.mode} mode')
+        if args.sinks != 'default':
+            if not os.path.isfile(args.sinks):
+                parser.error(f'--sinks: no such file: {args.sinks}')
+            args.sinks = os.path.abspath(args.sinks)
 
 
 if __name__ == '__main__':

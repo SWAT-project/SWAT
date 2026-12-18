@@ -32,6 +32,7 @@ from typing import Any
 from data.StaticAnalysisGraph.SAGraph import SAGraph
 from svcomp.InstrumentationScope import Scope, extractor_args
 from svcomp.ResourceBudget import SA_MIN_HEAP_MIB
+from svcomp import Sinks
 
 import log
 logger = log.get_logger()
@@ -279,6 +280,7 @@ class StaticPreAnalysis:
               + (["--no-callback-targets"] if getattr(self.args, "sa_no_callback_targets", False) else []) \
               + (["--annotate-loop-facts", ':'.join(self.annotate_dirs)] if self.annotate_dirs else []) \
               + (["--user-facts"] if getattr(self.args, "user_facts", False) else []) \
+              + Sinks.extractor_args(self.args) \
               + (extractor_args(self.scope) if self.scope is not None else [])
         if self.scope is not None:
             logger.info(f'[EXPLORER] Instrumentation scope ({self.scope.source}): include {list(self.scope.include)}, '

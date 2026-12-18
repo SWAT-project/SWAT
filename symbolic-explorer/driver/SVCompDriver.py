@@ -26,6 +26,7 @@ from svcomp.StaticPreAnalysis import StaticPreAnalysis
 from svcomp.PropertyPreCheck import PropertyPreCheck
 from svcomp.ClassPreparation import ClassPreparation
 from svcomp.InstrumentationScope import resolve as resolve_scope
+from svcomp import Sinks
 
 from enum import Enum
 from svcomp.SymbolicStorage import SymbolicStorage, DataTypes
@@ -214,6 +215,7 @@ class SVCompDriver:
             f'-Dconfig.path={config}',
             *(['-DloopSummaries=false'] if getattr(self.args, 'no_loop_summaries', False) else []),
             *(['-DuserFacts=true'] if getattr(self.args, 'user_facts', False) else []),
+            *Sinks.jvm_defines(self.args),
             # The loop facts of the static analysis, once it has written them (the executor computes them otherwise)
             # (in prepared classes the extractor also annotates them on the methods, which the executor
             # prefers; the file covers unprepared classes and extractors without --annotate-loop-facts)
@@ -306,6 +308,11 @@ class SVCompDriver:
                     logger.info(f'[SVCOMP] Target Assertion failed: {l}')
                     self.state.verdict = Verdict.VIOLATION
                     return Action.REPORTVERDICT
+                if self.sinks() and Sinks.is_violation_line(l) and self.verification_category == VerificationCategory.VALID_ASSERT_PRP:
+                    # The sink oracle's line: also when the program caught its AssertionError
+                    logger.info(f'[SVCOMP] Sink violation: {l}')
+                    self.state.verdict = Verdict.VIOLATION
+                    return Action.REPORTVERDICT
                 if "[SWAT] Uncaught top-level RuntimeException in symbolic execution" in l and self.verification_category == VerificationCategory.NO_RUNTIME_EXCEPTION_PRP:
                     logger.info(f'[SVCOMP] Uncaught Exception: {l}')
                     self.state.verdict = Verdict.VIOLATION
@@ -377,9 +384,15 @@ class SVCompDriver:
             return Action.REPORTVERDICT
         
         
+    def sinks(self) -> str | None:
+        """The sink list of the run (--sinks, svcomp/Sinks.py), or None."""
+        return Sinks.spec(getattr(self, 'args', None))
+
     def is_violation_line(self, line: str) -> bool:
         """Whether the executor output line reports a violation of the checked property."""
         if self.verification_category == VerificationCategory.VALID_ASSERT_PRP:
+            if self.sinks() and Sinks.is_violation_line(line):
+                return True
             return "java.lang.AssertionError" in line and "java.lang.AssertionError: [SWAT]" not in line
         if self.verification_category == VerificationCategory.NO_RUNTIME_EXCEPTION_PRP:
             return "[SWAT] Uncaught top-level RuntimeException in symbolic execution" in line
@@ -415,6 +428,9 @@ class SVCompDriver:
             cp = prepared
             self.sa.classpath = prepared
             self.sa.annotate_dirs = self.preparation.prepared_dirs
+        elif self.sinks() and self.sa.enabled:
+            # The graph of unprepared classes lacks the sink checks: every walk would desync at them
+            self.sa.disabled_reason = 'sinks need prepared classes (class preparation did not succeed)'
         if self.sa.enabled and not self.args.sa_file:
             # The extractor expands what the executor instruments (svcomp/InstrumentationScope.py)
             self.sa.scope, self.sa.scope_reason = resolve_scope(
@@ -917,6 +933,13 @@ class SVCompDriver:
             # A run showed a hand-written fact to be wrong (user facts; e.g. a callback into a
             # @NotCalledBack method): the pruning that relied on it may have hidden a violation
             logger.warning(f'[USER FACTS] Refuted at run time: {"; ".join(refuted)} - downgrading {verdict.name} to UNKNOWN')
+            verdict = Verdict.UNKNOWN
+
+        sink_refusal = Sinks.safe_refusal(self.sa_graph if self.sa_adopted_round is not None else None) \
+            if self.sinks() else None
+        if sink_refusal and verdict in (Verdict.SAFE, Verdict.NO_SYMBOLIC_VARS):
+            # The executor checks the calls naming a listed owner only (see svcomp/Sinks.py)
+            logger.warning(f'[SINKS] No SAFE: {sink_refusal} - downgrading {verdict.name} to UNKNOWN')
             verdict = Verdict.UNKNOWN
 
         refuting = self.refuting_callbacks()

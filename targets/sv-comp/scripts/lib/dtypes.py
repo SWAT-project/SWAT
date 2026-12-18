@@ -38,5 +38,7 @@ class VerificationTask(TypedDict):
     benchmark_root: Path
     # The task's labels assume the hand-written facts in its source (explorer --user-facts)
     user_facts: bool
+    # The task's labels assume sink checks with this list ('default' or an absolute file; explorer --sinks)
+    sinks: Optional[str]
     
     

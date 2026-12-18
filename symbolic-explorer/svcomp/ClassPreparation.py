@@ -23,6 +23,10 @@ If preparation fails, the run goes on with the original classpath, as before (th
 rewrites everything at load time, and loop facts mostly come from the executor's own analysis);
 a failure never costs a verdict. Off with --no-prepare-classes.
 
+With --sinks, Prepare also writes the sink oracle (de.uzl.its.sinkcheck.SinkChecks, rewritten like
+the program's classes) and reports it in ``extraClasspath``; it is appended to the prepared
+classpath, so that the extractor expands it and the executor loads it from there (svcomp/Sinks.py).
+
 TargetDriver (annotation and args mode) uses it too, opt-in (--prepare-classes), with the target
 JVM's -D options: the configuration decides which rewrites run and on which classes, and its hash
 in each prepared class must match the agent's.
@@ -37,6 +41,7 @@ from typing import Any
 
 import log
 from svcomp.InstrumentationScope import Scope, from_prepare
+from svcomp import Sinks
 
 logger = log.get_logger()
 
@@ -76,6 +81,7 @@ class ClassPreparation:
         return [getattr(self.args, "java_path", None) or "java", "-Xmx1g",
                 f"-Dconfig.path={self.args.config}",
                 *(["-DuserFacts=true"] if self.user_facts else []),
+                *[d for d in Sinks.jvm_defines(self.args) if d not in self.defines],
                 *self.defines,
                 "-cp", self.args.agent, PREPARE_CLASS,
                 self.out_dir, *[os.path.abspath(p) for p in self.input_classpath]]
@@ -95,6 +101,10 @@ class ClassPreparation:
             classpath = result["classpath"]
             if len(classpath) != len(self.input_classpath):
                 raise RuntimeError(f"prepared classpath has {len(classpath)} entries, expected {len(self.input_classpath)}")
+            # Entries Prepare adds (the prepared sink oracle with --sinks), after the program's own
+            classpath = classpath + list(result.get("extraClasspath") or [])
+            if Sinks.spec(self.args) and not result.get("extraClasspath"):
+                raise RuntimeError("sinks are on, but Prepare emitted no sink oracle")
             self.prepared = result.get("prepared", 0)
             self.copied = result.get("copied", 0)
             self.failed = result.get("failed", [])

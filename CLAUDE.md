@@ -157,6 +157,7 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   valid-assert; under no-runtime-exception the sites that may raise a RuntimeException plus the
   `uncaught[T]` nodes of RuntimeException types (`runtimeExceptionPointIds`, from the property
   pre-check's value analysis, cfg-extraction `RaiseSites`). Incomplete nodes are target points too.
+  With `--sinks` the sink calls are in `assertionPointIds` too (see "Sink checks").
   - **No-runtime-exception is opt-in in the harness** (`svcomp test run --sa-no-runtime-exception`;
     the explorer prunes whenever it gets `--sa-path`). On the 736 tasks (300 s, 2026-10-24) it is
     sound (no false SAFE) and cuts queries on the solved SAFE tasks by a third, but solves nothing
@@ -273,6 +274,7 @@ so that the static analysis and the executor see the same code.
   files of version < 51 (old `finally` code) with ASM's `JSRInlinerAdapter`, because every later
   step writes with `COMPUTE_FRAMES`, which ASM cannot do for JSR/RET. Other classes are left
   byte-identical. SootUp inlines the same way, so the graph has the same code (FORMAT_VERSION 5).
+- **Order:** JsrInline, UserFacts (`userFacts`), Sinks (`sinks`), NoCache, RefEquality, SVComp.
   The extractor's branch keys read the class file itself: on an unprepared JSR class (TargetDriver)
   keys on subroutine lines are unchecked (`*`), not desynced, until its `readEvents` inlines too.
 - **Too large:** a rewrite step whose output has a method over 64 KB still fails (halt, or with
@@ -360,6 +362,53 @@ its `.yml` (harness `--no-user-facts` overrides). Never for SV-COMP, which measu
 - **Results:** swat-benchmarks `user-facts` and `extractor-facts` (RESULTS.md, "Hand-written
   facts", "Hand-written facts in the extractor"); agent test `UserFactsAgentSpec`; explorer
   `tests.test_relevance` (`UserFactsTest`).
+
+**Sink checks** (2026-12, `--sinks <file|default>`; Vul4J README 4.3, OWASP README section 5):
+calls to listed library methods are checked for an attack on their argument, under valid-assert.
+Off unless asked for: executor `-Dsinks=<file|default>` (config `sinks`), explorer `--sinks`
+(sv-comp, annotation and args mode), harness task option `swat-sinks: default` or a list file
+relative to the task (`svcomp/Sinks.py`).
+
+- **The list** is cfg-extraction's `SinkList` (bundled in the loops jar; format, default list and
+  what is left for later in cfg-extraction's CLAUDE.md "Sinks"): command (`Runtime.exec`,
+  `ProcessBuilder`), path (`File`, file streams, `Paths.get`, `Path.resolve`), SQL (JDBC). Matching
+  is by the owner, name and descriptor the call instruction names, on both sides.
+- **The rewrite** `instrument/rewrite/SinkTransformer`: after UserFacts, before NoCache (it must
+  see the original calls); stores the call's arguments in fresh locals, calls
+  `de.uzl.its.sinkcheck.SinkChecks.<check>(arg, canary, sinkId)` per checked argument, reloads
+  them; the sink call stays and runs if the check passes. Canary and id are LDC constants (the id
+  is `owner.name(desc) in Class.method line n`). A lambda/method reference whose implementation is
+  a sink (`File::new`, `base::resolve`) is redirected to a bridge `swat$sink$<n>` (private static
+  synthetic) that checks and calls. No format bump: `;sinks=<digest>` is appended to the config
+  hash only when sinks are on, so default hashes are unchanged.
+- **The oracle** `de.uzl.its.sinkcheck.SinkChecks` (outside `de/uzl/its/swat/`: not a masked
+  helper; instrumented by a `Util.shouldInstrument` special case): the canary (default `PWN`)
+  escaping the argument's syntax. Path: `../PWN` after a segment start or `/PWN` at the start.
+  Command: the shell would run `PWN` as a command (start of the script, after an unquoted `; | & (`,
+  newline or backtick, or `` ` ``/`$(` inside double quotes); an argv is a script only as
+  `sh|bash|... -c` or `cmd /c`, else its program must not contain the canary. SQL: the canary
+  outside quoted literals. `canary`: anywhere (OWASP's mocks). A violation prints
+  `SWAT sink violation: <kind> at <sinkId>: <value>` and throws an AssertionError with that message
+  (not `[SWAT]`, which is an internal error); `SVCompDriver`/`TargetDriver` take the line as a
+  violation also when the program caught the error. Constants never contain the canary, so no
+  false VIOLATION from a constant argument.
+- **Preparation:** `Prepare` writes the rewritten oracle to `<out>/sinks` and reports it as
+  `extraClasspath`; `ClassPreparation` appends it after its length check. The extractor
+  (`--sinks`) then expands it as application code (its AssertionError is an ordinary assertion
+  point, its branches are paired and get distances) and marks the raw sink calls too (jars, the
+  unprepared fallback). Without preparation sv-comp mode turns SA off (`disabled_reason`);
+  TargetDriver uses SA with `--sinks` only with `--prepare-classes` (or `--sa-file`).
+- **Soundness:** the property pre-check (original classes, no checks) is off with sinks. SAFE needs
+  an adopted graph built with sinks whose `unlistedSinkOverrides` is empty (`Sinks.safe_refusal`):
+  the executor does not check a call naming an unlisted owner (a subclass inheriting a sink, a JDBC
+  driver class), and without the graph that check is missing, so `--no-sa` gives no SAFE with
+  sinks. Out of scope: sinks called from uninstrumented library code; a sink run by reflection is a
+  context loss (UNKNOWN). Real sinks have no models: a symbolic argument reaching one is a context
+  loss, so SAFE needs the attack-free paths to pass constants (or a task-local stub sink); the loop
+  of the command and SQL checks over a symbolic string never exhausts. Callbacks (toString, lambdas
+  run by library code) are not tracked symbolically, so a sink there ends UNKNOWN, never SAFE.
+- **Results:** swat-benchmarks `sinks` (RESULTS.md, "Sink checks"); `SinkTransformerSpec`,
+  `SinkChecksSpec`, explorer `tests.test_sinks`; `scripts/check-prepare.py --sinks default`.
 
 **Loop summaries** (applied by executor `symbolic/summary`): diamonds (an int `if` whose sides are
 straight-line int arithmetic on locals, also nested, also `/`/`%` by constants, also with `&&`/`||`
