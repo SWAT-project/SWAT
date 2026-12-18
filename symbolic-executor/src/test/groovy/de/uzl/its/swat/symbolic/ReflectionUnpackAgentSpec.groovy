@@ -16,7 +16,9 @@ import java.util.concurrent.TimeUnit
  * the arguments from the concrete array (UNPACK_INVOKE_PARAMETER gets it from the
  * instrumentation): an object's shadow from the heap, so a symbolic String stays symbolic in the
  * callee. A call with parameters records context loss. Before, this was the internal error
- * "Unpacking of ObjectArray requires an Array of Objects" (Vul4J 18, 78). The target under
+ * "Unpacking of ObjectArray requires an Array of Objects" (Vul4J 18, 78). Also: Method.invoke's
+ * result replaces the Method's shadow on the operand stack (null for void, a box for a
+ * primitive). The target under
  * {@code targets/reflection-unpack} names the cases. Runs via the {@code agentTest} Gradle task.
  */
 class ReflectionUnpackAgentSpec extends Specification {
@@ -98,6 +100,33 @@ class ReflectionUnpackAgentSpec extends Specification {
         r.out.contains("case4 open")
         trace.symbolicContextLoss
         trace.missingInvocations.any { it.owner == "Main" && it.name == "<init>" }
+        lastBranchIsLength(trace)
+    }
+
+    def "a reflective call inside an expression leaves the operand stack as the JVM does"() {
+        when: "\"case5 \" + m.invoke(..) + \" \" + check.invoke(..) with tracked arrays"
+        def r = run(5)
+        def trace = parseTrace(r.out)
+
+        then: "the Method's shadow no longer stays below the result (it was taken as the receiver of append)"
+        r.exit == 0
+        r.out.contains("case5 no args open 3")
+        !r.out.contains("Shadow diverged")
+        !trace.symbolicContextLoss
+        trace.trace.any { it.constraint?.contains('(= java/lang/String_') && it.constraint.contains('"open"') }
+        lastBranchIsLength(trace)
+    }
+
+    def "Method.invoke returns null for a void method and a box of the symbolic result for an int method"() {
+        when:
+        def r = run(6)
+        def trace = parseTrace(r.out)
+
+        then:
+        r.exit == 0
+        r.out.contains("case6 null 8")
+        !trace.symbolicContextLoss
+        trace.trace.any { it.constraint?.contains("bvmul #x00000002") && it.constraint.contains("str.len") }
         lastBranchIsLength(trace)
     }
 

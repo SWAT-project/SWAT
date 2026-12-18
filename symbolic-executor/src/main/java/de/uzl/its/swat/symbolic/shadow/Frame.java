@@ -60,6 +60,17 @@ public class Frame {
     }
 
     /**
+     * Whether this frame was entered through Method.invoke: its return value stands for
+     * Method.invoke's, an Object (null for a void method, a box for a primitive).
+     */
+    @Getter
+    private boolean reflective = false;
+
+    public void markReflective() {
+        reflective = true;
+    }
+
+    /**
      * The last call this frame made through a call site with loop facts (see LoopStateMatcher):
      * the site, the iid of its INVOKE and the values of the locals live after it, or null. Only
      * meaningful while the frame above this one was pushed by that INVOKE.

@@ -482,7 +482,9 @@ cfg-extraction (see loop facts above).
   instrumentation. If the array's shadow is no `ObjectArrayValue` (made by the JDK or untracked
   code, or null), each parameter is taken from the concrete element (an object's shadow from the
   heap, a primitive from its box's shadow or value), and a call with parameters records context
-  loss. `ReflectionUnpackAgentSpec`.
+  loss. The Method's shadow is dropped at `UNPACK_INVOKE_PARAMETER`, and the callee's frame is
+  marked reflective: its end pushes Method.invoke's result (null for void, a box for a
+  primitive). `ReflectionUnpackAgentSpec`.
 - **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
   ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
   (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with

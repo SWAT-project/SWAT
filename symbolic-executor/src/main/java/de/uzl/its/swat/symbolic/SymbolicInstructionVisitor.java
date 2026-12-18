@@ -2950,12 +2950,17 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 stack.newStackFrame(inst.desc, inst.owner, inst.name, false, inst.iid);
                 Frame callee = stack.popFrame();
                 stack.popOperand(); // the null receiver
+                callee.markReflective();
                 stack.pushFrame(callee);
                 symbolicTraceHandler.recordInvocation(determineIid(inst.iid), inst.getClass().getCanonicalName());
                 return;
             }
+            boolean reflective = previousWasUnpack;
             previousWasUnpack = false;
             stack.newStackFrame(inst.desc, inst.owner, inst.name, true, inst.iid);
+            if (reflective) {
+                stack.getActiveFrame().markReflective();
+            }
 
             if (stack.getNextInst() instanceof INVOKEMETHOD_END) {
                 ObjectValue<?, ?> instance = stack.getInstance();
@@ -3707,6 +3712,17 @@ public class SymbolicInstructionVisitor implements IVisitor {
     public void visitUNPACK_INVOKE_PARAMETER(UNPACK_INVOKE_PARAMETER inst) throws SymbolicInstructionException {
         try {
             Value<?, ?> top = stack.popOperand();
+            if (stack.getNextInst() instanceof INVOKEVIRTUAL) {
+                // Method.invoke(method, receiver, args): the call that follows takes the receiver
+                // and the arguments, and its return value stands for Method.invoke's. The
+                // Method's shadow below the receiver is dropped here; it was left on the operand
+                // stack before, one value too many (e.g. the receiver of the StringBuilder.append
+                // of "x" + m.invoke(...)). (The Constructor.newInstance path pops its
+                // Constructor already.)
+                Value<?, ?> receiver = stack.popOperand();
+                stack.popOperand();
+                stack.pushOperand(receiver);
+            }
             if (top instanceof ObjectArrayValue param) {
                 SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
                 // Method.invoke passes primitives boxed; the invoke that follows takes them unboxed.
@@ -3724,7 +3740,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                         stack.pushOperand(v);
                     }
                 }
-                previousWasUnpack = true;
+                previousWasUnpack = stack.getNextInst() instanceof INVOKEVIRTUAL;
             } else {
                 unpackUntrackedArguments(inst, top);
             }
@@ -3770,7 +3786,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 stack.pushOperand(v);
             }
         }
-        previousWasUnpack = true;
+        previousWasUnpack = next instanceof INVOKEVIRTUAL;
         if (paramTypes.length > 0) {
             logger.warn("[UNPACK_INVOKE_PARAMETER] Arguments of {}.{}{} from an untracked array {}: taken from the JVM, causes context loss",
                     owner, name, desc, top);
@@ -4221,7 +4237,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
     public void visitINVOKEMETHOD_END(INVOKEMETHOD_END inst) throws SymbolicInstructionException {
         try {
             Frame old = stack.popFrame();
-            if (old.nReturnWords == 2) {
+            if (old.isReflective()) {
+                stack.pushOperand(reflectiveResult(old));
+            } else if (old.nReturnWords == 2) {
                 stack.pushWideOperand(old.getRet());
             } else if (old.nReturnWords == 1) {
                 stack.pushOperand(old.getRet());
@@ -4229,6 +4247,36 @@ public class SymbolicInstructionVisitor implements IVisitor {
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /**
+     * What Method.invoke returns for a call whose frame ended: null for a void method, a box
+     * (address unknown, bound by the GETVALUE_Object that follows) for a primitive.
+     */
+    private Value<?, ?> reflectiveResult(Frame callee) throws Exception {
+        if (callee.nReturnWords == 0) {
+            return ValueFactory.createNULLValue();
+        }
+        Value<?, ?> ret = callee.getRet();
+        SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
+        if (ret instanceof IntValue v) {
+            return new IntegerObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof LongValue v) {
+            return new LongObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof BooleanValue v) {
+            return new BooleanObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof CharValue v) {
+            return new CharacterObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof ByteValue v) {
+            return new ByteObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof ShortValue v) {
+            return new ShortObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof FloatValue v) {
+            return new FloatObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof DoubleValue v) {
+            return new DoubleObjectValue(context, v, ADDRESS_UNKNOWN);
+        }
+        return ret;
     }
 
     /**

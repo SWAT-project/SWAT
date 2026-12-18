@@ -9,8 +9,10 @@ import java.lang.reflect.Method;
  * array was made by the JDK (Array.newInstance), by a thread without symbolic tracking, or is
  * null. Before, the executor's UNPACK_INVOKE_PARAMETER failed ("Unpacking of ObjectArray
  * requires an Array of Objects"), and inside the reflection helper that ended the JVM (Vul4J 18
- * and 78: XStream's static EMPTY_ARGS, initialised before the window). The second input selects
- * the case.
+ * and 78: XStream's static EMPTY_ARGS, initialised before the window). Case 5 uses tracked
+ * arrays inside a string concatenation: the Method's shadow was left on the operand stack, below
+ * the StringBuilder's next append. Case 6: the result of a void method and of an int method.
+ * The first input selects the case.
  */
 public class Main {
     static Object[] empty;
@@ -24,6 +26,12 @@ public class Main {
     String noArgs() {
         return "no args";
     }
+
+    static int twice(int x) {
+        return 2 * x;
+    }
+
+    static void nothing() {}
 
     static String check(String s, int n) {
         if (s.equals("open")) {
@@ -61,6 +69,19 @@ public class Main {
             Constructor<Main> ctor = Main.class.getConstructor(String.class);
             Main made = ctor.newInstance(params);
             System.out.println("case4 " + made.name);
+        }
+        if (which == 5) {
+            // Tracked argument arrays, the result used on the operand stack (string concatenation)
+            System.out.println("case5 " + noArgs.invoke(self, new Object[0]) + " " + check.invoke(null, new Object[] {s, 3}));
+        }
+        if (which == 6) {
+            // Method.invoke's result: null for a void method, a box for a primitive
+            Object v = Main.class.getDeclaredMethod("nothing").invoke(null);
+            Integer twiceLength = (Integer) Main.class.getDeclaredMethod("twice", int.class).invoke(null, s.length());
+            if (twiceLength > 20) {
+                System.out.println("case6 large");
+            }
+            System.out.println("case6 " + v + " " + twiceLength);
         }
         if (s.length() > 3) {
             System.out.println("long");
