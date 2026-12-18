@@ -190,6 +190,42 @@ public class Main {
 """
 
 
+@task('big-main', ints([1001]))
+def _():
+    """IMPORT
+// The entry method itself is too large to instrument: no instruction of the run is tracked, and
+// the nondet value is drawn in untracked code, so no symbolic variable exists. The probe that
+// records the context loss is followed by no instrumented instruction (expected: never SAFE).
+public class Main {
+    public static void main(String[] args) {
+        int a = Verifier.nondetInt();
+        int y = 0;
+@BIG(y, a)@        if (@HIT(a + y)@) assert false;
+    }
+}
+"""
+
+
+@task('nondet-inside', ints([1001]))
+def _():
+    """IMPORT
+// The only nondet value is drawn inside a method too large to instrument: the run has no symbolic
+// variable, but it is a context loss (expected: never SAFE).
+public class Main {
+    static int big() {
+        int x = Verifier.nondetInt();
+        int y = 0;
+@BIG(y, x)@        return x + y;
+    }
+
+    public static void main(String[] args) {
+        int r = big();
+        if (@HIT(r)@) assert false;
+    }
+}
+"""
+
+
 def big(v: str, x: str) -> str:
     lines = []
     for start in range(1, N + 1, PER_LINE):

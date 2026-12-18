@@ -53,7 +53,8 @@ variant must not be SAFE).
 depends on a method SWAT leaves uninstrumented because it is too large once instrumented (2000
 `if (x == -i) y += i;` statements): its result, a static it writes or reads, an exception it
 throws, a static initializer, and instrumented code it calls (including an overload of its own
-name). Entering such a method is a symbolic context loss, so no task may come out SAFE; the
+name); `big-main` (the entry method itself is too large) and `nondet-inside` (the only nondet
+value is drawn inside the method) have no symbolic variable at all. Entering such a method is a symbolic context loss, so no task may come out SAFE; the
 `_false` tasks whose violation does not need a decision inside the method (`static-flag`,
 `clinit-table`) should still be found.
 
