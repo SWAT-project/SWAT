@@ -456,7 +456,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
      */
     public void visitALOAD(ALOAD inst) throws SymbolicInstructionException {
         try {
-            stack.pushOperand(stack.getLocal(inst.var));
+            Value<?, ?> value = stack.getLocal(inst.var);
+            rememberReferenceRead(inst, null, value);
+            stack.pushOperand(value);
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
@@ -1429,6 +1431,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 // Specific placeholder to attribute the concrete value in the following GETVALUE_
                 val = new PlaceHolder(PlaceHolder.ValueOrigin.GETFIELD, inst, ref);
             }
+            rememberReferenceRead(inst, ref, val);
             if (inst.desc.startsWith("D") || inst.desc.startsWith("J")) {
                 stack.pushWideOperand(val);
             } else {
@@ -1462,6 +1465,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 // Specific placeholder to attribute the concrete value in the following GETVALUE_
                 val = new PlaceHolder(PlaceHolder.ValueOrigin.GETSTATIC, inst, null);
             }
+            rememberReferenceRead(inst, null, val);
 
             if (inst.desc.startsWith("D") || inst.desc.startsWith("J")) {
                 stack.pushWideOperand(val);
@@ -1478,6 +1482,125 @@ public class SymbolicInstructionVisitor implements IVisitor {
     }
 
     public void visitGETVALUE_Object(GETVALUE_Object<?> inst) throws SymbolicInstructionException {
+        try {
+            visitGETVALUE_Object0(inst);
+        } finally {
+            lastReadInst = null;
+            lastReadRef = null;
+            lastReadValue = null;
+        }
+    }
+
+    // The instruction that pushed the reference GETVALUE_Object checks (GETFIELD, GETSTATIC or
+    // ALOAD, immediately before it), for the write-back of a resync; cleared by every GETVALUE_.
+    private Instruction lastReadInst;
+    private ObjectValue<?, ?> lastReadRef;
+    private Value<?, ?> lastReadValue;
+
+    private void rememberReferenceRead(Instruction inst, ObjectValue<?, ?> ref, Value<?, ?> value) {
+        lastReadInst = inst;
+        lastReadRef = ref;
+        lastReadValue = value;
+    }
+
+    /**
+     * The shadow of {@code inst}'s object in the heap, if there is one that may stand for it,
+     * with its chars synchronised if it is a StringBuilder or StringBuffer.
+     */
+    private Value<?, ?> recoverFromHeap(GETVALUE_Object<?> inst, boolean isSymbolic) throws Exception {
+        Value<?, ?> tmp = stack.getFromHeap(inst.address);
+        if ((tmp instanceof PatternValue pv && !pv.shadows(inst.val))
+                || (tmp instanceof MatcherValue mv && !mv.shadows(inst.val))) {
+            // A different object with the same identity hash: the regex shadows hold
+            // exact concrete state, never reuse one for another object.
+            tmp = null;
+        }
+        if (tmp == null) {
+            return null;
+        }
+        if (isSymbolic) {
+            tmp.MAKE_SYMBOLIC();
+        }
+        Logger shadowStateLogger = ThreadHandler.getShadowStateLogger(currentThread().getId());
+        shadowStateLogger.info("Recovered object from heap: {}", tmp);
+        if (tmp instanceof StringBuilderValue sbv && inst.val instanceof CharSequence cs) {
+            String chars = cs.toString();
+            if (sbv.isUnknown() || sbv.getStringValue() == null) {
+                // A change SWAT does not model left its chars unknown: take the concrete ones.
+                sbv.resync(chars);
+            } else if (!sbv.getStringValue().concrete.equals(chars)) {
+                // Code SWAT does not track changed the buffer (e.g. StringWriter.write on the
+                // buffer of getBuffer()): take the concrete chars
+                sbv.resync(chars);
+                recordShadowDivergence(inst, "StringBuilder chars changed untracked");
+            }
+        }
+        return tmp;
+    }
+
+    /**
+     * The shadow of a reference holds another object than the JVM ({@code stale}: another
+     * address, or null): it missed a write of the reference by code SWAT does not track (another
+     * thread, a library writing the field, reflection). Continue with a shadow of the concrete
+     * object, as for a String or a primitive that diverged, and record the context loss. The
+     * new shadow is written back to the field, static field or local the reference was read
+     * from, so that the next read does not diverge again.
+     */
+    private void resyncReference(GETVALUE_Object<?> inst, Value<?, ?> stale, boolean isSymbolic, String what)
+            throws Exception {
+        stack.popOperand();
+        Value<?, ?> fresh = recoverFromHeap(inst, isSymbolic);
+        if (fresh == null) {
+            fresh = ValueFactory.createObjectValue(inst.val, inst.address);
+            if (isSymbolic) {
+                fresh.MAKE_SYMBOLIC();
+            }
+            stack.putToHeap(inst.address, fresh);
+        }
+        stack.pushOperand(fresh);
+        String source = "";
+        if (stale == lastReadValue) {
+            if (lastReadInst instanceof GETFIELD gf && lastReadRef != null) {
+                int fieldIndex = classDepot.getFieldIndex(gf.cIdx, gf.name, false);
+                if (lastReadRef.getField(fieldIndex) == stale) {
+                    lastReadRef.setField(fieldIndex, fresh);
+                }
+                source = " (field " + classDepot.getClassName(gf.cIdx) + "." + gf.name + ")";
+            } else if (lastReadInst instanceof GETSTATIC gs) {
+                setStaticField(fresh, gs.cIdx, gs.name);
+                source = " (static field " + classDepot.getClassName(gs.cIdx) + "." + gs.name + ")";
+            } else if (lastReadInst instanceof ALOAD al) {
+                if (stack.getLocal(al.var) == stale) {
+                    stack.setLocal(al.var, fresh);
+                }
+                source = " (local " + al.var + ")";
+            }
+        }
+        recordShadowDivergence(inst, what + source + ": " + stale + " -> " + fresh);
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger shadowDivergences =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Records that the shadow state diverged from the JVM and was taken from the concrete state:
+     * a symbolic context loss, listed as the pseudo invocation {@code shadow-divergence} with the
+     * class of the object. Logged for the first 100 divergences.
+     */
+    private void recordShadowDivergence(GETVALUE_Object<?> inst, String what) throws NoThreadContextException {
+        if (shadowDivergences.incrementAndGet() <= 100) {
+            logger.warn("[GETVALUE_Object] Shadow diverged from the JVM, taking the concrete object, causes context loss: {}",
+                    what);
+        }
+        symbolicTraceHandler.recordSymbolicContextLoss();
+        long threadId = currentThread().getId();
+        String type = inst.val == null ? "null" : inst.val.getClass().getName();
+        InvocationEntry entry = new InvocationEntry("shadow-divergence", type, "", false, -1, true);
+        ThreadHandler.recordMissingInvocation(threadId, entry);
+        ThreadHandler.recordContextLossInvocation(threadId, entry);
+    }
+
+    private void visitGETVALUE_Object0(GETVALUE_Object<?> inst) throws SymbolicInstructionException {
         try {
             Value<?, ?> peek = stack.peekOperand();
             if (inst.val != null && (peek instanceof StringValue || peek instanceof BoxedValue<?>)) {
@@ -1523,32 +1646,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
 
                 // remove the placeholder value
                 stack.popOperand();
-                // try to get object
-                tmp = stack.getFromHeap(inst.address);
-                if ((tmp instanceof PatternValue pv && !pv.shadows(inst.val))
-                        || (tmp instanceof MatcherValue mv && !mv.shadows(inst.val))) {
-                    // A different object with the same identity hash: the regex shadows hold
-                    // exact concrete state, never reuse one for another object.
-                    tmp = null;
-                }
                 // check if the object was created earlier and then reuse it
+                tmp = recoverFromHeap(inst, isSymbolic);
                 if (tmp != null) {
-                    if (isSymbolic) {
-                        tmp.MAKE_SYMBOLIC();
-                    }
-                    Logger shadowStateLogger = ThreadHandler.getShadowStateLogger(currentThread().getId());
-                    shadowStateLogger.info("Recovered object from heap: {}", tmp);
-                    if (tmp instanceof StringBuilderValue sbv && inst.val != null) {
-                        String chars = inst.val.toString();
-                        if (sbv.isUnknown() || sbv.getStringValue() == null) {
-                            // A change SWAT does not model left its chars unknown: take the concrete ones.
-                            sbv.resync(chars);
-                        } else {
-                            SWATAssert.check(sbv.getStringValue().concrete.equals(chars),
-                                    "Concrete value of the StringBuilder does not match the value in the stack: {} | {}",
-                                    sbv.getStringValue().concrete, chars);
-                        }
-                    }
                     stack.pushOperand(tmp);
                 } else if (inst.address == 0) {
                     SWATAssert.enforce(!isSymbolic, "Symbolic NULL object is not supported");
@@ -1618,10 +1718,10 @@ public class SymbolicInstructionVisitor implements IVisitor {
                     stack.putToHeap(inst.address, peek);
                 }
             } else if ((peek.asObjectValue()).getAddress() == ADDRESS_NULL) {
-                SWATAssert.check(inst.val == null,
-                        "Object value is NULL, but the instruction has a non-null value: " + inst.val);
-                //logger.warn("Object value is NULL, but the instruction has a non-null value: {}", inst.val);
-                // Todo: This was tolerated for auto-generated values from databases but should be handled by catching autogenerated ids
+                if (inst.val != null) {
+                    // The shadow missed a write of this reference (see resyncReference)
+                    resyncReference(inst, peek, isSymbolic, "null shadow of a non-null reference");
+                }
             } else {
                 if (inst.val == null) {
                     logger.warn("Tolerating this case for INVOKEDYNAMIC, but could be error case");
@@ -1637,8 +1737,10 @@ public class SymbolicInstructionVisitor implements IVisitor {
                     // During delegation, object addresses can differ (e.g., PushbackReader vs IntReader)
                     // We need to replace the stack object with the actual delegated object
                     if (!inDelegation) {
-                        SWATAssert.check(peek.asObjectValue().getAddress() == inst.address,
-                                "[{}] Addresses must match: {} | {} !", inst, peek, inst);
+                        if (peek.asObjectValue().getAddress() != inst.address) {
+                            // The shadow missed a write of this reference (see resyncReference)
+                            resyncReference(inst, peek, isSymbolic, "shadow of another object");
+                        }
                     } else {
                         // In delegation context, fetch the actual delegated object and replace it on stack
                         if (peek.asObjectValue().getAddress() != inst.address) {
@@ -4220,6 +4322,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
     }
 
     private void visitGETVALUE_primitive(GETVALUE_primitive inst, ValueType type) throws SymbolicInstructionException {
+        lastReadInst = null;
+        lastReadRef = null;
+        lastReadValue = null;
         try {
             boolean cat2 = type == ValueType.longValue || type == ValueType.doubleValue;
             Value<?, ?> peek = cat2 ? stack.peekWideOperand() : stack.peekOperand();

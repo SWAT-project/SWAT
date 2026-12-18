@@ -469,6 +469,14 @@ cfg-extraction (see loop facts above).
   message, then a count). Agent specs with `exitOnError=false` assert `!trace.internalError`; the
   test hook `-Ddebug.failInMethod=<name>` makes every instruction of a method fail
   (`ErrorIsolationAgentSpec`).
+- **Shadow divergence** (`SymbolicInstructionVisitor.resyncReference`, Vul4J 4, 11, 25, 54): code
+  SWAT does not track (another thread, the JDK, reflection) can replace a reference, so
+  `GETVALUE_Object` finds another object (or null) in the shadow than in the JVM, or a
+  StringBuilder/StringBuffer with other chars. The executor then takes a shadow of the concrete
+  object (from the heap, else a fresh one), writes it back to the field, static field or local
+  the reference was read from, and records symbolic context loss with the pseudo invocation
+  `shadow-divergence`. Before, this was the assertion "Addresses must match" (halt, or with
+  `exitOnError=false` stop tracking). `ShadowDivergenceAgentSpec`.
 - **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
   ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
   (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with
@@ -640,7 +648,8 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   (`SolverHandler.encode_value`); `as_string()` output is ambiguous.
 - **Soundness flags that downgrade SAFE to UNKNOWN:** symbolic context loss is also recorded when
   instrumented code runs untracked ("unknown space", e.g. a callback from library code), a method
-  left uninstrumented (too large) runs, or a
-  symbolic value is stored into an untracked primitive array (the store is dropped), and
+  left uninstrumented (too large) runs, a
+  symbolic value is stored into an untracked primitive array (the store is dropped), or the shadow
+  of a reference diverged from the JVM (`shadow-divergence`, above), and
   precision loss when an object array or an untracked array is indexed symbolically (both only
   track the concrete element).
