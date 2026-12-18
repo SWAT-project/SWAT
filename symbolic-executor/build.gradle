@@ -40,7 +40,7 @@ repositories {
 }
 
 // The loop facts library (de.uzl.its.cfg.loops: loop heads and loop summaries, and their facts
-// file) comes from cfg-extraction, which owns the static analyses. The checkout it is built from:
+// file, and de.uzl.its.cfg.sinks: the sink list) comes from cfg-extraction, which owns the static analyses. The checkout it is built from:
 // -PcfgExtractionDir=<dir>, else the one next to SWAT's (../cfg-extraction, the workspace layout),
 // else a clone of the ref pinned in cfg-extraction.ref (build/cfg-extraction, made on demand).
 // Its loopsJar task builds it; the shadow jar bundles it (relocated, like the ASM it uses).
@@ -62,6 +62,7 @@ tasks.register('cfgLoopsJar', Exec) {
     workingDir cfgExtractionDir
     commandLine new File(cfgExtractionDir, 'gradlew').absolutePath, '-q', 'loopsJar'
     inputs.files(fileTree(new File(cfgExtractionDir, 'src/main/java/de/uzl/its/cfg/loops')))
+    inputs.files(fileTree(new File(cfgExtractionDir, 'src/main/java/de/uzl/its/cfg/sinks')))
     outputs.file(cfgLoopsJar)
 }
 

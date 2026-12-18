@@ -156,6 +156,12 @@ public class Util {
             return true;
         }
 
+        // The sink oracle (instrument/rewrite/SinkTransformer) is application code: its branches
+        // are the ones that lead to a sink violation
+        if (cname.equals("de/uzl/its/sinkcheck/SinkChecks")) {
+            return true;
+        }
+
         if (shouldInstrumentCache.containsKey(cname)) {
             return shouldInstrumentCache.get(cname);
         }

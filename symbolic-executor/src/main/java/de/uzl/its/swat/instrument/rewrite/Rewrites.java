@@ -19,7 +19,8 @@ import java.util.List;
  * SWAT's semantic rewrites: the changes to a class that come before the instrumentation and alter
  * what runs (de-interned strings and boxes, reference comparisons through {@code
  * UtilInstrumented.refEquals}, SV-COMP's {@code Verifier} calls redirected to SWAT's, and with
- * {@code userFacts} the hand-written {@code @Target}s and summaries, see facts/UserFacts), after
+ * {@code userFacts} the hand-written {@code @Target}s and summaries, see facts/UserFacts, and with
+ * {@code sinks} the sink checks, see {@link SinkTransformer}), after
  * the subroutines of old class files are inlined ({@link JsrInlineTransformer}). There is one
  * implementation, used in two places:
  *
@@ -49,6 +50,12 @@ public final class Rewrites {
         if (Config.instance().isUserFacts()) {
             // Next, so that the later rewrites treat the @Target throw like any other code
             steps.add(new UserFactsTransformer());
+        }
+        de.uzl.its.cfg.sinks.SinkList sinks = SinkTransformer.configured();
+        if (sinks != null) {
+            // Before NoCache and RefEquality, which rewrite calls: the sinks are matched by the
+            // call instructions of the original code
+            steps.add(new SinkTransformer(sinks));
         }
         steps.add(new NoCacheTransformer());
         steps.add(new RefEqualityTransformer());
@@ -88,6 +95,11 @@ public final class Rewrites {
                 + ";exclude=" + String.join(",", c.getInstrumentationExcludePackages())
                 + ";stringInterning=" + c.isUseStringInterning()
                 + ";userFacts=" + c.isUserFacts();
+        // Only when on, so that the hash of a run without sinks stays what it was
+        de.uzl.its.cfg.sinks.SinkList sinks = SinkTransformer.configured();
+        if (sinks != null) {
+            s += ";sinks=" + sinks.digest();
+        }
         try {
             byte[] h = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(h, 0, 16);

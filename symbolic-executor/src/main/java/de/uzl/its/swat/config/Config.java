@@ -257,6 +257,12 @@ public class Config {
     @Getter private boolean userFacts;
     private static final boolean DEFAULT_USER_FACTS = false;
     /**
+     * Sink checks (instrument/rewrite/SinkTransformer): a sink list file, or {@code default}
+     * (cfg-extraction's SinkList.DEFAULT_TEXT); empty for none (the default). A check before each
+     * listed call throws an AssertionError ("SWAT sink violation") when its argument is an attack.
+     */
+    @Getter private String sinks;
+    /**
      * The loop facts file the static analysis wrote (cfg-extraction's loop_facts.json), or empty:
      * the loop heads and summaries of the methods it has; the others are computed when their
      * class is instrumented (see instrument/instruction/LoopFactsSource).
@@ -483,6 +489,7 @@ public class Config {
         loopStateMatching = readBoolean("loopStateMatching", DEFAULT_LOOP_STATE_MATCHING);
         loopSummaries = readBoolean("loopSummaries", DEFAULT_LOOP_SUMMARIES);
         userFacts = readBoolean("userFacts", DEFAULT_USER_FACTS);
+        sinks = readString("sinks", "");
         loopFacts = readString("loopFacts", "");
         deadlockWatchdog = readBoolean("deadlockWatchdog", DEFAULT_DEADLOCK_WATCHDOG);
         stringProxy = readString("stringProxy", DEFAULT_STRING_PROXY);

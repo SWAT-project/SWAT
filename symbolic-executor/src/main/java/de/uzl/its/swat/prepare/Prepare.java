@@ -2,6 +2,8 @@ package de.uzl.its.swat.prepare;
 
 import de.uzl.its.swat.instrument.rewrite.PreparedMarker;
 import de.uzl.its.swat.instrument.rewrite.Rewrites;
+import de.uzl.its.swat.instrument.rewrite.SinkTransformer;
+import de.uzl.its.cfg.sinks.SinkList;
 import java.io.IOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.net.URL;
@@ -28,7 +30,8 @@ import java.util.stream.Stream;
  * by its copy, so every name still resolves to the same entry.
  *
  * <p>Output (stdout and {@code <out-dir>/prepared.json}): one JSON object with {@code classpath}
- * (the prepared classpath), {@code config}, {@code format}, {@code prepared}, {@code copied},
+ * (the prepared classpath), {@code extraClasspath} (entries to append to it: the prepared sink
+ * oracle with {@code sinks}, else none), {@code config}, {@code format}, {@code prepared}, {@code copied},
  * {@code failed} (classes the rewrites failed on; copied unchanged, so the agent tries again at
  * load time), {@code duration_s} and {@code instrumentation} (the executor's instrumentation
  * scope, {@link InstrumentationScope}, for the static pre-analysis). Exit status 0 unless the tool itself fails. {@code --no-mark}
@@ -71,6 +74,8 @@ public final class Prepare {
     /** What {@link #prepare} did. */
     public static final class Result {
         public final List<String> classpath = new ArrayList<>();
+        /** Entries to append to the classpath: the prepared sink oracle, with {@code sinks}. */
+        public final List<String> extraClasspath = new ArrayList<>();
         public int prepared;
         public int copied;
         public final List<String> failed = new ArrayList<>();
@@ -83,6 +88,10 @@ public final class Prepare {
                     .append(", \"classpath\": [");
             for (int i = 0; i < classpath.size(); i++) {
                 b.append(i > 0 ? ", " : "").append(quote(classpath.get(i)));
+            }
+            b.append("], \"extraClasspath\": [");
+            for (int i = 0; i < extraClasspath.size(); i++) {
+                b.append(i > 0 ? ", " : "").append(quote(extraClasspath.get(i)));
             }
             b.append("], \"prepared\": ").append(prepared).append(", \"copied\": ").append(copied)
                     .append(", \"failed\": [");
@@ -122,8 +131,46 @@ public final class Prepare {
                 prepareDirectory(entry, target, steps, loader, seen, mark, r);
                 r.classpath.add(target.toString());
             }
+            if (SinkTransformer.configured() != null) {
+                prepareOracle(out.resolve("sinks"), steps, loader, mark, r);
+            }
         }
         return r;
+    }
+
+    /**
+     * The sink oracle (de.uzl.its.sinkcheck.SinkChecks, from the agent jar), rewritten like an
+     * application class into {@code <out>/sinks}, an entry the caller appends to the classpath: the
+     * extractor then expands it like the task's own code (its AssertionError is an assertion
+     * point), and the executor loads it from there rather than from the agent jar.
+     */
+    private static void prepareOracle(Path target, List<ClassFileTransformer> steps, ClassLoader loader,
+                                      boolean mark, Result r) throws IOException {
+        String cname = SinkList.ORACLE_CLASS;
+        byte[] in;
+        try (java.io.InputStream s = Prepare.class.getResourceAsStream("/" + cname + ".class")) {
+            if (s == null) {
+                throw new IOException("The agent jar has no " + cname);
+            }
+            in = s.readAllBytes();
+        }
+        deleteRecursively(target);
+        Path dest = target.resolve(cname + ".class");
+        Files.createDirectories(dest.getParent());
+        byte[] rewritten;
+        try {
+            rewritten = Rewrites.apply(steps, loader, cname, in);
+        } catch (Throwable t) {
+            throw new IOException("Cannot prepare " + cname + ": " + t, t);
+        }
+        if (rewritten == in) {
+            Files.write(dest, in);
+            r.copied++;
+        } else {
+            Files.write(dest, mark ? PreparedMarker.mark(rewritten, r.config) : rewritten);
+            r.prepared++;
+        }
+        r.extraClasspath.add(target.toString());
     }
 
     private static void prepareDirectory(Path entry, Path target, List<ClassFileTransformer> steps,
