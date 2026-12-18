@@ -159,12 +159,9 @@ public class Util {
         if (shouldInstrumentCache.containsKey(cname)) {
             return shouldInstrumentCache.get(cname);
         }
-        int longestInclude = includeList.length > 0 ? longestPrefix(includeList, cname) : -1;
-        int longestExclude = excludeList.length > 0 ? longestPrefix(excludeList, cname) : -1;
-        boolean verdict = includeList.length > 0 ? longestInclude > longestExclude : longestExclude == -1;
+        boolean verdict = inScope(includeList, excludeList, cname);
         if (verdict) {
-            logger.trace("Instrumenting '{}': Included prefix = {}, Excluded prefix = {}", cname, longestInclude,
-                    longestExclude);
+            logger.trace("Instrumenting '{}'", cname);
         }
         // logger.trace("Decision to instrument '{}': Included prefix = {}, Excluded
         // prefix = {}, Verdict = {}",
@@ -172,6 +169,20 @@ public class Util {
 
         shouldInstrumentCache.put(cname, verdict);
         return verdict;
+    }
+
+    /**
+     * The prefix rule of {@link #shouldInstrument} without its special cases: the longest matching
+     * prefix wins ({@code startsWith}, no package boundary), a tie goes to the exclude list, and
+     * without includes every class no exclude matches is in scope. The static pre-analysis gets the
+     * same lists (prepare/InstrumentationScope) and ports this rule (cfg-extraction
+     * ApplicationScope.instrumented, its spec's prefix table is InstrumentationScopeSpec's): change
+     * both together.
+     */
+    public static boolean inScope(String[] include, String[] exclude, String cname) {
+        int longestInclude = include.length > 0 ? longestPrefix(include, cname) : -1;
+        int longestExclude = exclude.length > 0 ? longestPrefix(exclude, cname) : -1;
+        return include.length > 0 ? longestInclude > longestExclude : longestExclude == -1;
     }
 
     public static boolean isInstrumentedUtilClass(String cname) {

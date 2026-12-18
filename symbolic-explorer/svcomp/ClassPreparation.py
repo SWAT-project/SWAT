@@ -36,6 +36,7 @@ import time
 from typing import Any
 
 import log
+from svcomp.InstrumentationScope import Scope, from_prepare
 
 logger = log.get_logger()
 
@@ -63,6 +64,9 @@ class ClassPreparation:
         self.copied: int = 0
         self.failed: list[str] = []
         self.reason: str | None = None
+        # The executor's instrumentation scope, as Prepare reports it (also when the prepared
+        # classpath is unusable: the scope depends on the configuration only)
+        self.scope: Scope | None = None
 
     @property
     def out_dir(self) -> str:
@@ -87,6 +91,7 @@ class ClassPreparation:
             if proc.returncode != 0:
                 raise RuntimeError(f"exit status {proc.returncode}: {proc.stderr.strip()[-500:]}")
             result = json.loads(proc.stdout.strip().splitlines()[-1])
+            self.scope = from_prepare(result)
             classpath = result["classpath"]
             if len(classpath) != len(self.input_classpath):
                 raise RuntimeError(f"prepared classpath has {len(classpath)} entries, expected {len(self.input_classpath)}")

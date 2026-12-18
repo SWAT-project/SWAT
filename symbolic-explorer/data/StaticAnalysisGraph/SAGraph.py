@@ -627,7 +627,10 @@ class SAGraph:
         """
         The library call sites (as `node id: method`) that may run application code outside main's
         call tree, see ASYNC_ENTRY_METHODS. The walk only follows main's call tree, so a target
-        point reached from such code is on no path it knows of.
+        point reached from such code is on no path it knows of. Also the classpath library classes
+        that may (as `library class: name`): with the executor's instrumentation scope, the
+        extractor does not expand them, and lists them in metadata libraryAsyncEntries (the same
+        methods, cfg-extraction ApplicationScope; change both together).
         """
         expanded = {e["source"] for e in self.json_graph.get("edges", []) if e["type"] == "CALL"}
         sites = []
@@ -637,6 +640,8 @@ class SAGraph:
             match = INVOKED_METHOD.search(json_node.get("statement") or "")
             if match is not None and is_async_entry(*match.groups()):
                 sites.append(f'{json_node["id"]}: {match.group(1)}.{match.group(3)}')
+        for name in (self.json_graph.get("metadata") or {}).get("libraryAsyncEntries") or []:
+            sites.append(f'library class: {name}')
         return sites
 
     def load_json_graph(self, path: str, targets: str = "assertionPointIds", slicing: bool = True,

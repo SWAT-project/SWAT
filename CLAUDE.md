@@ -168,7 +168,23 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   callbacks into classes the program may create count (cfg-extraction `InstantiatedTypes`, from a
   `main` entry; the rest are in graph metadata `callbacksDroppedByRta`, nothing reads it yet).
 - **Code outside main's call tree** (threads, shutdown hooks, executors: `SAGraph.async_entry_sites`)
-  makes the graph unusable: it is rejected and the run explores unpruned.
+  makes the graph unusable: it is rejected and the run explores unpruned. So does a classpath
+  library class that may run such code (graph metadata `libraryAsyncEntries`, below).
+- **Instrumentation scope** (2026-12, `svcomp/InstrumentationScope.py`): the extractor expands only
+  what the executor instruments (`instrumentation.includePackages`/`excludePackages`, `Util.inScope`,
+  whose prefix table cfg-extraction's `ApplicationScopeSpec` shares: change both together); the
+  rest of the classpath is library code, except what it pulls back in to stay sound (cfg-extraction
+  "Instrumentation scope"). The drivers never reimplement the lists: `Prepare`'s JSON carries them
+  (`instrumentation`, read tolerantly, kept even if the prepared classpath is unusable), else the
+  helper main `prepare/InstrumentationScope` prints them for the executor JVM's configuration
+  (sv-comp: `--config`; TargetDriver: plus the `-D` options of `--jvm-args`; http: `--config` and
+  `--jvm-args`, which should name the server's). They go to the extractor as
+  `--instrumented-include=`/`--instrumented-exclude=` (the `=` form, so an older extractor ignores
+  them); without them (helper failed, `--sa-whole-classpath`) the whole classpath is expanded, as
+  before, which is sound. On sv-benchmarks the only classpath classes outside the SV-COMP scope are
+  the harness' (`org/sosy_lab`, kept expanded by name), so graphs stay the same; in swat-benchmarks
+  `loop-state/excluded-package_false` and the `sa-soundness/scope-*` tasks have library classes.
+  `stats.json`: `static_analysis.scope` (`prepare`, `helper` or null) and `scope_reason`.
 - **SA runs before exploring by default:** in sv-comp mode exploration waits for
   `svcomp/StaticPreAnalysis.py`, so the graph is used from round 0 and runs are deterministic.
   `--parallel-sa` instead runs the extractor in a thread while exploration starts unpruned;

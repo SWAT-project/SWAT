@@ -104,7 +104,7 @@ class ReceivedTraceTest(unittest.TestCase):
         driver.state.branch_to_explore = branch_to_explore
         driver.verification_category = svcomp.VerificationCategory.VALID_ASSERT_PRP
         driver.args = SimpleNamespace(parallel_sa=True)
-        driver.sa = SimpleNamespace(start=lambda: None)
+        driver.sa = SimpleNamespace(start=lambda: None, enabled=False)
         driver.precheck = SimpleNamespace(proven=proven, reason=None, run=lambda: None, stats=lambda: {})
         driver.preparation = SimpleNamespace(run=lambda: None, stats=lambda: {})
         driver.budget = ResourceBudget(cgroup_limit=0)

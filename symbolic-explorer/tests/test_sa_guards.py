@@ -121,6 +121,14 @@ class AsyncEntryTest(unittest.TestCase):
     def test_application_methods_of_the_same_name_do_not_count(self):
         self.assertEqual(self.sites("virtualinvoke $r1.<Main$Task: void execute()>()", expanded=True), [])
 
+    def test_library_classes_of_the_classpath_that_run_code_elsewhere(self):
+        # With the executor's instrumentation scope, such a class is a library leaf: the extractor
+        # lists it in libraryAsyncEntries (cfg-extraction ApplicationScope)
+        g = hook_graph(statement_ok())
+        self.assertEqual(g.load().async_entry_sites(), [])
+        g.metadata['libraryAsyncEntries'] = ['com.google.Pool']
+        self.assertEqual(g.load().async_entry_sites(), ['library class: com.google.Pool'])
+
 
 class PropertyGuardTest(unittest.TestCase):
 
@@ -168,6 +176,14 @@ class PropertyGuardTest(unittest.TestCase):
         self.assertEqual(sa.status, SAStatus.REJECTED)
         self.assertIsNone(graph)
         self.assertIn('addShutdownHook', sa.stats(None)['rejected_reason'])
+
+    def test_graph_with_library_async_entries_is_not_used(self):
+        g = hook_graph(statement_ok())
+        g.metadata['libraryAsyncEntries'] = ['com.google.Pool']
+        sa, graph = self.run_sa('valid-assert.prp', g)
+        self.assertEqual(sa.status, SAStatus.REJECTED)
+        self.assertIsNone(graph)
+        self.assertIn('com.google.Pool', sa.stats(None)['rejected_reason'])
 
 
 def statement_ok():

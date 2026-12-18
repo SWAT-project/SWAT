@@ -25,6 +25,7 @@ from data.StaticAnalysisGraph.SAGraph import SAGraph
 from svcomp.StaticPreAnalysis import StaticPreAnalysis
 from svcomp.PropertyPreCheck import PropertyPreCheck
 from svcomp.ClassPreparation import ClassPreparation
+from svcomp.InstrumentationScope import resolve as resolve_scope
 
 from enum import Enum
 from svcomp.SymbolicStorage import SymbolicStorage, DataTypes
@@ -414,6 +415,11 @@ class SVCompDriver:
             cp = prepared
             self.sa.classpath = prepared
             self.sa.annotate_dirs = self.preparation.prepared_dirs
+        if self.sa.enabled and not self.args.sa_file:
+            # The extractor expands what the executor instruments (svcomp/InstrumentationScope.py)
+            self.sa.scope, self.sa.scope_reason = resolve_scope(
+                self.args, self.preparation.scope, java_path, agentpath, configpath,
+                user_facts=getattr(self.args, 'user_facts', False))
         # With user facts, the pre-check and the extractor read @Target themselves (as an assertion
         # point), so both work on the original classes too: no special case if preparation failed.
 

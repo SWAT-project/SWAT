@@ -15,6 +15,9 @@ the property pre-check's value analysis, see cfg-extraction's RaiseSites). Under
 the pre-analysis is not run at all. A graph whose program may run application code outside main's
 call tree (another thread, a shutdown hook, an uncaught-exception handler) is not used either, see
 ``SAGraph.async_entry_sites``.
+
+The extractor gets the executor's instrumentation scope (``scope``, set by the driver; see
+svcomp/InstrumentationScope.py), so that it expands exactly the classes the executor instruments.
 """
 
 import argparse
@@ -27,6 +30,7 @@ from enum import Enum
 from typing import Any
 
 from data.StaticAnalysisGraph.SAGraph import SAGraph
+from svcomp.InstrumentationScope import Scope, extractor_args
 from svcomp.ResourceBudget import SA_MIN_HEAP_MIB
 
 import log
@@ -65,6 +69,11 @@ class StaticPreAnalysis:
         # Directories whose class files the extractor writes the loop facts into (the prepared
         # copies, never the task's own classes): the executor reads them from there
         self.annotate_dirs: list[str] = []
+        # The executor's instrumentation scope, passed to the extractor (set by the driver, see
+        # svcomp/InstrumentationScope.py); None: the whole classpath is expanded, for the reason
+        # in scope_reason
+        self.scope: Scope | None = None
+        self.scope_reason: str | None = None
         # Set when the driver turns the pre-analysis off for this run (e.g. user facts without
         # prepared classes: the graph would lack the @Target assertion points)
         self.disabled_reason: str | None = None
@@ -269,7 +278,13 @@ class StaticPreAnalysis:
                self.args.logdir, *self.entry, "inter"] \
               + (["--no-callback-targets"] if getattr(self.args, "sa_no_callback_targets", False) else []) \
               + (["--annotate-loop-facts", ':'.join(self.annotate_dirs)] if self.annotate_dirs else []) \
-              + (["--user-facts"] if getattr(self.args, "user_facts", False) else [])
+              + (["--user-facts"] if getattr(self.args, "user_facts", False) else []) \
+              + (extractor_args(self.scope) if self.scope is not None else [])
+        if self.scope is not None:
+            logger.info(f'[EXPLORER] Instrumentation scope ({self.scope.source}): include {list(self.scope.include)}, '
+                        f'exclude {list(self.scope.exclude)}')
+        else:
+            logger.info(f'[EXPLORER] The static pre-analysis expands the whole classpath ({self.scope_reason})')
         with self._lock:
             if self._cancelled.is_set():
                 self.status = SAStatus.CANCELLED
@@ -298,6 +313,9 @@ class StaticPreAnalysis:
             'property_supported': self.property_supported,
             'mode': 'parallel' if getattr(self.args, "parallel_sa", False) else 'sequential',
             'callback_targets': not getattr(self.args, "sa_no_callback_targets", False),
+            # The instrumentation scope the extractor got (None: the whole classpath, see scope_reason)
+            'scope': self.scope.source if self.scope is not None else None,
+            'scope_reason': self.scope_reason if self.scope is None else None,
             'slicing': self.slicing,
             'relevance': self.relevance_stats,
             'status': self.status.value,

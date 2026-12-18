@@ -30,7 +30,8 @@ import java.util.stream.Stream;
  * <p>Output (stdout and {@code <out-dir>/prepared.json}): one JSON object with {@code classpath}
  * (the prepared classpath), {@code config}, {@code format}, {@code prepared}, {@code copied},
  * {@code failed} (classes the rewrites failed on; copied unchanged, so the agent tries again at
- * load time) and {@code duration_s}. Exit status 0 unless the tool itself fails. {@code --no-mark}
+ * load time), {@code duration_s} and {@code instrumentation} (the executor's instrumentation
+ * scope, {@link InstrumentationScope}, for the static pre-analysis). Exit status 0 unless the tool itself fails. {@code --no-mark}
  * leaves the marker out, for comparing the output with the agent's ({@code scripts/check-prepare.py}).
  */
 public final class Prepare {
@@ -89,6 +90,7 @@ public final class Prepare {
                 b.append(i > 0 ? ", " : "").append(quote(failed.get(i)));
             }
             return b.append("], \"duration_s\": ").append(String.format(java.util.Locale.ROOT, "%.3f", durationS))
+                    .append(", \"instrumentation\": ").append(InstrumentationScope.json())
                     .append("}").toString();
         }
     }
@@ -192,7 +194,7 @@ public final class Prepare {
         }
     }
 
-    private static String quote(String s) {
+    static String quote(String s) {
         StringBuilder b = new StringBuilder("\"");
         for (char c : s.toCharArray()) {
             switch (c) {

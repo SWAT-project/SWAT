@@ -17,6 +17,7 @@ from data.BinaryExecutionTree.Tree import Tree
 from strategy import DFS
 from svcomp.StaticPreAnalysis import EXTRACTOR_JAR
 from svcomp.ClassPreparation import ClassPreparation
+from svcomp.InstrumentationScope import resolve as resolve_scope, extractor_args as extractor_scope_args
 
 import log
 logger = log.get_logger()
@@ -539,6 +540,20 @@ class TargetDriver:
             raise FileNotFoundError(f'expected one *_interprocedural.json in {out_dir}, found {len(graphs)}')
         return graphs[0]
 
+    def extractor_args(self, entry: tuple[str, str]) -> list[str]:
+        """The extractor's options besides the entry: the executor's instrumentation scope
+        (svcomp/InstrumentationScope.py; from class preparation, else the helper with the runs'
+        -D options; none with --sa-whole-classpath)."""
+        scope, why = resolve_scope(self.args, self.preparation.scope, getattr(self.args, 'java_path', None),
+                                   getattr(self.args, 'agent', None), getattr(self.args, 'config', None),
+                                   self.jvm_defines())
+        if scope is None:
+            logger.info(f'[EXPLORER] The static pre-analysis expands the whole classpath ({why})')
+            return []
+        logger.info(f'[EXPLORER] Instrumentation scope ({scope.source}): include {list(scope.include)}, '
+                    f'exclude {list(scope.exclude)}')
+        return extractor_scope_args(scope)
+
     def open_entry(self, method: str | None) -> bool:
         """Whether the graph's entry `method` (its signature) has a caller the graph does not show,
         which may decide the property after the entry returns or throws (SAGraph.GraphIndex): unless
@@ -563,7 +578,8 @@ class TargetDriver:
             if self.args.sa_file:
                 path = self.args.sa_file
             else:
-                path = self._run_extractor(self.sa_entry())
+                entry = self.sa_entry()
+                path = self._run_extractor(entry, self.extractor_args(entry))
             graph = SAGraph()
             graph.load_json_graph(path, slicing=self.slicing, open_entry=self.open_entry)
             if graph.entry_node is not None and graph.entry_node.graph_index.open_entry:

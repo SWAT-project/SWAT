@@ -335,6 +335,11 @@ class PreAnalysisTest(unittest.TestCase):
         patcher = mock.patch.object(target, 'SAGraph', FakeGraph)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # No executor to ask for the instrumentation scope (see the scope tests)
+        self.scope = None
+        patcher = mock.patch.object(target, 'resolve_scope', side_effect=lambda *a, **k: (self.scope, 'test'))
+        self.resolve_scope = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def driver(self, **kw):
         args = dict(mode='annotation', target='pkg.Main', classpath=['cp1', 'cp2'], logdir=self.tmp.name,
@@ -409,6 +414,19 @@ class PreAnalysisTest(unittest.TestCase):
                                side_effect=lambda cmd, check, timeout: open(os.path.join(cmd[4], 'H_m_interprocedural.json'), 'w').close()) as run:
             d._run_extractor(('a.H', 'm'), ['--x', 'y'])
         self.assertEqual(run.call_args[0][0][-2:], ['--x', 'y'])
+
+    def test_extractor_gets_the_instrumentation_scope(self):
+        from svcomp.InstrumentationScope import Scope
+        self.scope = Scope(('a',), ('java', 'org/apache'), 'helper')
+        d = self.driver(jvm_args='-Xss16m -Dinstrumentation.includePackages=a', java_path='java', agent='agent.jar',
+                        config='swat.cfg')
+        [cmd] = self.run_extractor(d, names=('Main_main_interprocedural.json',))
+        self.assertEqual(cmd[-2:], ['--instrumented-include=a', '--instrumented-exclude=java:org/apache'])
+        # Asked with the runs' configuration: their -D options, the prepared scope if there is one
+        args, prepared, java, agent, config, defines = self.resolve_scope.call_args[0]
+        self.assertIs(args, d.args)
+        self.assertEqual((prepared, java, agent, config, defines),
+                         (None, 'java', 'agent.jar', 'swat.cfg', ['-Dinstrumentation.includePackages=a']))
 
     def test_sa_jar_replaces_sa_path(self):
         [cmd] = self.run_extractor(self.driver(sa_path=None, sa_jar='/a/cfg-extractor.jar'))
