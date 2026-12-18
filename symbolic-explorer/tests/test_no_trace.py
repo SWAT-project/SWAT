@@ -28,7 +28,8 @@ VERIFY_ERROR_OUTPUT = [
 class NoTraceTest(unittest.TestCase):
 
     def setUp(self):
-        self.tree = SimpleNamespace(symbolic_vars=set(), execution_errors=[], uncaught_exceptions=0)
+        self.tree = SimpleNamespace(symbolic_vars=set(), execution_errors=[], uncaught_exceptions=0,
+                                    symbolic_context_loss=False)
         def record_execution_error(endpoint_id, kind, message):
             self.tree.execution_errors.append({'kind': kind, 'message': message})
         def record_uncaught_exception(endpoint_id):
@@ -65,6 +66,12 @@ class NoTraceTest(unittest.TestCase):
         self.assertEqual(self.driver.state.verdict, svcomp.Verdict.NO_SYMBOLIC_VARS)
         self.assertEqual(self.tree.execution_errors, [])
 
+    def test_non_symbolic_program_with_context_loss_is_unknown(self):
+        # e.g. an entry method too large to instrument drew the nondet values untracked
+        self.tree.symbolic_context_loss = True
+        self.assertEqual(self.step([], received_trace=True), svcomp.Action.REPORTVERDICT)
+        self.assertEqual(self.driver.state.verdict, svcomp.Verdict.UNKNOWN)
+
     def test_symbolic_program_that_ran_continues(self):
         self.tree.symbolic_vars = {'int_0'}
         self.assertEqual(self.step([], received_trace=True), svcomp.Action.SYMBOLICNEXT)
@@ -81,9 +88,9 @@ class NoTraceTest(unittest.TestCase):
 class ReceivedTraceTest(unittest.TestCase):
     """run_testcase decides received_trace from the trace count around the target run."""
 
-    def run_round(self, traces_sent, branch_to_explore=None, proven=False):
+    def run_round(self, traces_sent, branch_to_explore=None, proven=False, context_loss=False):
         traces = {'n': 0}
-        tree = SimpleNamespace(symbolic_vars=set(), execution_errors=[])
+        tree = SimpleNamespace(symbolic_vars=set(), execution_errors=[], symbolic_context_loss=context_loss)
         def record_execution_error(endpoint_id, kind, message):
             tree.execution_errors.append({'kind': kind, 'message': message})
         db = SimpleNamespace(trace_count=lambda: traces['n'], clear_witness_data=lambda endpoint_id: None,
@@ -115,6 +122,15 @@ class ReceivedTraceTest(unittest.TestCase):
     def test_round_with_trace(self):
         verdict, tree, _ = self.run_round(traces_sent=1)
         self.assertEqual(verdict, svcomp.Verdict.NO_SYMBOLIC_VARS)
+
+    def test_round_with_context_loss_is_unknown(self):
+        verdict, _, _ = self.run_round(traces_sent=1, context_loss=True)
+        self.assertEqual(verdict, svcomp.Verdict.UNKNOWN)
+
+    def test_round_with_context_loss_is_safe_with_a_proof(self):
+        # The pre-check's proof covers every execution, also the ones SWAT could not follow
+        verdict, _, _ = self.run_round(traces_sent=1, proven=True, context_loss=True)
+        self.assertEqual(verdict, svcomp.Verdict.SAFE)
 
     def test_round_without_trace(self):
         verdict, tree, driver = self.run_round(traces_sent=0, branch_to_explore=SimpleNamespace(id=1))

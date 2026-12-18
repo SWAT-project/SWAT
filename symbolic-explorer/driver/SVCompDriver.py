@@ -354,6 +354,12 @@ class SVCompDriver:
                     logger.info(f'[SVCOMP] No symbolic vars found, but the execution overflowed the stack')
                     self.state.verdict = Verdict.UNKNOWN
                     return Action.REPORTVERDICT
+                if Database.instance().get_tree(ENDPOINT_ID).symbolic_context_loss:
+                    # Code the executor did not follow (an untracked method, unknown space, stopped
+                    # tracking) may have drawn the nondet values, so that none became symbolic
+                    logger.info(f'[SVCOMP] No symbolic vars found, but the execution lost symbolic context')
+                    self.state.verdict = Verdict.UNKNOWN
+                    return Action.REPORTVERDICT
                 # No symbolic vars found, safe to assume no violation
                 logger.info(f'[SVCOMP] No symbolic vars found')
                 self.state.verdict = Verdict.NO_SYMBOLIC_VARS

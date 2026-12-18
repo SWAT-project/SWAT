@@ -25,7 +25,8 @@ RUNTIME_EXCEPTION = '[SWAT] Uncaught top-level RuntimeException in symbolic exec
 class StackOverflowRoundTest(unittest.TestCase):
 
     def setUp(self):
-        self.tree = SimpleNamespace(execution_errors=[], symbolic_vars={'I_0'}, uncaught_exceptions=0)
+        self.tree = SimpleNamespace(execution_errors=[], symbolic_vars={'I_0'}, uncaught_exceptions=0,
+                                    symbolic_context_loss=False)
         self.overflowed_traces = set()
         def record_execution_error(endpoint_id, kind, message):
             self.tree.execution_errors.append({'kind': kind, 'message': message})

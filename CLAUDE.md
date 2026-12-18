@@ -679,4 +679,6 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   symbolic value is stored into an untracked primitive array (the store is dropped), or the shadow
   of a reference diverged from the JVM (`shadow-divergence`, above), and
   precision loss when an object array or an untracked array is indexed symbolically (both only
-  track the concrete element).
+  track the concrete element). Context loss also rules out SAFE for a run without symbolic
+  variables (SVCompDriver `NO_SYMBOLIC_VARS` becomes UNKNOWN): untracked code may have drawn the
+  nondet values (an untracked `main`, unknown space), so that none became symbolic.
