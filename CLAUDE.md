@@ -595,6 +595,14 @@ SV_COMP do not use it). Specs: `ParameterTypesAgentSpec`, `ParameterAssignmentAg
 - **`unliftedParameters`** (TraceDTO, `Intrinsics.unliftedParameter`): the parameters that stay
   concrete because SWAT cannot lift them (`#<position> <descriptor>`). A diagnostic, not a loss:
   a verdict holds for the symbolic parameters with these fixed.
+- **Constructors** (Vul4J 11, `MultipartStream.<init>`): the window's try block
+  (`SurroundingTryCatchMethodAdapter`) is split around the call that initializes `this` (the
+  first `INVOKESPECIAL <init>` not paired with a `NEW`); one handler spanning it fails
+  verification. The call itself is covered by neither: an exception from the superclass's
+  constructor leaves the execution to the shutdown hook. The window has no shadow of `this`
+  before that call (a `PlaceHolder`, `ShadowContext.newStackFrame` lets it through for `<init>`);
+  an uninstrumented superclass constructor on it is not modelled (symbolic arguments: context
+  loss), and `this` gets its shadow from the concrete object at its first use.
 
 ## Decoding executor iids
 

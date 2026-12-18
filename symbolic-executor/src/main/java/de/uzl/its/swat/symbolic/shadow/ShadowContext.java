@@ -11,6 +11,7 @@ import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
 import de.uzl.its.swat.metadata.ClassDepot;
 import de.uzl.its.swat.metadata.ClassDepotRuntime;
 import de.uzl.its.swat.symbolic.instruction.Instruction;
+import de.uzl.its.swat.symbolic.value.PlaceHolder;
 import de.uzl.its.swat.symbolic.value.Value;
 import java.util.*;
 
@@ -465,7 +466,13 @@ public class ShadowContext {
 
         Type[] types = Type.getArgumentTypes(desc);
         Value<?, ?>[] arguments = fetchArguments(types);
-        Value<?, ?> instance = isInstance ? popOperand().asObjectValue() : null;
+        Value<?, ?> receiver = isInstance ? popOperand() : null;
+        // The receiver of a constructor call on this in a constructor that is the window itself
+        // (PARAMETER mode): the window's frame has no shadow of this, which stays a placeholder
+        // until it is initialized (ALOAD 0 reads no concrete value before; see
+        // SymbolicInstructionVisitor.visitINVOKESPECIAL). Any other receiver is an object.
+        Value<?, ?> instance = receiver == null
+                || (receiver.getClass() == PlaceHolder.class && name.equals("<init>")) ? receiver : receiver.asObjectValue();
 
         pushFrame(newFrame);
         activeFrame = newFrame;

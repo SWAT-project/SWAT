@@ -163,6 +163,29 @@ class ParameterTypesAgentSpec extends Specification {
         solved.contains("HIT")
     }
 
+    def "a constructor as the window loads, is tracked through its superclass's constructor, and ends on an exception before it"() {
+        when:
+        def out = run("paramtypes.Ctor", "paramtypes/Ctor:<init>.*", "paramtypes")
+        def traces = parseTraces(out)
+
+        then: "the class passes the verifier: the window's handler does not span the super call"
+        !out.contains("VerifyError")
+        !out.contains("Cannot convert PlaceHolder")
+        out.contains("CHECK ctor 5 ba 5")
+        out.contains("CHECK npe")
+        traces.size() == 2
+        traces.every { !it.symbolicContextLoss && !it.internalError }
+
+        and: "the branches in the superclass's constructor and after the super call are over the inputs"
+        names(traces[0]) == ["java/lang/String", "I"]
+        def (s, n) = inputNames(traces[0])
+        symbolicConstraints(traces[0]).count { it.contains(n) } == 2
+        symbolicConstraints(traces[0]).any { it.contains(s) && it.contains("str.prefixof") }
+
+        and: "the window that throws before the super call still sends its trace"
+        traces[1].violation?.throwable == "java.lang.NullPointerException"
+    }
+
     private void compile(String dir, String release) {
         def sources = Files.walk(TARGETS.resolve(dir)).filter { it.toString().endsWith(".java") }
                 .collect { it.toString() }

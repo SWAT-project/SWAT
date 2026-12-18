@@ -2836,7 +2836,19 @@ public class SymbolicInstructionVisitor implements IVisitor {
             LoopStateMatcher.call(inst.owner, inst.name, false);
             stack.newStackFrame(inst.desc, inst.owner, inst.name, true, inst.iid);
 
-            if (stack.getNextInst() instanceof INVOKEMETHOD_END) {
+            if (stack.getNextInst() instanceof INVOKEMETHOD_END && isUninitializedWindowThis()) {
+                // The constructor of the window's superclass, uninstrumented, on this (see
+                // ShadowContext.newStackFrame): there is no shadow for a model to initialize. this
+                // gets its shadow from the concrete object at its first use; arguments with a
+                // symbolic value the constructor may keep are lost.
+                Value<?, ?>[] arguments = stack.fetchArgumentsFromLocals(Type.getArgumentTypes(inst.desc), true);
+                for (Value<?, ?> argument : arguments) {
+                    if (argument.isSymbolic() || InvocationHandler.hasSymbolicElement(argument)) {
+                        symbolicTraceHandler.recordSymbolicContextLoss();
+                        break;
+                    }
+                }
+            } else if (stack.getNextInst() instanceof INVOKEMETHOD_END) {
                 ObjectValue<?, ?> instance = stack.getInstance();
                 Value<?, ?>[] arguments = stack.fetchArgumentsFromLocals(Type.getArgumentTypes(inst.desc), true);
                 recordStringCallBranches(inst.iid, inst.name, inst.desc, instance, arguments, true);
@@ -2864,6 +2876,12 @@ public class SymbolicInstructionVisitor implements IVisitor {
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /** Whether the active frame's this is the placeholder of an uninitialized window's this. */
+    private boolean isUninitializedWindowThis() throws Exception {
+        Value<?, ?> self = stack.getLocal(0);
+        return self != null && self.getClass() == PlaceHolder.class;
     }
 
     /**
