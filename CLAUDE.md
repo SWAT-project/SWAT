@@ -477,6 +477,13 @@ cfg-extraction (see loop facts above).
   the reference was read from, and records symbolic context loss with the pseudo invocation
   `shadow-divergence`. Before, this was the assertion "Addresses must match" (halt, or with
   `exitOnError=false` stop tracking). `ShadowDivergenceAgentSpec`.
+- **Shadow heap identity** (`symbolic/shadow/JVMHeap`): shadows are found by the object's identity
+  hash, but each is stored with a weak reference to its object and returned only for that very
+  object; objects sharing a hash keep their own shadows, a collected object's shadow is dropped.
+  `putToHeap`/`getFromHeap` take the object; a shadow stored without it (null) matches by class
+  and is bound to the first match. Before, any object with the same hash got the shadow (wrong
+  fields, chars or type). `JVMHeapSpec`, `HeapIdentityAgentSpec` (`-XX:hashCode=2`: all hashes
+  equal).
 - **Reflective calls with an untracked argument array** (Vul4J 18, 78): `UNPACK_INVOKE_PARAMETER`
   gets the concrete `Object[]` of `Method.invoke`/`Constructor.newInstance` from the
   instrumentation. If the array's shadow is no `ObjectArrayValue` (made by the JDK or untracked

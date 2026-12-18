@@ -47,8 +47,15 @@ public class ShadowContext {
         // lambdaFrameStore = new HashMap<>();
     }
 
-    public void putToHeap(int hashCode, Value<?, ?> value) {
-        heap.put(hashCode, value);
+    /**
+     * Stores the shadow of an object (see {@link JVMHeap}).
+     *
+     * @param hashCode the object's identity hash code
+     * @param value its shadow
+     * @param concrete the object, or null if the caller does not have it
+     */
+    public void putToHeap(int hashCode, Value<?, ?> value, Object concrete) {
+        heap.put(hashCode, value, concrete);
     }
 
     /** All values of the shadow heap. */
@@ -56,8 +63,14 @@ public class ShadowContext {
         return heap.values();
     }
 
-    public Value<?, ?> getFromHeap(int hashCode) {
-        return heap.get(hashCode);
+    /**
+     * The shadow of an object, only if stored for that very object (see {@link JVMHeap}).
+     *
+     * @param hashCode the object's identity hash code
+     * @param concrete the object, or null if the caller does not have it
+     */
+    public Value<?, ?> getFromHeap(int hashCode, Object concrete) {
+        return heap.get(hashCode, concrete);
     }
 
     /**

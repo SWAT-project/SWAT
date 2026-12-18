@@ -1513,7 +1513,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
      * with its chars synchronised if it is a StringBuilder or StringBuffer.
      */
     private Value<?, ?> recoverFromHeap(GETVALUE_Object<?> inst, boolean isSymbolic) throws Exception {
-        Value<?, ?> tmp = stack.getFromHeap(inst.address);
+        Value<?, ?> tmp = stack.getFromHeap(inst.address, inst.val);
         if ((tmp instanceof PatternValue pv && !pv.shadows(inst.val))
                 || (tmp instanceof MatcherValue mv && !mv.shadows(inst.val))) {
             // A different object with the same identity hash: the regex shadows hold
@@ -1560,7 +1560,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             if (isSymbolic) {
                 fresh.MAKE_SYMBOLIC();
             }
-            stack.putToHeap(inst.address, fresh);
+            stack.putToHeap(inst.address, fresh, inst.val);
         }
         stack.pushOperand(fresh);
         String source = "";
@@ -1664,7 +1664,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                         tmp.MAKE_SYMBOLIC();
                     }
                     stack.pushOperand(tmp);
-                    stack.putToHeap(inst.address, tmp); // save the object for future use
+                    stack.putToHeap(inst.address, tmp, inst.val); // save the object for future use
                     if (placeHolder.origin == PlaceHolder.ValueOrigin.GETFIELD) {
                         ObjectValue<?, ?> ref = placeHolder.referenceValue;
                         GETFIELD gfInst = (GETFIELD) placeHolder.inst;
@@ -1698,16 +1698,16 @@ public class SymbolicInstructionVisitor implements IVisitor {
                             stack.popOperand();
                             StringValue val = ValueFactory.createStringValue(s, inst.address);
                             stack.pushOperand(val);
-                            stack.putToHeap(inst.address, val);
+                            stack.putToHeap(inst.address, val, s);
                         } else if (peek.formula == null) {
                             // TODO This needs to be cleaned up!
                             stack.popOperand();
                             StringValue val = ValueFactory.createStringValue(s, inst.address);
                             stack.pushOperand(val);
-                            stack.putToHeap(inst.address, val);
+                            stack.putToHeap(inst.address, val, s);
                         } else {
                             (peek.asObjectValue()).setAddress(inst.address);
-                            stack.putToHeap(inst.address, peek);
+                            stack.putToHeap(inst.address, peek, inst.val);
                         }
 
                     } else {
@@ -1715,12 +1715,12 @@ public class SymbolicInstructionVisitor implements IVisitor {
                             mv.bind(inst.val);
                         }
                         (peek.asObjectValue()).setAddress(inst.address);
-                        stack.putToHeap(inst.address, peek);
+                        stack.putToHeap(inst.address, peek, inst.val);
                     }
                 } else {
                     // Need to obtain the Object address
                     (peek.asObjectValue()).setAddress(inst.address);
-                    stack.putToHeap(inst.address, peek);
+                    stack.putToHeap(inst.address, peek, inst.val);
                 }
             } else if ((peek.asObjectValue()).getAddress() == ADDRESS_NULL) {
                 if (inst.val != null) {
@@ -1758,7 +1758,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                             stack.popOperand();
 
                             // Fetch the delegated object from the heap (e.g., IntReader)
-                            Object heapObj = stack.getFromHeap(inst.address);
+                            Object heapObj = stack.getFromHeap(inst.address, inst.val);
                             if (heapObj instanceof Value<?, ?>) {
                                 Value<?, ?> delegatedObject = (Value<?, ?>) heapObj;
                                 // Push the delegated object onto the stack
@@ -1770,7 +1770,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                                     Value<?, ?> delegatedObject = de.uzl.its.swat.symbolic.value.ValueFactory
                                             .createObjectValue(inst.val, inst.address);
                                     stack.pushOperand(delegatedObject);
-                                    stack.putToHeap(inst.address, delegatedObject);
+                                    stack.putToHeap(inst.address, delegatedObject, inst.val);
                                     logger.debug("Created new delegated object from instruction: {}", delegatedObject);
                                 } catch (Exception e) {
                                     logger.error("Failed to create delegated object from instruction value", e);
@@ -3377,14 +3377,14 @@ public class SymbolicInstructionVisitor implements IVisitor {
      */
     public void visitLDC_Object(LDC_Object inst) throws SymbolicInstructionException {
         try {
-            Value<?, ?> tmp = stack.getFromHeap(inst.c);
+            Value<?, ?> tmp = stack.getFromHeap(inst.c, inst.obj);
             if (tmp != null) {
                 stack.pushOperand(tmp);
             } else if (inst.c == 0) {
                 stack.pushOperand(ValueFactory.createNULLValue());
             } else {
                 stack.pushOperand(tmp = ValueFactory.createObjectValue(null, inst.c));
-                stack.putToHeap(inst.c, tmp);
+                stack.putToHeap(inst.c, tmp, inst.obj);
             }
             checkAndSetException(inst);
         } catch (Throwable t) {
@@ -3813,7 +3813,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             Value<?, ?> shadow = shadowOf(arg, address);
             if (shadow == null) {
                 shadow = ValueFactory.createObjectValue(arg, address);
-                stack.putToHeap(address, shadow);
+                stack.putToHeap(address, shadow, arg);
             }
             return shadow;
         }
@@ -3850,7 +3850,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
 
     /** The heap's shadow of a concrete object, or null. */
     private Value<?, ?> shadowOf(Object concrete, int address) {
-        Value<?, ?> v = stack.getFromHeap(address);
+        Value<?, ?> v = stack.getFromHeap(address, concrete);
         if ((v instanceof PatternValue pv && !pv.shadows(concrete))
                 || (v instanceof MatcherValue mv && !mv.shadows(concrete))) {
             return null;
