@@ -1472,6 +1472,42 @@ Checks (by hand, `SymbolicExplorer.py`, sv-comp.cfg, SA on, `--cpu-limit 200`, n
 
 Harness pairs (both properties) still to run.
 
+## Sink checks (`sinks`), 2026-12-18
+
+**Change (both repos, C phase 1 of the Vul4J action items).** `--sinks <list|default>`: a check
+before each call to a listed sink (SWAT's `SinkTransformer`, oracle `de.uzl.its.sinkcheck.
+SinkChecks`, the canary escaping the argument's syntax), the sink calls as target points in the
+graph (cfg-extraction `SinkCalls`), the property pre-check off, SAFE only with a graph that finds no
+call through an unlisted owner. SWAT's CLAUDE.md "Sink checks".
+
+Checks (by hand, `SymbolicExplorer.py` per task, sv-comp.cfg, `--cpu-limit 300`, not the harness),
+`sinks` suite (19 tasks), with SA / without SA:
+
+| task | expected | SA | no SA | why |
+|---|---|---|---|---|
+| `path`, `paths-get`, `shell`, `sql`, `sql-numeric` `_false` | VIOLATION | VIOLATION | VIOLATION | 3 to 9 s |
+| `caught_false` (catch Throwable), `clinit_false`, `jar_false` | VIOLATION | VIOLATION | VIOLATION | the oracle's line; the clinit trigger is a target; the jar is rewritten at load time |
+| `path_true`, `shell_true`, `canary_true` | SAFE | SAFE | UNKNOWN | no SAFE without the graph's check of unlisted owners |
+| `shell-quoted_true`, `sql_true` | SAFE | UNKNOWN | UNKNOWN | context loss at the real sink; the check's loop over a symbolic string does not exhaust |
+| `callback_false`, `lambda_false`, `method-ref_false` | VIOLATION | UNKNOWN | UNKNOWN | code that library code calls back is not tracked symbolically (context loss); the bridge of the method reference is in the graph |
+| `reflection_false` | VIOLATION | UNKNOWN | UNKNOWN | context loss at `Constructor.newInstance` |
+| `override_false` | VIOLATION | UNKNOWN | UNKNOWN | `AuditDb.query` is not checked; `unlistedSinkOverrides` refuses SAFE |
+| `canary_false` | VIOLATION | UNKNOWN | UNKNOWN | `replace("PWN", "")` bypass (`PPWNWN`) not found in 300 s (replace is approximate) |
+
+No false SAFE, no false VIOLATION. Both runs were repeated after the shell check gained its
+loop-free precondition (`mayRunAt`), with the same verdicts.
+
+Without `--sinks` nothing changes: cfg-extraction's `regression_sweep.py` over the 636
+sv-benchmarks tasks (original and prepared classes), old extractor vs new, all recorded fields
+identical; the config hash of a run without sinks is the old one; `check-prepare.py --sinks
+default` on the suite: 19/19 (prepared oracle equals the agent's load-time rewrite).
+
+Vul4J 42 (plexus-utils command injection, `Drive42Sinks`: `Commandline.execute()` instead of the
+hand-written tokenizer, `--sinks default --prepare-classes`, the check is the one inserted before
+`Runtime.exec` inside plexus): see the Vul4J README, section 4.3.
+
+Harness pairs (valid-assert, base vs change) still to run.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1499,3 +1535,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-17 | The extractor takes SWAT's instrumentation scope (`--instrumented-include/-exclude`; SWAT side not wired) | `niklas/vul4j-action-items` (cfg-extraction) | "Instrumentation scope in the extractor (extractor side), 2026-12-17" |
 | 2026-12-17 | Callback RTA: only callbacks into objects a `main` entry may create count; missing supertypes make all methods candidates; `Base::m` runs overrides | `niklas/vul4j-action-items` (cfg-extraction) | "Callback RTA, 2026-12-17" |
 | 2026-12-18 | SWAT passes the instrumentation scope to the extractor; runs check the graph's callback assumptions (noCallback sites, RTA-dropped callbacks); TargetDriver class preparation and RTA roots | `niklas/vul4j-action-items-2` (SWAT) | "Instrumentation scope and callback checks in SWAT, 2026-12-18" |
+| 2026-12-18 | Sink checks (`--sinks`): a rewrite checks the arguments of listed sink calls (command, SQL, path), the extractor makes the calls target points | `niklas/vul4j-action-items-2` (both repos) | "Sink checks (`sinks`), 2026-12-18" |

@@ -142,6 +142,20 @@ relevance analysis cannot see (the assert reads library state); `summary` (a han
 a quadratic sum, which SWAT's affine summaries cannot merge); `target` (`@Target` on a shell sink in
 a program without assertions). Compare with `--no-user-facts`.
 
+`sinks` (2026-12, hand-written, no generator): SWAT's sink checks (the tasks' `.yml` ask for
+`--sinks` with `swat-sinks: default` or a list file next to them, `db-sinks.txt`,
+`canary-sinks.txt`; SWAT's CLAUDE.md "Sink checks"). None of the programs asserts: a violation is
+an attack reaching a listed sink. SAFE/VIOLATION pairs for path (`path`, `paths-get`), command
+(`shell`, `shell-quoted` with escaping), SQL through a task-local `Db.query` (`sql`,
+`sql-numeric`) and the OWASP-style canary (`canary`). Soundness traps, all `_false` (UNKNOWN is
+acceptable, SAFE a bug): the sink in a static initializer (`clinit`), in a callback
+(`callback`, `toString` from concatenation), in a lambda run by `forEach` (`lambda`), as a
+constructor reference (`method-ref`), by reflection (`reflection`), in a jar
+(`jar`, `jar-sinklib/` is built into `sinklib.jar` by `build.sh`), under `catch (Throwable)`
+(`caught`), and a listed sink called through a subclass that inherits it (`override`). The `_true`
+tasks that pass input to a real sink (`shell-quoted`) or loop over it in the check (`sql`) can only
+be UNKNOWN (context loss at the sink, a check loop over a symbolic string).
+
 `model-soundness`, `hash-*`, `hashset-*`, `emptymap-*` and `list-equals*`
 (`scripts/model_soundness_hash.py`): SAFE/VIOLATION pairs for the executor's exact model of hash
 containers with symbolic keys (HashMap, LinkedHashMap, ConcurrentHashMap, HashSet, LinkedHashSet;
