@@ -840,10 +840,10 @@ public final class SymbolicInstructionDispatcher {
      * @param iid The unique instruction ID set during instrumentation.
      */
     @SuppressWarnings("unused")
-    public static void UNPACK_INVOKE_PARAMETER(long iid) {
+    public static void UNPACK_INVOKE_PARAMETER(Object[] args, long iid) {
         InstructionProcessor instructionProcessor =
                 ThreadHandler.getProcessor(Thread.currentThread().getId());
-        instructionProcessor.UNPACK_INVOKE_PARAMETER(iid);
+        instructionProcessor.UNPACK_INVOKE_PARAMETER(args, iid);
     }
 
     @SuppressWarnings("unused")

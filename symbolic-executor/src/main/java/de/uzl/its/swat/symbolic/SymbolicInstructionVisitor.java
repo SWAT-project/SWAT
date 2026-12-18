@@ -3726,11 +3726,115 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 }
                 previousWasUnpack = true;
             } else {
-                throw new SymbolicInstructionException(inst, "Unpacking of ObjectArray requires an Array of Objects.");
+                unpackUntrackedArguments(inst, top);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /**
+     * The argument array of Method.invoke or Constructor.newInstance is not tracked as an array:
+     * made by the JDK or by code SWAT does not track (a plain ObjectValue or a placeholder), or
+     * null. The arguments are taken from the concrete array: an object's shadow from the heap,
+     * else a fresh one; a primitive from its box's shadow, else its concrete value. What the
+     * array's shadow held is lost, so a call with parameters records context loss. Missing or
+     * mistyped arguments get zero or null: the JVM throws IllegalArgumentException before the
+     * callee runs, as for a tracked array.
+     */
+    private void unpackUntrackedArguments(UNPACK_INVOKE_PARAMETER inst, Value<?, ?> top) throws Exception {
+        Instruction next = stack.getNextInst();
+        String owner;
+        String name;
+        String desc;
+        if (next instanceof INVOKEVIRTUAL call) {
+            owner = call.owner;
+            name = call.name;
+            desc = call.desc;
+        } else if (next instanceof INVOKESPECIAL call) {
+            owner = call.owner;
+            name = call.name;
+            desc = call.desc;
+        } else {
+            throw new SymbolicInstructionException(inst,
+                    "Unpacking an untracked argument array " + top + " before " + next);
+        }
+        Type[] paramTypes = Type.getArgumentTypes(desc);
+        Object[] args = inst.args;
+        for (int i = 0; i < paramTypes.length; i++) {
+            Object arg = args != null && i < args.length ? args[i] : null;
+            Value<?, ?> v = argumentValue(paramTypes[i], arg);
+            if (paramTypes[i].getSize() == 2) {
+                stack.pushWideOperand(v);
+            } else {
+                stack.pushOperand(v);
+            }
+        }
+        previousWasUnpack = true;
+        if (paramTypes.length > 0) {
+            logger.warn("[UNPACK_INVOKE_PARAMETER] Arguments of {}.{}{} from an untracked array {}: taken from the JVM, causes context loss",
+                    owner, name, desc, top);
+            symbolicTraceHandler.recordSymbolicContextLoss();
+            long threadId = currentThread().getId();
+            InvocationEntry entry = new InvocationEntry(owner, name, desc, true, -1, true);
+            ThreadHandler.recordMissingInvocation(threadId, entry);
+            ThreadHandler.recordContextLossInvocation(threadId, entry);
+        }
+    }
+
+    /** The shadow of a concrete reflective argument for a parameter of the given type. */
+    private Value<?, ?> argumentValue(Type type, Object arg) throws Exception {
+        if (type.getSort() > Type.DOUBLE) {
+            if (arg == null) {
+                return ValueFactory.createNULLValue();
+            }
+            int address = System.identityHashCode(arg);
+            Value<?, ?> shadow = shadowOf(arg, address);
+            if (shadow == null) {
+                shadow = ValueFactory.createObjectValue(arg, address);
+                stack.putToHeap(address, shadow);
+            }
+            return shadow;
+        }
+        if (arg != null && shadowOf(arg, System.identityHashCode(arg)) instanceof BoxedValue<?> boxed
+                && boxed.getVal() != null && matchesSort(boxed.getVal(), type)) {
+            return boxed.getVal();
+        }
+        Number n = arg instanceof Number num ? num
+                : arg instanceof Character c ? (int) c.charValue() : 0;
+        return switch (type.getSort()) {
+            case Type.BOOLEAN -> ValueFactory.createNumericalValue(ValueType.booleanValue, Boolean.TRUE.equals(arg));
+            case Type.CHAR -> ValueFactory.createNumericalValue(ValueType.charValue, (char) n.intValue());
+            case Type.BYTE -> ValueFactory.createNumericalValue(ValueType.byteValue, n.byteValue());
+            case Type.SHORT -> ValueFactory.createNumericalValue(ValueType.shortValue, n.shortValue());
+            case Type.INT -> ValueFactory.createNumericalValue(ValueType.intValue, n.intValue());
+            case Type.LONG -> ValueFactory.createNumericalValue(ValueType.longValue, n.longValue());
+            case Type.FLOAT -> ValueFactory.createNumericalValue(ValueType.floatValue, n.floatValue());
+            default -> ValueFactory.createNumericalValue(ValueType.doubleValue, n.doubleValue());
+        };
+    }
+
+    private static boolean matchesSort(Value<?, ?> v, Type type) {
+        return switch (type.getSort()) {
+            case Type.BOOLEAN -> v instanceof BooleanValue;
+            case Type.CHAR -> v instanceof CharValue;
+            case Type.BYTE -> v instanceof ByteValue;
+            case Type.SHORT -> v instanceof ShortValue;
+            case Type.INT -> v instanceof IntValue;
+            case Type.LONG -> v instanceof LongValue;
+            case Type.FLOAT -> v instanceof FloatValue;
+            default -> v instanceof DoubleValue;
+        };
+    }
+
+    /** The heap's shadow of a concrete object, or null. */
+    private Value<?, ?> shadowOf(Object concrete, int address) {
+        Value<?, ?> v = stack.getFromHeap(address);
+        if ((v instanceof PatternValue pv && !pv.shadows(concrete))
+                || (v instanceof MatcherValue mv && !mv.shadows(concrete))) {
+            return null;
+        }
+        return v;
     }
 
     public void visitSET_FIELD_REFLECTION(SET_FIELD_REFLECTION inst) throws SymbolicInstructionException {

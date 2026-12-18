@@ -1114,12 +1114,18 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
         mv.visitMethodInsn(
                 INVOKESTATIC, config.getInstrumentationDispatcher(), "SWAP", "(J)V", false);
 
+        // [args, constructor, descriptor, type] -> [args, constructor, descriptor, type, args]:
+        // the concrete args go to UNPACK_INVOKE_PARAMETER too
+        mv.visitInsn(DUP2_X2); // [descriptor, type, args, constructor, descriptor, type]
+        mv.visitInsn(POP2);    // [descriptor, type, args, constructor]
+        mv.visitInsn(DUP2_X2); // [args, constructor, descriptor, type, args, constructor]
+        mv.visitInsn(POP);     // [args, constructor, descriptor, type, args]
         addJpushInsn(mv, instrumentationState.incAndGetId());
         mv.visitMethodInsn(
                 INVOKESTATIC,
                 config.getInstrumentationDispatcher(),
                 "UNPACK_INVOKE_PARAMETER",
-                "(J)V",
+                "([Ljava/lang/Object;J)V",
                 false);
 
         // Filling the stack for INVOKESPECIAL, we should already have owner string on the stack,
@@ -1647,13 +1653,15 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
             handleClassCreationByReflection(invokeId);
             Utils.addTryCatchBlock(mv, false, tcb);
         } else if (owner.equals("java/lang/reflect/Method") && name.equals("invoke")) {
+            // [method, receiver, args]: the concrete args go to UNPACK_INVOKE_PARAMETER too
+            mv.visitInsn(DUP);
             addJpushInsn(mv, instrumentationState.incAndGetId());
             Utils.addTryCatchBlock(mv, true, tcb);
             mv.visitMethodInsn(
                     INVOKESTATIC,
                     config.getInstrumentationDispatcher(),
                     "UNPACK_INVOKE_PARAMETER",
-                    "(J)V",
+                    "([Ljava/lang/Object;J)V",
                     false);
             handleMethodInvokeCall(invokeId, instrumentationState.incAndGetId());
             Utils.addTryCatchBlock(mv, false, tcb);

@@ -841,7 +841,7 @@ public final class InstructionLoggingDispatcher {
      * @param iid The unique instruction ID set during instrumentation.
      */
     @SuppressWarnings("unused")
-    public static void UNPACK_INVOKE_PARAMETER(long iid) throws NoThreadContextException {
+    public static void UNPACK_INVOKE_PARAMETER(Object[] args, long iid) throws NoThreadContextException {
     Logger logger = ThreadHandler.getShadowStateLogger(-1);
     logger.info("UNPACK_INVOKE_PARAMETER {}", iid);
 }

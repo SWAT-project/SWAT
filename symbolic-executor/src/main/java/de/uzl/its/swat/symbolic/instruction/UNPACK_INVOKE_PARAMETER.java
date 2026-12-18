@@ -4,8 +4,15 @@ import de.uzl.its.swat.common.exceptions.SymbolicInstructionException;
 
 public class UNPACK_INVOKE_PARAMETER extends Instruction {
 
-    public UNPACK_INVOKE_PARAMETER(long iid) {
+    /**
+     * The concrete argument array of Method.invoke or Constructor.newInstance (may be null), for
+     * an array whose shadow is not an ObjectArrayValue.
+     */
+    public final transient Object[] args;
+
+    public UNPACK_INVOKE_PARAMETER(Object[] args, long iid) {
         super(iid);
+        this.args = args;
     }
 
     /**

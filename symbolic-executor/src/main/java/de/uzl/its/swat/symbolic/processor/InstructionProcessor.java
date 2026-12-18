@@ -89,7 +89,7 @@ public interface InstructionProcessor {
 
     void CLINIT(long iid, int cIdx, long invokeId);
 
-    void UNPACK_INVOKE_PARAMETER(long iid);
+    void UNPACK_INVOKE_PARAMETER(Object[] args, long iid);
 
     void SET_FIELD_REFLECTION(String owner, String name, String desc, String reflectFieldName, String reflectObjectOwner, boolean isWideOperand, int modifiers, long iid, long invokeId);
 

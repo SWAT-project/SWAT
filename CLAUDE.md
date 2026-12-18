@@ -477,6 +477,12 @@ cfg-extraction (see loop facts above).
   the reference was read from, and records symbolic context loss with the pseudo invocation
   `shadow-divergence`. Before, this was the assertion "Addresses must match" (halt, or with
   `exitOnError=false` stop tracking). `ShadowDivergenceAgentSpec`.
+- **Reflective calls with an untracked argument array** (Vul4J 18, 78): `UNPACK_INVOKE_PARAMETER`
+  gets the concrete `Object[]` of `Method.invoke`/`Constructor.newInstance` from the
+  instrumentation. If the array's shadow is no `ObjectArrayValue` (made by the JDK or untracked
+  code, or null), each parameter is taken from the concrete element (an object's shadow from the
+  heap, a primitive from its box's shadow or value), and a call with parameters records context
+  loss. `ReflectionUnpackAgentSpec`.
 - **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
   ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
   (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with
