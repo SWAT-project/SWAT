@@ -55,7 +55,10 @@ class SymbolRegistrySpec extends Specification {
         IntValue i = new IntValue(context, 1)
         String name = i.MAKE_SYMBOLIC(7L)
         ThreadHandler.getSymbolicTraceHandler(currentThread().id).addInput(name, i)
-        IntArrayValue arr = new IntArrayValue(context, new IntValue(context, 3), 1)
+        // A lifted array: its concrete elements stored over a base symbol
+        IntArrayValue arr = new IntArrayValue(context, [0, 0, 0] as int[], 1)
+        // A fresh array is a constant array without symbols
+        IntArrayValue fresh = new IntArrayValue(context, new IntValue(context, 3), 1)
 
         when:
         def read = arr.getElement(i)
@@ -64,6 +67,7 @@ class SymbolRegistrySpec extends Specification {
 
         then:
         SymbolRegistry.kindOf(name) == SymbolRegistry.Kind.INPUT
+        fmgr.extractVariables(fresh.formula).isEmpty()
         base.size() == 1
         SymbolRegistry.kindOf(base[0]) == SymbolRegistry.Kind.ARRAY_BASE
         // outside the input namespace, so an input array [I_<n> cannot share it

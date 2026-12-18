@@ -115,11 +115,10 @@ public class DoubleArrayValue
      */
     @Override
     protected void initArray(int size) {
-        // ToDo (Nils): Is this needed or correct?
-        for (int i = 0; i < size; i++) {
-            formula = amgr.store(formula, getIndex(i), getDefaultValue());
-            concrete[i] = 0.0d;
-        }
+        // A fresh array: Java's default in every element, as one constant array instead of a
+        // store per element (new float[3][160000] made 480000 solver calls and a constraint as
+        // long, Vul4J 13). The concrete array is already zeroed.
+        formula = amgr.makeArray(formulaType, getDefaultValue());
     }
 
     protected void initArray(double[] array) {

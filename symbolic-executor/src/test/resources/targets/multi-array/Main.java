@@ -9,6 +9,8 @@ import org.sosy_lab.sv_benchmarks.Verifier;
  * 3: new float[2][3][] (fewer dimensions than the type: the leaves are null);
  * 4: new Object[2][n] (object leaves other than String);
  * 5: new Object[n] (ANEWARRAY with a negative size);
+ * 6: new float[3][160000], the shape of Vul4J 13: each element was stored into the array's
+ *    formula one by one (minutes, and a constraint as long), now a constant array;
  * 0: new float[2][n] as a baseline that SWAT always tracked.
  * After the allocation the target branches on the dimension and on an element, so the trace
  * shows whether the array is still tracked.
@@ -40,6 +42,15 @@ public class Main {
                 Object[][] a = new Object[2][n];
                 a[1][0] = "x" + n;
                 System.out.println("objects " + a.length + " " + a[1].length + " " + a[1][0] + " " + a[0][0]);
+            } else if (which == 6) {
+                long start = System.nanoTime();
+                float[][] a = new float[3][160000];
+                long millis = (System.nanoTime() - start) / 1000000;
+                a[2][n] = n;
+                if (a[2][n] > 2) {
+                    System.out.println("big large");
+                }
+                System.out.println("big " + a[2].length + " allocated in ms " + millis);
             } else if (which == 5) {
                 Object[] a = new Object[n];
                 System.out.println("anewarray " + a.length);

@@ -107,11 +107,11 @@ public class ByteArrayValue
      */
     @Override
     protected void initArray(int size) {
+        // A fresh array: Java's default in every element, as one constant array instead of a
+        // store per element (new float[3][160000] made 480000 solver calls and a constraint as
+        // long, Vul4J 13). The concrete array is already zeroed.
         BitvectorFormulaManager bvmgr = context.getFormulaManager().getBitvectorFormulaManager();
-        for (int i = 0; i < size; i++) {
-            formula = amgr.store(formula, getIndex(i), bvmgr.makeBitvector(BIT_WIDTH, 0));
-            concrete[i] = 0;
-        }
+        formula = amgr.makeArray(formulaType, bvmgr.makeBitvector(BIT_WIDTH, 0));
     }
 
     /**

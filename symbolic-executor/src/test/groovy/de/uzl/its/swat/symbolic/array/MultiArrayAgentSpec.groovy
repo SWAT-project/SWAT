@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  * and new float[-1] or new Object[-1] failed inside SWAT); MULTIANEWARRAY with fewer dimensions
  * than its type, or with object leaves other than String, builds nested arrays of references
  * (before: ArrayIndexOutOfBounds, TypeException). All of them are modelled, without context loss.
- * Vul4J 13 failed at a MULTIANEWARRAY. The target under {@code targets/multi-array} names the
+ * Vul4J 13 failed at a MULTIANEWARRAY. A fresh primitive array is one constant array. The target under {@code targets/multi-array} names the
  * cases. Runs via the {@code agentTest} Gradle task.
  */
 class MultiArrayAgentSpec extends Specification {
@@ -65,6 +65,22 @@ class MultiArrayAgentSpec extends Specification {
         3     | 3  | "new float[2][n][]"            | "partial 2 3 true"
         4     | 3  | "new Object[2][n]"             | "objects 2 3 x3 null"
         5     | -1 | "new Object[n], n < 0"         | "negative -1"
+    }
+
+    def "a large fresh array is one constant array, not a store per element (Vul4J 13)"() {
+        when:
+        def r = run(6, 5)
+        def trace = parseTrace(r.out)
+        def millis = (r.out =~ /big 160000 allocated in ms (\d+)/)[0][1] as long
+
+        then:
+        r.exit == 0
+        r.out.contains("big large")
+        !trace.symbolicContextLoss
+        constraints(trace).last().contains("#x00000007")
+
+        and: "the allocation took minutes before"
+        millis < 10000
     }
 
     def "the elements of a partially allocated array stay tracked"() {

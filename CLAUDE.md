@@ -497,7 +497,10 @@ cfg-extraction (see loop facts above).
   allocated. A `MULTIANEWARRAY` with fewer dimensions than its type (`new float[2][3][]`) or with
   object leaves other than String (`new Object[2][3]`) builds nested `ObjectArrayValue`s (as
   `ANEWARRAY` makes each level) with null leaves; full primitive and String arrays stay
-  `ArrayArrayValue`s. No context loss: these are modelled. `MultiArrayAgentSpec`.
+  `ArrayArrayValue`s. No context loss: these are modelled. A fresh primitive array
+  (`NEWARRAY`, the rows of a `MULTIANEWARRAY`) is one constant array of Java's default
+  (`initArray(int)`, `amgr.makeArray(type, default)`), not a store per element over a base symbol:
+  `new float[3][160000]` took minutes and gave constraints as long. `MultiArrayAgentSpec`.
 - **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
   ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
   (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with
