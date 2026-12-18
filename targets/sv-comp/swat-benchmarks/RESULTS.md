@@ -1294,6 +1294,156 @@ No SA desync in any of them (divergences and resync retries as in the base runs)
 0 contradictions (432 no-runtime-exception and 3 valid-assert proofs; the precheck jar does not
 contain the changed classes).
 
+## Static and special calls resolved like the JVM, 2026-12-17
+
+**Bug (false SAFE, SA only).** The extractor looked the target of an `invokestatic` or
+`invokespecial` up in the class the bytecode names. javac names the class the call is written
+against: an inherited static called unqualified or through a subclass (`invokestatic Sub.check`,
+declared in `Base`), and `super.m()` names the direct superclass even when `m` is declared further
+up or is an interface default. The view has the method only in its declaring class, so the call
+became a library leaf: no CALL edge, not incomplete, and static methods are never callback
+targets. An assert behind such a call was missing from the graph and DFS pruned the side leading
+to it. Found through the Vul4J probe (entry 44: `invokestatic PercentCodec.containsCharacter`, a
+static of `Codec`, gave the only SA desync of the probe).
+
+New `sa-soundness` pairs: `inherited-static` (`Sub.check(a)`, `check` static in `Base`),
+`super-grandparent` (`super.check(a)` with `check` two classes up) and `super-default`
+(`super.check(a)` resolving to an interface default). Fix: cfg-extraction `b0d2b8e`
+(`ReceiverTypeResolver.resolveNamed`: invokestatic up the superclass chain, JVMS 5.4.3.3, no
+default methods; invokespecial up the chain, then the most specific default method; a chain that
+leaves the view stays a library leaf, unless an application default could run; a chain without
+the method makes the call incomplete; metadata `callsResolvedThroughSupertype`).
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base (v0.3.4) | new | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261217_151838`: 3 false SAFE | `run_20261217_153012`: 0 | the three new `_false` tasks: SAFE -> VIOLATION |
+| relevance-soundness | `run_20261217_153448`: 0 false SAFE | `run_20261217_153219`: 0 | none |
+| virtual-dispatch | `run_20261217_153538`: 30/30 | `run_20261217_153327`: 30/30 | none |
+| exception-dispatch | `run_20261217_153610`: 20/20 | `run_20261217_153359`: 20/20 | none |
+
+No SA desync in any of them; the new `_true` tasks are SAFE with a verified walk into the callee.
+Sweep over the 636 sv-benchmarks graphs: no call there is resolved through a supertype, and the
+graphs are identical up to the order of edges and sets (which varies between runs of one jar).
+sv-benchmarks harness runs: not done here.
+
+## Built-in no-callback model; lambda and method-reference initialization, 2026-12-17
+
+**Change.** Once a callback may reach an assert, every library call site is an assertion point,
+except those the extractor proves run only JDK code. That list was a few pure calls; cfg-extraction
+`90dac27` adds `NoCallbackModel` (B3 Part 1 of the Vul4J action items): final value classes with
+value arguments, `append(Object)`/`String.valueOf(Object)`/concatenation of a provable String or
+box, `equals` of String and the boxes, `getClass()`, lambda creation, `print`/`println` on
+`System.out`/`err` if nothing on the classpath names `setOut`/`setErr`, and JDK exception
+constructors on a new object. The Vul4J driver graphs had 68/137/20 assertion points with the rule
+vs. 3/1/1 without (entries 17/42/44). Review fixes in `ec244ae` (concatenation decided by the
+operands' definitions, not the inferred local types; an array base visited twice).
+
+**Bugs (false SAFE, SA only), fixed with it.**
+- N2 (`90dac27`): creating a lambda initializes its functional interface's superinterfaces with
+  default methods (JVMS 5.5); the `invokedynamic` was no static-initializer trigger.
+  `lambda-iface-clinit_false`: SAFE with the old jar.
+- N5 (`f7f9445`): a method reference `Foo::m`/`Foo::new` initializes `Foo` when it runs; run by
+  library code (`IntStream.map(Foo::m)`), the callback check looked only at `Foo.m`'s body.
+  `methodref-clinit-callback_false`: SAFE with `90dac27` (`run_20261217_202042`).
+
+New `sa-soundness` pairs: the traps of the model (`append-object-callback`, `hash-callback`,
+`print-setout-callback`, `super-ctor-callback`: the call must stay a site), `lambda-iface-clinit`,
+`methodref-clinit-callback`.
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base | new (`f7f9445`) | changes |
+|---|---|---|---|
+| sa-soundness | v0.3.4 `run_20261217_155057`: 1 false SAFE (`lambda-iface-clinit_false`); `90dac27` `run_20261217_202042`: 1 (`methodref-clinit-callback_false`) | `run_20261217_202224`: 0 | those two: SAFE -> VIOLATION; `methodref-clinit-callback_true` SAFE -> UNKNOWN |
+| relevance-soundness | v0.3.4 `run_20261217_155206` | `run_20261217_202421` | none |
+
+The four trap pairs are UNKNOWN with both jars (the callback stays a site, so nothing is pruned).
+Sweep over the 636 sv-benchmarks graphs (original and prepared classes), v0.3.4 vs `f7f9445`:
+nodes and edges identical (up to set order); 109 graphs (securibench and others whose callbacks
+reach an assert) lose 267 assertion points, all library call sites the model clears
+(`String.contains("<bad/>")`, `StringBuffer.append(char)`, `println(String)`, `AssertionError()`);
+no `new AssertionError` point is lost and neither N2 nor N5 adds a point there. SAGraph loads all.
+
+## Instrumentation scope in the extractor (extractor side), 2026-12-17
+
+**Change (cfg-extraction, B2 of the Vul4J action items, extractor side only).** With
+`--instrumented-include/-exclude` (the executor's effective scope), classpath classes outside the
+scope become library code in the graph, as the executor does not instrument them (the Vul4J and
+OWASP desyncs in third-party jars, e.g. commons-codec). The extractor keeps a class that names
+`AssertionError`, makes a reflective call or an unusual `invokedynamic`, or names an application
+class (transitively); fields and static initializers of the other classpath classes are library
+state (`g:lib`); classes that may start threads are listed in `libraryAsyncEntries`, and SWAT
+must then not use the graph. SWAT does not pass the options yet, so nothing changes for SWAT runs.
+
+New `sa-soundness` pairs, `scope-*` (helpers in `com/google/swatscope`): `assert-helper` (the assert
+in an out-of-scope class: pulled in), `calls-app` (an out-of-scope class calls an application
+static: pulled in), `lib-field` (a library method writes a field the assert reads: `g:lib`; without
+the mapping the `b == 7` branch is irrelevant, checked on the graph), `override-callback` (an
+application override of an out-of-scope method, called back), `thread` (an out-of-scope class
+starts a thread: `libraryAsyncEntries`). They only test the scope once SWAT passes it; with the
+whole classpath expanded (today) `run_20261217_203753` gives no false SAFE (assert-helper,
+lib-field, thread: both right; calls-app, override-callback: UNKNOWN), and sa-soundness and
+relevance-soundness (`run_20261217_203953`) are otherwise unchanged.
+
+Sweep over the 636 sv-benchmarks graphs: without the options identical to the previous jar; with
+`sv-comp.cfg`'s lists identical too, original and prepared classes (no sv-benchmarks class is out
+of scope except the harness, a carve-out), up to the new `scope` metadata.
+
+## Callback RTA, 2026-12-17
+
+**Change (cfg-extraction `b8187bb`, B3 Part 2 of the Vul4J action items).** A callback counts only
+if the program may create an object library code could call it on: `InstantiatedTypes`, a rapid
+type analysis from a `main` entry (on by default, `--no-callback-rta`; open, i.e. every callback
+counts as before, on reflection, deserialization, the JDK's by-name services, calls into code
+not in the view, and similar; see cfg-extraction `CLAUDE.md`). Dropped callbacks are listed in
+graph metadata `callbacksDroppedByRta` (nothing in SWAT reads it yet). Also in the commit: a
+class with a supertype missing from the view has all its methods as callback candidates (gap
+(a)), and a method reference `Base::m` may run the overrides of `m`.
+
+**Bug (false SAFE, SA only), fixed with it.** `list.forEach(Base::m)` on a `Sub` whose override
+asserts: only `Base.m` counted as the lambda target. `methodref-virtual-callback_false`: SAFE with
+`b29161b` (`run_20261217_210440`).
+
+**Found, not SA:** an assert in a shutdown hook (`Runtime.addShutdownHook`, the hook reads a
+static set from an input) was SAFE with SA off as well: the graph is rejected
+(`async_entry_sites`) and the executor does not see the input's value as symbolic in the hook
+thread, so the branch is never flipped. Not added as a task (it is an executor issue).
+
+New `sa-soundness` pairs, `callback-*`: the object that calls back is created by the entry
+class's initializer (`entry-clinit`), by library code from `Item::new` (`ctor-ref`), as an enum
+constant reached by a class literal (`enum-literal`), inside another callback (`in-callback`), by
+the factory of `Verifier.nondetObject` (`nondet-object`), by reflection (`reflect-instantiate`:
+the analysis opens), and next to a class never created (`unrelated-class`); plus
+`methodref-virtual-callback`. With `--sa-no-callback-targets` (`run_20261217_211028`) every
+`_false` of them but `ctor-ref` is SAFE, so each one catches a callback dropped wrongly.
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base (`b29161b`) | new (`b8187bb`) | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261217_210440`: 2 false SAFE (`methodref-virtual-callback_false`, `callback-shutdown-hook_false`, the latter since removed) | `run_20261217_212022`: 0 | `methodref-virtual-callback` SAFE -> UNKNOWN (both) |
+| relevance-soundness | `run_20261217_203953` | `run_20261217_212143` | none |
+
+The `callback-*` pairs are UNKNOWN with both jars, like the no-callback traps (the callback
+stays). Sweep over the 636 sv-benchmarks graphs vs `b29161b`, original and prepared classes: nodes,
+edges and `runtimeExceptionPointIds` identical; the analysis is closed on 631 (prepared: 624),
+open on 5 (12: missing classes, `Class.forName`, `Class` reflection); 7 securibench graphs that
+never call `getWriter()` (Basic19/20/21/24, Pred1, Sanitizers3/5) lose their 23 library-call
+points, as the PrintWriter mock is never created; no `new AssertionError` point is lost.
+
+**Bug (false SAFE, SA only), found in review, fixed in cfg-extraction `9b95606`.** The analysis
+opened on a call only by the class the call names. `Res.getBundle(n)` with `Res extends
+ListResourceBundle` names `Main$Res` and runs `ResourceBundle.getBundle`, which creates `Res` by a
+computed name and calls back into `getContents`: the analysis stayed closed, dropped the callback,
+and the path was pruned (reviewer's run `run_20261218_035217`: violation -> safe). Now a call is
+checked by the code it may run (the superclass chain from the first library class, so a subclass
+of an open class is open). New pair `callback-inherited-open`. Runs (same settings):
+sa-soundness `run_20261218_040924` vs `run_20261217_212022` and relevance-soundness
+`run_20261218_041102` vs `run_20261217_212143`: no change but the new pair (both UNKNOWN), no false
+SAFE. Sweep vs `b8187bb`, original and prepared classes: identical graphs and RTA states.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1316,3 +1466,7 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-11-27 | Merged values may leave their method: `TaintCheck` only rejects library calls, `Merger` undoes a summary where an ignored call drops its value; a diamond is flagged at its join | `niklas/dev` (both repos) | "Merged values that leave their method, 2026-11-27" |
 | 2026-12-04 | Reused local slots: the extractor splits locals and infers their types without changing statements; a call with several callees is a branch on its receiver in the relevance analysis | `niklas/dev` (both repos) | "Reused local slots, 2026-12-03" |
 | 2026-12-04 | Field locations by declaring class, resolved like the JVM | `niklas/dev` (both repos) | "Field locations by declaring class, 2026-12-04" |
+| 2026-12-17 | Static and special calls resolved like the JVM (inherited statics, `super` calls above the direct superclass or to defaults) | `niklas/vul4j-action-items` (cfg-extraction) | "Static and special calls resolved like the JVM, 2026-12-17" |
+| 2026-12-17 | Built-in no-callback model; lambda creation and method references initialize their classes | `niklas/vul4j-action-items` (cfg-extraction) | "Built-in no-callback model; lambda and method-reference initialization, 2026-12-17" |
+| 2026-12-17 | The extractor takes SWAT's instrumentation scope (`--instrumented-include/-exclude`; SWAT side not wired) | `niklas/vul4j-action-items` (cfg-extraction) | "Instrumentation scope in the extractor (extractor side), 2026-12-17" |
+| 2026-12-17 | Callback RTA: only callbacks into objects a `main` entry may create count; missing supertypes make all methods candidates; `Base::m` runs overrides | `niklas/vul4j-action-items` (cfg-extraction) | "Callback RTA, 2026-12-17" |

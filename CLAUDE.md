@@ -164,7 +164,9 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
 - **Library callbacks that may reach an assert** make the extractor count every library call as
   an assertion point; `--sa-no-callback-targets` (and `svcomp test run --sa-no-callback-targets`)
   turns that off, which is unsound. The extractor gets the target's classpath without Z3's jar
-  (`StaticPreAnalysis._is_swat_library`): its classes would count as application code.
+  (`StaticPreAnalysis._is_swat_library`): its classes would count as application code. Only
+  callbacks into classes the program may create count (cfg-extraction `InstantiatedTypes`, from a
+  `main` entry; the rest are in graph metadata `callbacksDroppedByRta`, nothing reads it yet).
 - **Code outside main's call tree** (threads, shutdown hooks, executors: `SAGraph.async_entry_sites`)
   makes the graph unusable: it is rejected and the run explores unpruned.
 - **SA runs before exploring by default:** in sv-comp mode exploration waits for

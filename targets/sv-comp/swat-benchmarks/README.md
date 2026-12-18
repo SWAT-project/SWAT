@@ -35,7 +35,15 @@ across frames, static initializers, String/enum switch, try/finally, object `==`
 streams, reflection, recursion, default methods, anonymous/inner classes, `synchronized`), plus
 narrowing tasks added after the first runs (`*-noarg`, `library-throw-catch`, `cce-catch-up1`,
 `explicit-throw-generic-catch`, `clinit-unconditional`), executor reproducers (`exec-*`) and
-explorer reproducers (`explore-*`), and variables in reused local slots (`*-reused-slot`). In
+explorer reproducers (`explore-*`), variables in reused local slots (`*-reused-slot`), and calls
+whose named class only inherits the target (`inherited-static`, `super-grandparent`,
+`super-default`), the built-in no-callback model and its traps (`*-callback`,
+`lambda-iface-clinit`, `methodref-clinit-callback`, `methodref-virtual-callback`), the callback
+RTA (`callback-*`: the object that calls back is created where the extractor's analysis has to
+find it, or by reflection or a JDK service reached through an inherited static, which make it give
+up), and SWAT's instrumentation scope in the
+extractor (`scope-*`, helpers in `com/google/swatscope`, which `sv-comp.cfg` does not instrument;
+they only test the scope once SWAT passes it to the extractor). In
 every pair the assert is `if (x > 1000 && x < HI) assert false;` with HI = 100000 (VIOLATION) or
 1001 (SAFE), and it is only reached after flipping an input-dependent branch that the risky
 construct sits on. Each task's comment says what it tests.
