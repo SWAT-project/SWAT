@@ -28,7 +28,7 @@ class IADDSpec extends BaseSymbolicInstructionProcessorSpec {
         pushPrimitiveOperand(10)
         and: "An IADD instruction"
         // Create an instruction ID (iid) using classIndex, methodIdx and an arbitrary offset.
-        long iid = (classIndex << 35) | (methodIdx << 24) | 1
+        long iid = ((long) classIndex << 35) | ((long) methodIdx << 24) | 1
         Instruction inst = new IADD(iid)
 
         // Set the current instruction in the ThreadHandler.
@@ -38,7 +38,7 @@ class IADDSpec extends BaseSymbolicInstructionProcessorSpec {
 
         when: "The processor processes the IADD instruction"
         // Provide a dummy 'next' instruction with a new iid.
-        processor.processInstruction(new NOP((classIndex << 35) | (methodIdx << 24) | 2))
+        processor.processInstruction(new NOP(((long) classIndex << 35) | ((long) methodIdx << 24) | 2))
 
         then: "The active frame's top operand is an IntValue representing 52"
         def resultFrame = visitor.getStack().getActiveFrame()

@@ -32,7 +32,7 @@ class INVOKEVIRTUALSpec extends BaseSymbolicInstructionProcessorSpec {
 
         and: "An INVOKEVIRTUAL instruction"
         // Create an instruction ID (iid) using classIndex, methodIdx and an arbitrary offset.
-        long iid = (classIndex << 35) | (methodIdx << 24) | 1
+        long iid = ((long) classIndex << 35) | ((long) methodIdx << 24) | 1
         Instruction inst = new INVOKEVIRTUAL(iid, 0, testClassName, testInvokeMethodName, testInvokeMethodDesc)
 
         // Set the current instruction in the ThreadHandler.
@@ -42,7 +42,7 @@ class INVOKEVIRTUALSpec extends BaseSymbolicInstructionProcessorSpec {
 
         when: "The processor processes the INVOKEVIRTUAL instruction"
         // Provide a dummy 'next' instruction with a new iid.
-        processor.processInstruction(new NOP((classIndex << 35) | (methodIdx << 24) | 2))
+        processor.processInstruction(new NOP(((long) classIndex << 35) | ((long) methodIdx << 24) | 2))
 
         then: "The a new active frame with two locals is created"
         def resultFrame = visitor.getStack().getActiveFrame()
