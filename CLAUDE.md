@@ -501,6 +501,15 @@ cfg-extraction (see loop facts above).
   message, then a count). Agent specs with `exitOnError=false` assert `!trace.internalError`; the
   test hook `-Ddebug.failInMethod=<name>` makes every instruction of a method fail
   (`ErrorIsolationAgentSpec`).
+- **SWAT's own reflection** (`Util.untracked`, Vul4J 1, 4): the class layouts (`ClassDepot`) are
+  read with the thread context disabled, and it is enabled again however the call ends. Before, a
+  `ClassNotFoundException`/`NoClassDefFoundError` left it disabled, and `terminate` dropped the
+  trace (`ThreadAlreadyDisabledException`, a WARN). A class the context class loader cannot see
+  (a library's own loader: fastjson's generated deserializers) is looked up among the loaded
+  classes (`Transformer.findLoadedClasses`, unique name only); a class whose field types are
+  missing (`getDeclaredFields` throws) has its fields read from its class file. What still fails
+  stops tracking (`internalError`). `terminate` and the shutdown hook send the trace of a context
+  left disabled anyway, as an internal error. `ReflectionLoadAgentSpec`, `UtilReflectionSpec`.
 - **Shadow divergence** (`SymbolicInstructionVisitor.resyncReference`, Vul4J 4, 11, 25, 54): code
   SWAT does not track (another thread, the JDK, reflection) can replace a reference, so
   `GETVALUE_Object` finds another object (or null) in the shadow than in the JVM, or a

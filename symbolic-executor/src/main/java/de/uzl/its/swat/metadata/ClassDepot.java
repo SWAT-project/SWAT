@@ -44,6 +44,10 @@ public class ClassDepot implements Serializable, ClassDepotInstrumentation, Clas
 
     private final Map<String, Set<String>> ancestorBaseCache = new HashMap<>();
 
+    // The classes loaded by name (Util.loadClassForName), so that a class found among the loaded
+    // classes only (its loader is not the context class loader) is looked up once.
+    private final Map<String, Class<?>> classesByName = new java.util.concurrent.ConcurrentHashMap<>();
+
 
     // Singleton instance.
     private static final ClassDepot instance = new ClassDepot();
@@ -109,9 +113,7 @@ public class ClassDepot implements Serializable, ClassDepotInstrumentation, Clas
         }
 
         // Load class via reflection if not provided.
-        if (clazz == null) {
-            clazz = Util.loadClassForName(className);
-        }
+        clazz = resolveClass(className, clazz);
         if(template == null) {
             template = new ClassTemplate(className);
         }
@@ -140,6 +142,21 @@ public class ClassDepot implements Serializable, ClassDepotInstrumentation, Clas
         classTemplates.put(cIdx, template);
 
         return template;
+    }
+
+    /** {@code clazz} if given, else the class of that name (loaded once, see classesByName). */
+    private Class<?> resolveClass(String className, @Nullable Class<?> clazz)
+            throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException, ClassNotFoundException {
+        if (clazz != null) {
+            return clazz;
+        }
+        String name = Util.formatClassName(className);
+        Class<?> known = classesByName.get(name);
+        if (known == null) {
+            known = Util.loadClassForName(name);
+            classesByName.put(name, known);
+        }
+        return known;
     }
 
     @Override
@@ -208,8 +225,8 @@ public class ClassDepot implements Serializable, ClassDepotInstrumentation, Clas
         ClassTemplate ct = getFillOrCreateTemplateWithReflection(className, cls);
         int totalFieldCount = ct.getTotalFieldCount();
         SWATAssert.check(totalFieldCount ==
-                Util.getFieldCount(className, cls, false) +
-                Util.getFieldCount(className, cls, true), "Total field count mismatch");
+                Util.getFieldCount(className, resolveClass(className, cls), false) +
+                Util.getFieldCount(className, resolveClass(className, cls), true), "Total field count mismatch");
         return totalFieldCount;
     }
 
@@ -218,7 +235,8 @@ public class ClassDepot implements Serializable, ClassDepotInstrumentation, Clas
             throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException, ClassNotFoundException {
         ClassTemplate ct = getFillOrCreateTemplateWithReflection(className, cls);
         int fieldCount = ct.getFieldCount(isStatic);
-        SWATAssert.check(fieldCount == Util.getFieldCount(className, cls, isStatic), "Field count mismatch");
+        SWATAssert.check(fieldCount == Util.getFieldCount(className, resolveClass(className, cls), isStatic),
+                "Field count mismatch");
         return fieldCount;
     }
 

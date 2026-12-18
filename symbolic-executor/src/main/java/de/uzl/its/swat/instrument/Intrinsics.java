@@ -5,6 +5,7 @@ import com.sap.fontus.taintaware.unified.IASString;
 import de.uzl.its.swat.common.ErrorHandler;
 import de.uzl.its.swat.common.PrintBox;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.exceptions.NoThreadContextException;
 import de.uzl.its.swat.common.exceptions.NotImplementedException;
 import de.uzl.its.swat.common.exceptions.SWATException;
@@ -235,7 +236,7 @@ public class Intrinsics {
                 return;
             }
             Transformer.logMissedClasses();
-            ThreadHandler.disableThreadContext(currentThread().getId());
+            disableForTermination(currentThread().getId());
             logger.info(
                     new PrintBox(
                             60,
@@ -288,7 +289,7 @@ public class Intrinsics {
             ThreadHandler.removeThreadContext(currentThread().getId());
             ErrorHandler.reportSuppressed();
             Profile.mark("terminate.end");
-        } catch (NoThreadContextException | ThreadAlreadyDisabledException e) {
+        } catch (NoThreadContextException e) {
             logger.warn(e.toString());
             logger.warn(
                     "======= Trying to terminate thread context without having started it. This"
@@ -297,6 +298,22 @@ public class Intrinsics {
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
             new ErrorHandler().handleRuntimeError("Error terminating symbolic tracking", t);
+        }
+    }
+
+    /**
+     * Disables the thread context at the end of an execution. A context that is disabled already
+     * (and not aborted) means that SWAT stopped tracking inside its own code and never resumed:
+     * the rest of the execution is missing from the trace. The trace is still sent, marked as
+     * context loss (TrackingGuard internalError), instead of being dropped.
+     */
+    private static void disableForTermination(long threadId) throws NoThreadContextException {
+        try {
+            ThreadHandler.disableThreadContext(threadId);
+        } catch (ThreadAlreadyDisabledException e) {
+            TrackingGuard.stop("symbolic tracking was still disabled at the end of the execution");
+            logger.error("[SWAT] Symbolic tracking of thread {} was still disabled at the end of the execution:"
+                    + " sending its trace as symbolic context loss", threadId);
         }
     }
 
@@ -320,7 +337,7 @@ public class Intrinsics {
                 logger.warn(
                         "JVM shutdown with an active symbolic execution (thread {}), e.g. System.exit in the target: sending its trace",
                         threadId);
-                ThreadHandler.disableThreadContext(threadId);
+                disableForTermination(threadId);
                 if (ThreadHandler.isThreadContextAborted(threadId)) {
                     continue;
                 }

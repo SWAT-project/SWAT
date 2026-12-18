@@ -231,31 +231,135 @@ public class Util {
         return Arrays.stream(arr).filter(str::startsWith).mapToInt(String::length).max().orElse(-1);
     }
 
-    public static Field[] getDeclaredFields(Class<?> clazz)
+    /** The classes whose fields were read from the class file, so that this is logged once per class. */
+    private static final Set<String> fieldsFromClassFile = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** A field a class declares: its identifier ({@code owner#name}, see formatFieldName) and whether it is static. */
+    public record DeclaredField(String identifier, boolean isStatic) {}
+
+    /** Reflection run with the thread context disabled (see {@link #untracked}). */
+    @FunctionalInterface
+    public interface UntrackedCall<T> {
+        T call() throws ClassNotFoundException;
+    }
+
+    /**
+     * Runs reflection with symbolic tracking of the current thread disabled: the call may load a
+     * class, and a class loader or static initializer it runs may be instrumented code, which must
+     * not reach the shadow state. The context is enabled again however the call ends: a class
+     * the call cannot load (ClassNotFoundException, NoClassDefFoundError) must not leave tracking
+     * off for the rest of the execution, which made terminate drop the trace (Vul4J 1, 4). An
+     * aborted context (abort timer) stays disabled.
+     */
+    public static <T> T untracked(UntrackedCall<T> call)
+            throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException,
+            ClassNotFoundException {
+        long id = currentThread().getId();
+        ThreadHandler.disableThreadContext(id);
+        Throwable failure = null;
+        try {
+            return call.call();
+        } catch (Throwable t) {
+            failure = t;
+            throw t;
+        } finally {
+            if (!ThreadHandler.isThreadContextAborted(id)) {
+                try {
+                    ThreadHandler.enableThreadContext(id);
+                } catch (ThreadAlreadyEnabledException | NoThreadContextException e) {
+                    if (failure == null) {
+                        throw e;
+                    }
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+    }
+
+    /**
+     * The fields a class declares, read with tracking disabled (reflection might load a class,
+     * see {@link #untracked}).
+     */
+    public static List<DeclaredField> getDeclaredFields(Class<?> clazz)
             throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException {
-        // Get fields, this might cause a class load, which might trigger an
-        // instrumented class
-        // loader. Hence, we have to disable the tracking during the load.
-        ThreadHandler.disableThreadContext(currentThread().getId()); // Todo is that needed?
-        Field[] fields = clazz.getDeclaredFields();
-        ThreadHandler.enableThreadContext(currentThread().getId());
-        return fields;
+        try {
+            return untracked(() -> declaredFields(clazz));
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e); // declaredFields loads no class by name
+        }
+    }
+
+    /**
+     * The fields a class declares. {@link Class#getDeclaredFields} resolves the types of all fields
+     * at once, so it fails with a NoClassDefFoundError if one of them is missing from the class
+     * path, although the JVM runs the class until code resolves that type (Vul4J 4: a field of type
+     * javax.xml.bind.JAXBContext on Java 11+). The fields are then read from the class file.
+     */
+    static List<DeclaredField> declaredFields(Class<?> clazz) {
+        String owner = formatClassName(clazz.getName());
+        Field[] fields;
+        try {
+            fields = clazz.getDeclaredFields();
+        } catch (LinkageError e) {
+            List<DeclaredField> fromFile = declaredFieldsFromClassFile(clazz, owner);
+            if (fromFile == null) {
+                throw e;
+            }
+            if (fieldsFromClassFile.add(owner)) {
+                logger.warn("Reflection cannot list the fields of {} ({}): read them from its class file", owner, e.toString());
+            }
+            return fromFile;
+        }
+        List<DeclaredField> result = new ArrayList<>(fields.length);
+        for (Field field : fields) {
+            result.add(new DeclaredField(formatFieldName(owner, field.getName()), Modifier.isStatic(field.getModifiers())));
+        }
+        return result;
+    }
+
+    /** The fields in the class file of {@code clazz}, or null if its loader has no class file for it. */
+    @Nullable
+    private static List<DeclaredField> declaredFieldsFromClassFile(Class<?> clazz, String owner) {
+        String resource = "/" + clazz.getName().replace('.', '/') + ".class";
+        try (java.io.InputStream in = clazz.getResourceAsStream(resource)) {
+            if (in == null) {
+                return null;
+            }
+            org.objectweb.asm.ClassReader reader = new org.objectweb.asm.ClassReader(in);
+            if (!reader.getClassName().equals(owner)) {
+                return null;
+            }
+            List<DeclaredField> result = new ArrayList<>();
+            reader.accept(new ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.FieldVisitor visitField(
+                        int access, String name, String descriptor, String signature, Object value) {
+                    result.add(new DeclaredField(formatFieldName(owner, name), (access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0));
+                    return null;
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            return result;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     public static Class<?> getSuperclass(Class<?> clazz)
             throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException {
-        ThreadHandler.disableThreadContext(currentThread().getId()); // Todo is that needed?
-        Class<?> superclass = clazz.getSuperclass();
-        ThreadHandler.enableThreadContext(currentThread().getId());
-        return superclass;
+        try {
+            return untracked(clazz::getSuperclass);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static Class<?>[] getInterfaces(Class<?> clazz)
             throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException {
-        ThreadHandler.disableThreadContext(currentThread().getId()); // Todo is that needed?
-        Class<?>[] interfaces = clazz.getInterfaces();
-        ThreadHandler.enableThreadContext(currentThread().getId());
-        return interfaces;
+        try {
+            return untracked(clazz::getInterfaces);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
@@ -318,28 +422,36 @@ public class Util {
     }
 
     /**
-     * Loads a class for a given name and disables the logging during the load.
-     * Currently it exits
-     * the program in case the class is not found.
+     * Loads a class by name (internal or binary name) with tracking disabled (see {@link
+     * #untracked}), through the thread's context class loader. A class that loader cannot see,
+     * e.g. one a library defines at run time in its own class loader (Vul4J 1: fastjson's
+     * generated deserializers), is looked up among the loaded classes; if no class or several
+     * classes of that name are loaded, the ClassNotFoundException is thrown (the caller stops
+     * tracking, see ErrorHandler.handleRuntimeError).
      *
      * @param className classname to be loaded
-     * @return the loaded class or null if class is not found
+     * @return the loaded class
      */
     public static Class<?> loadClassForName(String className)
             throws NoThreadContextException, ThreadAlreadyDisabledException, ThreadAlreadyEnabledException,
             ClassNotFoundException {
-        // ToDo Refactor...
-        ThreadHandler.disableThreadContext(currentThread().getId()); // Todo is that needed?
-
         String[] classNameParts = className.split("\\$\\$");
         classNameParts[0] = classNameParts[0].replace("/", ".");
         String classNameNormalized = String.join("$$", classNameParts);
 
-        Class<?> clazz = Class.forName(classNameNormalized, true, Thread.currentThread().getContextClassLoader());
-
-        ThreadHandler.enableThreadContext(currentThread().getId());
-
-        return clazz;
+        return untracked(() -> {
+            try {
+                return Class.forName(classNameNormalized, true, Thread.currentThread().getContextClassLoader());
+            } catch (ClassNotFoundException e) {
+                List<Class<?>> loaded = de.uzl.its.swat.instrument.Transformer.findLoadedClasses(classNameNormalized);
+                if (loaded.size() == 1) {
+                    return loaded.get(0);
+                }
+                ClassNotFoundException notFound = new ClassNotFoundException(classNameNormalized
+                        + " (not visible to the context class loader; loaded by " + loaded.size() + " class loaders)", e);
+                throw notFound;
+            }
+        });
     }
 
     /**
@@ -376,32 +488,31 @@ public class Util {
     }
 
     /**
-     * Temporary method used for validation
-     * 
-     * @param clazz
-     * @return
+     * Temporary method used for validation: the fields of a class and of its superclasses and
+     * (transitively) its interfaces, as {@link #getDeclaredFields} lists them.
      */
-    private static Set<Field> getAllFields(Class<?> clazz) {
-        Set<Field> fields = new LinkedHashSet<>();
+    private static Set<DeclaredField> getAllFields(Class<?> clazz)
+            throws ThreadAlreadyEnabledException, ThreadAlreadyDisabledException, NoThreadContextException {
+        Set<DeclaredField> fields = new LinkedHashSet<>();
         Class<?> current = clazz;
 
         List<Class<?>> ifaceList = new ArrayList<>();
         // Walk up the inheritance tree until we reach Object
         while (current != null && current != Object.class) {
-            Collections.addAll(fields, current.getDeclaredFields());
+            fields.addAll(getDeclaredFields(current));
             addAllInterfacesOfClass(current, ifaceList);
             current = current.getSuperclass();
         }
 
         for (Class<?> iface : ifaceList) {
-            Collections.addAll(fields, iface.getDeclaredFields());
+            fields.addAll(getDeclaredFields(iface));
         }
         return fields;
     }
 
     /**
      * Temporary method used for validation
-     * 
+     *
      * @param className
      * @param isStatic
      * @return
@@ -415,10 +526,9 @@ public class Util {
         } else {
             clazz = cls;
         }
-        Set<Field> fields = getAllFields(clazz);
         int count = 0;
-        for (Field field : fields) {
-            if (isStatic == Modifier.isStatic(field.getModifiers())) {
+        for (DeclaredField field : getAllFields(clazz)) {
+            if (isStatic == field.isStatic()) {
                 count++;
             }
         }

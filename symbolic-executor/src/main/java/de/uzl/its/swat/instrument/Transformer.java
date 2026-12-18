@@ -139,6 +139,24 @@ public abstract class Transformer implements ClassFileTransformer {
         return false;
     }
 
+    /**
+     * The loaded classes with the given binary name, one per defining class loader; empty outside
+     * the agent. For classes a library defines in its own class loader, which Class.forName through
+     * the context class loader cannot find (Util.loadClassForName).
+     */
+    public static List<Class<?>> findLoadedClasses(String binaryName) {
+        List<Class<?>> found = new ArrayList<>();
+        if (instrumentation == null) {
+            return found;
+        }
+        for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
+            if (binaryName.equals(clazz.getName()) && !found.contains(clazz)) {
+                found.add(clazz);
+            }
+        }
+        return found;
+    }
+
     public static void logMissedClasses(){
         // Retransform already loaded classes
         for (Class<?> loadedClass : instrumentation.getAllLoadedClasses()) {
