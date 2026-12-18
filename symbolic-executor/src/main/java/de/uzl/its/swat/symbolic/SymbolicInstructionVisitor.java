@@ -475,8 +475,13 @@ public class SymbolicInstructionVisitor implements IVisitor {
             BooleanFormula constraint = size.checkPositive();
             boolean result = size.concrete >= 0;
             symbolicTraceHandler.checkAndSetBranch(result, constraint, determineIid(inst.iid));
-            stack.pushOperand(ValueFactory.createObjectArrayValue(inst.type, size));
-            checkAndSetException(inst);
+            if (result) {
+                stack.pushOperand(ValueFactory.createObjectArrayValue(inst.type, size));
+                checkAndSetException(inst);
+            } else {
+                // NegativeArraySizeException, as for NEWARRAY
+                enforceException();
+            }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
@@ -4380,14 +4385,54 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 symbolicTraceHandler.checkAndSetBranch(result, constraint, determineIid(inst.iid), "#" + i);
                 dims[dims.length - i - 1] = i1;
             }
+            for (IntValue dim : dims) {
+                if (dim.concrete < 0) {
+                    // NegativeArraySizeException before anything is allocated (JVMS), as for NEWARRAY
+                    enforceException();
+                    return;
+                }
+            }
 
-            SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
-            ArrayArrayValue<?> arr = ArrayArrayValue.arrayMagic(context, inst.desc, dims);
+            int levels = 0;
+            while (levels < inst.desc.length() && inst.desc.charAt(levels) == '[') {
+                levels++;
+            }
+            String leaf = inst.desc.substring(levels);
+            Value<?, ?> arr;
+            if (dims.length == levels && (!leaf.startsWith("L") || leaf.equals("Ljava/lang/String;"))) {
+                SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
+                arr = ArrayArrayValue.arrayMagic(context, inst.desc, dims);
+            } else {
+                // Fewer dimensions than the type (new float[2][3][]) or object leaves other than
+                // String (new Object[2][3]), which ArrayArrayValue cannot hold: nested arrays of
+                // references, as ANEWARRAY makes them for each level, with null leaves.
+                arr = nestedObjectArray(inst.desc, dims, 0);
+            }
             stack.pushOperand(arr);
             checkAndSetException(inst);
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /**
+     * The array of type {@code desc} with the dimensions from {@code level} on, as nested
+     * ObjectArrayValues: each level's elements are the next level's arrays, the last allocated
+     * level's are null.
+     */
+    private ObjectArrayValue nestedObjectArray(String desc, IntValue[] dims, int level) throws Exception {
+        String elementDesc = desc.substring(1);
+        // Named as ANEWARRAY names its type: an internal name, or an array descriptor
+        String elementType = elementDesc.startsWith("L")
+                ? elementDesc.substring(1, elementDesc.length() - 1) : elementDesc;
+        ObjectArrayValue arr = ValueFactory.createObjectArrayValue(elementType, dims[level]);
+        SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
+        for (int i = 0; i < dims[level].concrete; i++) {
+            Value<?, ?> element = level + 1 < dims.length
+                    ? nestedObjectArray(elementDesc, dims, level + 1) : ValueFactory.createNULLValue();
+            arr.storeElement(new IntValue(context, i), element);
+        }
+        return arr;
     }
 
     /**

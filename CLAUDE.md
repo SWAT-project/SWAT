@@ -485,6 +485,12 @@ cfg-extraction (see loop facts above).
   loss. The Method's shadow is dropped at `UNPACK_INVOKE_PARAMETER`, and the callee's frame is
   marked reflective: its end pushes Method.invoke's result (null for void, a box for a
   primitive). `ReflectionUnpackAgentSpec`.
+- **Array allocation** (Vul4J 13): `MULTIANEWARRAY` and `ANEWARRAY` with a negative dimension
+  record the dimension branches and throw (`enforceException`), as `NEWARRAY` does; nothing is
+  allocated. A `MULTIANEWARRAY` with fewer dimensions than its type (`new float[2][3][]`) or with
+  object leaves other than String (`new Object[2][3]`) builds nested `ObjectArrayValue`s (as
+  `ANEWARRAY` makes each level) with null leaves; full primitive and String arrays stay
+  `ArrayArrayValue`s. No context loss: these are modelled. `MultiArrayAgentSpec`.
 - **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
   ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
   (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with
