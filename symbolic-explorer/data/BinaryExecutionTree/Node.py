@@ -59,7 +59,8 @@ class Node:
     merged_conditional: bool = False  # ... only if the loop's other effects are irrelevant (see dfs)
     user_fact: str | None = None  # a hand-written irrelevance fact covers it: not a decision
     # Whether some trace threw an exception the SA graph does not model right before this node
-    # (an UNMODELLED_EXCEPTION marker, which is not a node of its own, see Tree.structural).
+    # (an UNMODELLED_EXCEPTION marker, which is not a node of its own, see Tree.structural), or
+    # ran a method the executor left uninstrumented (an UNTRACKED_CODE marker, handled the same).
     unmodelled_exception: bool = False
     # Set by dfs (see there): whether the last walk took this branch for no decision (sliced or
     # merged), whether a sliced branch turned out relevant for good, and the candidate identity

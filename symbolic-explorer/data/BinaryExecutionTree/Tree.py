@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any, Optional, Union
 from data.trace.Branch import Branch, Position, PositionedState
-from data.trace.Special import Special, UNMODELLED_EXCEPTION
+from data.trace.Special import Special, UNMODELLED_EXCEPTION, WALK_LOST_MARKERS
 from data.BinaryExecutionTree.Leaf import Leaf
 from data.BinaryExecutionTree.Node import Ident, Node
 from data.trace.Input import Input
@@ -167,16 +167,17 @@ class Tree:
     def structural(trace: list[Branch | Special]) -> list[tuple[Branch | Special, bool]]:
         """
         The elements of a trace that are levels of the tree, each with whether an
-        UNMODELLED_EXCEPTION marker came right before it.
+        UNMODELLED_EXCEPTION or UNTRACKED_CODE marker came right before it.
 
-        The marker is only in the trace of a run that throws, so it cannot be a level of its own:
-        a run that does not throw has some other element at that depth. It is kept on the node
-        after it instead, for the SA walk (see dfs).
+        The marker is only in the trace of a run that throws (or enters a method the executor
+        left uninstrumented), so it cannot be a level of its own: another run has some other
+        element at that depth. It is kept on the node after it instead, for the SA walk (see dfs),
+        which is lost there.
         """
         elements = []
         marked = False
         for element in trace:
-            if getattr(element, 'inst', None) == UNMODELLED_EXCEPTION:
+            if getattr(element, 'inst', None) in WALK_LOST_MARKERS:
                 marked = True
                 continue
             elements.append((element, marked))

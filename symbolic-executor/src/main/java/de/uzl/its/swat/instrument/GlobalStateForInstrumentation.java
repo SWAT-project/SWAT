@@ -84,6 +84,24 @@ public class GlobalStateForInstrumentation {
         }
     }
 
+    /**
+     * Forgets what instrumenting the class {@code cid} registered (instruction ids, branch keys,
+     * user facts, loop facts, summary plans, coverage), so that it can be instrumented again: the
+     * iids are deterministic per class and method, and the duplicate check would refuse them.
+     * Used when a method is too large once instrumented (see InstructionTransformer).
+     *
+     * @param cid the class's index
+     * @param owner its internal name
+     */
+    public synchronized void forgetClass(long cid, String owner) {
+        seenInstructionIds.removeIf(id -> extractCid(id) == cid);
+        BranchKeys.forgetClass(cid);
+        de.uzl.its.swat.facts.UserFacts.forgetClass(cid);
+        de.uzl.its.swat.symbolic.summary.SummaryProbes.forgetClass(cid);
+        de.uzl.its.swat.symbolic.loopstate.LoopHeadProbes.forgetOwner(owner);
+        de.uzl.its.swat.coverage.BranchCoverage.getTotalBranches().removeIf(id -> extractCid(id) == cid);
+    }
+
     public long incAndGetInvokeId() {
         invokeId++;
         return invokeId;

@@ -31,6 +31,11 @@ public final class SummaryProbes {
         plans.put(iid, plan);
     }
 
+    /** Forgets the plans of a class's jumps (see GlobalStateForInstrumentation.forgetClass). */
+    public static void forgetClass(long cid) {
+        plans.keySet().removeIf(iid -> de.uzl.its.swat.instrument.GlobalStateForInstrumentation.extractCid(iid) == cid);
+    }
+
     /** The plan of the jump with this (instrumentation) iid, or null. */
     public static Plan planAt(long iid) {
         return plans.get(iid);

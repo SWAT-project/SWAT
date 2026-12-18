@@ -12,6 +12,7 @@ import de.uzl.its.swat.common.exceptions.SWATException;
 import de.uzl.its.swat.config.Config;
 import de.uzl.its.swat.coverage.CoverageType;
 import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
+import de.uzl.its.swat.instrument.instruction.UntrackedMethodAdapter;
 import de.uzl.its.swat.metadata.ClassDepot;
 import de.uzl.its.swat.metadata.ClassDepotRuntime;
 import de.uzl.its.swat.symbolic.SymbolicInstructionVisitor;
@@ -54,7 +55,10 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
     private final Set<Long> unwrappedInitInvokeIds = new HashSet<>();
     /** Set by the probe the instrumentation places before such a constructor call. */
     private boolean nextInvokeIsUnwrappedInit = false;
-    /** The value of that probe (see InstructionMethodAdapter.visitMethodInsn). */
+    /**
+     * The value of that probe (see InstructionMethodAdapter.visitMethodInsn). 422 is the entry
+     * probe of an untracked method (UntrackedMethodAdapter.UNTRACKED_METHOD_PROBE).
+     */
     private static final int UNWRAPPED_INIT_PROBE = 420;
 
     /**
@@ -290,7 +294,10 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                 }
 
                 if ((actualClassNameIsExpectedClassName && actualMethodNameIsExpectedMethodName) || isInitialFrame) {
-                    if (isInUnknownSpace) {
+                    // An untracked frame is left only at its own end (handleInvokeStack): frames
+                    // match by class and bare method name, so an overload or a recursive call
+                    // from the untracked method would otherwise run as if it were the frame.
+                    if (isInUnknownSpace && !visitor.getStack().getActiveFrame().isUntracked()) {
                         logger.info("Leaving unknown space.");
                         isInUnknownSpace = false;
                     }
@@ -341,6 +348,10 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                             throw new SWATException("Injected failure (debug.failInMethod) in " + actualMethodIdentifier);
                         }
                         currentInstruction.accept(visitor);
+                        if (currentInstruction instanceof SPECIAL special
+                                && special.i == UntrackedMethodAdapter.UNTRACKED_METHOD_PROBE) {
+                            enterUntrackedMethod(id, visitor, special, actualMethodIdentifier, logger);
+                        }
                     } catch (Exception e) {
                         new ErrorHandler().handleRuntimeError("Error visiting Instruction " + currentInstruction, e);
                     }
@@ -525,6 +536,38 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
             // Not resolvable here: do not adopt.
         }
         return false;
+    }
+
+    /**
+     * The entry probe of a method left uninstrumented (too large once instrumented, see
+     * UntrackedMethodAdapter) ran in the active frame: whatever the method reads, writes or
+     * branches on is unknown to the shadow state, so this is a symbolic context loss. The frame is
+     * marked untracked and everything is skipped (unknown space) until its own end, its
+     * INVOKEMETHOD_END, INVOKEMETHOD_EXCEPTION or INVOKECLINIT_END (handleInvokeStack). The active
+     * frame is normally the method's own (pushed by the call, or by CLINIT); if not (the method
+     * was entered from library code, a lambda or the initial frame), the frame it runs in is
+     * marked, which skips at least as much. Outside a static initializer the trace gets the
+     * UNTRACKED_CODE marker, where the explorer's walk is lost (a static initializer is masked
+     * in the walk anyway).
+     */
+    private void enterUntrackedMethod(long threadId, SymbolicInstructionVisitor visitor, SPECIAL probe,
+            String methodIdentifier, Logger logger) throws Exception {
+        Frame frame = visitor.getStack().getActiveFrame();
+        logger.warn("Untracked method {} runs in frame {}:{}: recording symbolic context loss", methodIdentifier,
+                frame.getClassName(), frame.getMethodName());
+        frame.markUntracked();
+        isInUnknownSpace = true;
+        ThreadHandler.getSymbolicTraceHandler(threadId).recordSymbolicContextLoss();
+        String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
+        String name = parts.length == 3 ? parts[1] : methodIdentifier;
+        InvocationEntry entry = new InvocationEntry(parts.length == 3 ? parts[0] : frame.getClassName(), name,
+                parts.length == 3 ? parts[2] : "", true, -1, true);
+        // Listed with the trace's missing invocations, flagged as context loss (TestcaseStats)
+        ThreadHandler.recordMissingInvocation(threadId, entry);
+        ThreadHandler.recordContextLossInvocation(threadId, entry);
+        if (!name.equals("<clinit>")) {
+            visitor.recordUntrackedCode(probe.iid);
+        }
     }
 
     private void recordUnknownSpaceContextLoss(long threadId, String expectedClassFull, String expectedMethodName,

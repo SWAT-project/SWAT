@@ -535,7 +535,7 @@ class SVCompDriver:
         """
         target = self.state.branch_to_explore
         assert target is not None, "check_divergence without a branch to explore"
-        # The tree has one level per trace element (but for UNMODELLED_EXCEPTION markers, see
+        # The tree has one level per trace element (but for the UNMODELLED_EXCEPTION and UNTRACKED_CODE markers, see
         # Tree.structural), so the target is at its depth in the trace.
         # Matching by id alone would be wrong: ids repeat within a trace (all keys of a
         # LOOKUPSWITCH share one, TABLESWITCH case numbers wrap at 16, loops, recursion).

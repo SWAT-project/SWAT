@@ -109,6 +109,19 @@ public class SymbolicInstructionVisitor implements IVisitor {
      */
     public static final String UNMODELLED_EXCEPTION = "UNMODELLED_EXCEPTION";
 
+    /**
+     * Marks, in the trace, that a method SWAT left uninstrumented runs (too large once
+     * instrumented, see UntrackedMethodAdapter): its branches are not in the trace, so the
+     * explorer's walk of the graph is lost there, as after an {@link #UNMODELLED_EXCEPTION}, and
+     * finds its place again by key.
+     */
+    public static final String UNTRACKED_CODE = "UNTRACKED_CODE";
+
+    /** Records the {@link #UNTRACKED_CODE} marker at the entry probe {@code iid}. */
+    public void recordUntrackedCode(long iid) {
+        symbolicTraceHandler.addSpecialElement(determineIid(iid), UNTRACKED_CODE);
+    }
+
     /** A frame of an uninstrumented (library) method, not one of SWAT's own helpers. */
     private static boolean isLibraryFrame(Frame frame) {
         String cname = frame.getClassName();
@@ -3977,11 +3990,12 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 return;
             }
             Frame callee = stack.popFrame();
-            if (isLibraryFrame(callee)) {
+            if (isLibraryFrame(callee) || callee.isUntracked()) {
                 // The exception comes out of library code that ran application code first (a
                 // callback): the graph has the call as a plain library call, so it cannot say
                 // where this goes. (One thrown before any application code ran is recorded at the
-                // call, see recordThrowingCall.)
+                // call, see recordThrowingCall.) Likewise out of an untracked method, whose
+                // branches the trace does not have.
                 recordUnmodelledException(inst.iid);
             }
             stack.pushOperand(

@@ -46,6 +46,10 @@ public abstract class Transformer implements ClassFileTransformer {
                     RewriteTransformer.PREPARED.get(), RewriteTransformer.REWRITTEN.get());
             GlobalLogger.getSymbolicExecutionLogger().info("[LOOP FACTS] {}",
                     de.uzl.its.swat.instrument.loopfacts.LoopFactsSource.stats());
+            if (!Transformer.untrackedMethods.isEmpty()) {
+                GlobalLogger.getSymbolicExecutionLogger().warn("[UNTRACKED] Methods left uninstrumented (too large;"
+                        + " '*' = the whole class): {}", Transformer.untrackedMethods);
+            }
             LoggerContext lc = (LoggerContext) LoggerFactory.getILoggerFactory();
             // this will flush and close all appenders (including your buffered FileAppender)
             lc.stop();
@@ -55,6 +59,13 @@ public abstract class Transformer implements ClassFileTransformer {
     @Getter
     private static final HashMap<String, ArrayList<InternalTransformerType>> instrumentedClasses =
             new HashMap<>();
+
+    /** Methods left uninstrumented because they are too large once instrumented (class.name+desc). */
+    private static final List<String> untrackedMethods = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    public static void addUntrackedMethod(String cname, String method) {
+        untrackedMethods.add(Util.formatClassName(cname) + "." + method);
+    }
 
     private static Instrumentation instrumentation;
     private static final Config config = Config.instance();

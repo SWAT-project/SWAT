@@ -18,7 +18,7 @@ from data.BinaryExecutionTree.Tree import Tree
 from data.BinaryExecutionTree.Node import Node
 from data.BinaryExecutionTree.Leaf import Leaf
 from data.trace.Branch import Branch
-from data.trace.Special import Special, UNMODELLED_EXCEPTION
+from data.trace.Special import Special, UNMODELLED_EXCEPTION, UNTRACKED_CODE
 from strategy.DFS import dfs
 
 # Longer than any recursion limit the interpreter would allow on a thread's C stack.
@@ -163,6 +163,27 @@ class UnmodelledExceptionTest(unittest.TestCase):
     def test_structural_drops_markers_for_the_divergence_check(self):
         trace = [b(1, True), s(5), s(5, UNMODELLED_EXCEPTION), b(9, True)]
         self.assertEqual([(e.id, m) for e, m in Tree.structural(trace)], [(1, False), (5, False), (9, True)])
+
+
+class UntrackedCodeTest(unittest.TestCase):
+    """The executor's marker for a method it left uninstrumented (too large once instrumented) is
+    handled like UNMODELLED_EXCEPTION: only in the traces that enter the method, no level of its
+    own, kept on the next node so that the SA walk is lost there (and resyncs by key)."""
+
+    def test_marker_is_not_a_level_and_marks_the_next_node(self):
+        tree = Tree(0)
+        # A run that does not call the untracked method, then one that does.
+        self.assertTrue(tree.add([b(1, False), b(9, True)], [], []))
+        self.assertTrue(tree.add([b(1, True), s(5, UNTRACKED_CODE), b(9, True)], [], []))
+        self.assertEqual(tree.execution_errors, [])
+        node = tree.root.branched
+        self.assertEqual((node.id, node.unmodelled_exception), (9, True))
+        self.assertFalse(tree.root.unmodelled_exception)
+        self.assertFalse(tree.root.skipped.unmodelled_exception)
+
+    def test_structural_drops_the_marker(self):
+        trace = [b(1, True), s(5, UNTRACKED_CODE), s(6), b(9, True)]
+        self.assertEqual([(e.id, m) for e, m in Tree.structural(trace)], [(1, False), (6, True), (9, False)])
 
 
 class DeepTreeTest(unittest.TestCase):

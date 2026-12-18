@@ -19,6 +19,9 @@ import de.uzl.its.swat.config.Config;
  *       processor, an intrinsic or a helper) and {@code exitOnError} is off. The shadow state can
  *       no longer be trusted, and the failure is not rethrown into the target (see
  *       {@link ErrorHandler#handleRuntimeError}). With {@code exitOnError} on, SWAT halts instead.
+ *       Also set, whatever {@code exitOnError} says, when a class has to run uninstrumented: a
+ *       method too large even with only an entry probe, or an instrumentation failure that
+ *       {@code exitOnError=false} lets pass (see InstructionTransformer).
  * </ul>
  *
  * The overflow fields are written without any call, so that they can be set on an exhausted

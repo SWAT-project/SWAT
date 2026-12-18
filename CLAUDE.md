@@ -72,7 +72,7 @@ harness comparison (steps 3-5), not only the unit tests.
    ./scripts/svcomp test run ... --categories no-runtime-exception.prp                 # if it can matter
    ```
    swat-benchmarks includes the soundness suites (`sa-soundness`, `relevance-soundness`,
-   `loop-summary-soundness`); for a quick first check run just those with `--suite <name>`.
+   `loop-summary-soundness`, `untracked-soundness`); for a quick first check run just those with `--suite <name>`.
 5. **Compare task by task:** `./scripts/svcomp analyze compare <new results.json> <baseline
    results.json>` (files under `runs/run_<timestamp>/results/`). **Zero new false SAFE**
    (`violation -> safe`) is a hard requirement; explain every changed verdict (a known flaky task,
@@ -138,6 +138,10 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   interesting. When one actually happens, the executor records an `UNMODELLED_EXCEPTION` marker,
   which `Tree.structural` keeps as `Node.unmodelled_exception` on the next node; the walk is lost
   there until it resyncs.
+- **Untracked methods** (too large once instrumented, see "Untracked methods" below): the
+  executor records an `UNTRACKED_CODE` marker when one is entered (not for a `<clinit>`, which is
+  masked anyway); `Tree.structural` treats it like `UNMODELLED_EXCEPTION`, so the walk is lost at
+  the next node instead of pairing the caller's next branch with one inside the method.
 - **Guards that cannot raise:** a phantom guard the extractor marks `cannotRaise` (the property
   pre-check proves its implicit exception cannot happen, cfg-extraction `RaiseSites`) gets a dead
   node as its exception side in `SAGraph.load_json_graph`, so that side is never interesting.
@@ -243,6 +247,10 @@ so that the static analysis and the executor see the same code.
   byte-identical. SootUp inlines the same way, so the graph has the same code (FORMAT_VERSION 5).
   The extractor's branch keys read the class file itself: on an unprepared JSR class (TargetDriver)
   keys on subroutine lines are unchecked (`*`), not desynced, until its `readEvents` inlines too.
+- **Too large:** a rewrite step whose output has a method over 64 KB still fails (halt, or with
+  `exitOnError=false` the class runs without the rewrites); the steps add a few bytes per method,
+  so only a method already at the limit can hit this. The instrumentation's own blow-up is handled
+  per method ("Untracked methods" below).
 - **Marker:** a prepared class carries an invisible class annotation `Lde/uzl/its/swat/Prepared;`
   with `version` (`Rewrites.FORMAT_VERSION`) and `config` (`Rewrites.configHash()`: transformer
   type, include/exclude packages, `useStringInterning`). The agent passes a matching class on
@@ -461,6 +469,22 @@ cfg-extraction (see loop facts above).
   message, then a count). Agent specs with `exitOnError=false` assert `!trace.internalError`; the
   test hook `-Ddebug.failInMethod=<name>` makes every instruction of a method fail
   (`ErrorIsolationAgentSpec`).
+- **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
+  ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
+  (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with
+  that method left as it is but for an entry probe (`UntrackedMethodAdapter`: `SPECIAL 0`,
+  `SPECIAL 422`; a `<clinit>` keeps its `CLINIT`/`INVOKECLINIT_END` bracket), once per method, with
+  the same cid (`GlobalStateForInstrumentation.forgetClass` drops the first attempt's ids, keys,
+  facts, loop and summary registrations). At run time the probe records symbolic context loss and
+  the method as a context-loss invocation, marks its frame untracked and skips everything (unknown
+  space) until that frame's own end: a same-named overload or recursive call does not end it. An
+  exception out of it is an `UNMODELLED_EXCEPTION`. A violation is still concrete (asserts and
+  rewrites are in the bytes). If not even the probe fits, or the constant pool overflows, the
+  class runs uninstrumented and tracking stops (`TrackingGuard.stop`), as for any instrumentation
+  error let pass by `exitOnError=false`. An entry method too large only once wrapped
+  (`SymbolicWrapperTransformer`) halts, or stops tracking. The agent logs `[UNTRACKED]` per method
+  and lists them at shutdown. Tests: `UntrackedMethodSpec`, `UntrackedMethodAgentSpec`,
+  swat-benchmarks `untracked-soundness` (no task may come out SAFE).
 
 Tests for the walk are under "Build and test" at the top. `dfs` only descends into real
 `data.BinaryExecutionTree.Node` instances. In tests, build them with `Node.__new__(Node)` and set
@@ -615,7 +639,8 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   as its code in both. Change all of them together. Solved Strings are read from Z3 by code point
   (`SolverHandler.encode_value`); `as_string()` output is ambiguous.
 - **Soundness flags that downgrade SAFE to UNKNOWN:** symbolic context loss is also recorded when
-  instrumented code runs untracked ("unknown space", e.g. a callback from library code) or a
+  instrumented code runs untracked ("unknown space", e.g. a callback from library code), a method
+  left uninstrumented (too large) runs, or a
   symbolic value is stored into an untracked primitive array (the store is dropped), and
   precision loss when an object array or an untracked array is indexed symbolically (both only
   track the concrete element).

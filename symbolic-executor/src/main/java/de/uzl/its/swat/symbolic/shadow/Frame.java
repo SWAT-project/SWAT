@@ -48,6 +48,18 @@ public class Frame {
     }
 
     /**
+     * Whether code runs in this frame that SWAT does not track: a method left uninstrumented
+     * because it is too large once instrumented (see UntrackedMethodAdapter). The instruction
+     * processor skips everything until the frame's own end (see SymbolicInstructionProcessor).
+     */
+    @Getter
+    private boolean untracked = false;
+
+    public void markUntracked() {
+        untracked = true;
+    }
+
+    /**
      * The last call this frame made through a call site with loop facts (see LoopStateMatcher):
      * the site, the iid of its INVOKE and the values of the locals live after it, or null. Only
      * meaningful while the frame above this one was pushed by that INVOKE.
