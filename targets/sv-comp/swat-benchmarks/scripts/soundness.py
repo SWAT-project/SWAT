@@ -2096,6 +2096,35 @@ AB        input = a;
 """
 
 
+@task('callback-inherited-open')
+def _():
+    """IMPORT
+// Res.getBundle names Main$Res but runs ResourceBundle.getBundle, which loads the class named by
+// a computed string and creates it: the analysis must check the code that runs, not the class
+// the call names, and give up (open). Res is never created by the program itself.
+public class Main {
+    static int input;
+
+    public static class Res extends java.util.ListResourceBundle {
+        protected Object[][] getContents() {
+            if (@HIT(input)@) assert false;
+            return new Object[][] {{"k", "v"}};
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            String n = new StringBuilder("Main").append('$').append("Res").toString();
+            Res r = (Res) Res.getBundle(n);
+            r.getString("k");
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
 @task('methodref-virtual-callback')
 def _():
     """import java.util.ArrayList;

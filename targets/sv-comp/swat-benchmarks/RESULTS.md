@@ -1433,6 +1433,17 @@ open on 5 (12: missing classes, `Class.forName`, `Class` reflection); 7 securibe
 never call `getWriter()` (Basic19/20/21/24, Pred1, Sanitizers3/5) lose their 23 library-call
 points, as the PrintWriter mock is never created; no `new AssertionError` point is lost.
 
+**Bug (false SAFE, SA only), found in review, fixed in cfg-extraction `9b95606`.** The analysis
+opened on a call only by the class the call names. `Res.getBundle(n)` with `Res extends
+ListResourceBundle` names `Main$Res` and runs `ResourceBundle.getBundle`, which creates `Res` by a
+computed name and calls back into `getContents`: the analysis stayed closed, dropped the callback,
+and the path was pruned (reviewer's run `run_20261218_035217`: violation -> safe). Now a call is
+checked by the code it may run (the superclass chain from the first library class, so a subclass
+of an open class is open). New pair `callback-inherited-open`. Runs (same settings):
+sa-soundness `run_20261218_040924` vs `run_20261217_212022` and relevance-soundness
+`run_20261218_041102` vs `run_20261217_212143`: no change but the new pair (both UNKNOWN), no false
+SAFE. Sweep vs `b8187bb`, original and prepared classes: identical graphs and RTA states.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
