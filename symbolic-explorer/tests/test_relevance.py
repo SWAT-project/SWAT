@@ -288,6 +288,62 @@ class RelevanceTest(unittest.TestCase):
         self.assertEqual(irrelevant(g.load()), set())
 
 
+def window(body_dataflow=(), throws=False):
+    """
+    A PARAMETER window with no target of its own (the oracle is in its caller):
+
+        drive(x) { if (x > 10) <body> else r = 0; dead = 1; return r; }    // b, s, z, d, rt
+
+    `body_dataflow` are the facts of the then-side s (default: r = 42); with `throws`, s throws an
+    IllegalStateException that drive does not catch.
+    """
+    g = FactGraph()
+    g.at('e', method='drive', dataflow=[(['l:r'], [])])
+    g.at('b', method='drive', control=['p:0'])
+    g.at('s', method='drive', dataflow=list(body_dataflow) or [(['l:r'], [])])
+    g.at('z', method='drive', dataflow=[(['l:r'], [])])
+    g.at('d', method='drive', control=['p:1'])
+    g.at('dd', method='drive', dataflow=[(['l:dead'], [])])
+    g.at('rt', method='drive', exit=True, dataflow=[(['ret'], ['l:r'])])
+    g.edge('e', 'b').branch('b', 'z', 's').edge('z', 'd')
+    if throws:
+        g.at('u', method='drive', chain=ISE_CHAIN)
+        g.edge('s', 'u', 'THROW')
+    else:
+        g.edge('s', 'd')
+    g.branch('d', 'rt', 'dd').edge('dd', 'rt')
+    return g
+
+
+class OpenEntryTest(unittest.TestCase):
+    """An entry whose caller the graph does not show may have its oracle there (GraphIndex.open_entry)."""
+
+    def test_the_result_decides_in_the_caller(self):
+        self.assertEqual(irrelevant(window().load()), {'b', 'd'})
+        self.assertEqual(irrelevant(window().load(open_entry=True)), {'d'})
+
+    def test_state_left_behind_decides_in_the_caller(self):
+        g = window([(['f:f:int'], [])])
+        self.assertEqual(irrelevant(g.load()), {'b', 'd'})
+        self.assertEqual(irrelevant(g.load(open_entry=True)), {'d'})
+
+    def test_an_exception_the_caller_may_catch_decides_there(self):
+        g = window(throws=True)
+        self.assertEqual(irrelevant(g.load()), {'b', 'd'})
+        self.assertEqual(irrelevant(g.load(open_entry=True)), {'d'})
+
+    def test_open_entry_from_the_entry_method(self):
+        seen = []
+
+        def is_open(method):
+            seen.append(method)
+            return True
+        g = window().load(open_entry=is_open)
+        self.assertEqual(seen, ['drive'])
+        self.assertTrue(g.entry_node.graph_index.open_entry)
+        self.assertEqual(irrelevant(g), {'d'})
+
+
 def _rel(g):
     """The relevant locations of `g`."""
     from data.StaticAnalysisGraph.Relevance import Relevance

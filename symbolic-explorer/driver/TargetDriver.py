@@ -1,4 +1,6 @@
+import glob
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -9,13 +11,18 @@ from enum import Enum
 
 from data.Database import Database
 from driver.SymbolicStorage import SymbolicStorage, DataTypes
-from driver.SVCompDriver import escape_java_string, INCOMPLETE_SEARCH_ERRORS
+from driver.SVCompDriver import escape_java_string, INCOMPLETE_SEARCH_ERRORS, DIVERGENCE_RETRIES
 from data.StaticAnalysisGraph.SAGraph import SAGraph
+from data.BinaryExecutionTree.Tree import Tree
+from strategy import DFS
+from svcomp.StaticPreAnalysis import EXTRACTOR_JAR
 
 import log
 logger = log.get_logger()
-from solver.SolverHandler import SATResult
+from solver.SolverHandler import SATResult, Z3Handler
 from strategy.StrategyService import StrategyService
+from strategy.SolverEscalation import RlimitEscalation, DeadlineInterrupt
+from solver.ConstraintCache import get_constraint_cache
 
 
 class ExecutionStatus(Enum):
@@ -51,6 +58,47 @@ class State:
         self.verdict = Verdict.UNKNOWN
 
 
+# Wall-clock limit of a query without an rlimit (--solver-timeout), in seconds
+DEFAULT_SOLVER_TIMEOUT_S = 60
+
+# A plain Java identifier: a PARAMETER pattern's method part that names one method, not a regex
+JAVA_IDENTIFIER = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
+PARAMETER_PATTERN_KEY = 'instrumentation.parameter.symbolicPattern'
+TRANSFORMER_KEY = 'instrumentation.transformer'
+
+# --jdk17-compat: the --add-opens @argfile, and the JAXB jars (./gradlew :symbolic-executor:copyJdk17CompatJars)
+JDK17_COMPAT_ARGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jdk17-compat.args')
+JDK17_COMPAT_JAR_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                                    'symbolic-executor', 'lib', 'jdk17-compat'))
+
+
+def jdk17_compat_jars() -> list[str]:
+    """The JAXB jars --jdk17-compat appends to the target's classpath. Missing ones are an error:
+    java ignores missing -cp entries, so a run without them would only fail inside the target."""
+    jars = sorted(glob.glob(os.path.join(JDK17_COMPAT_JAR_DIR, '*.jar')))
+    if not jars:
+        raise FileNotFoundError(f'--jdk17-compat: no JAXB jars in {JDK17_COMPAT_JAR_DIR}; '
+                                f'run ./gradlew :symbolic-executor:copyJdk17CompatJars')
+    return jars
+
+
+def read_properties(path: str | None) -> dict[str, str]:
+    """The key/value lines of an executor config file (java.util.Properties syntax, without line
+    continuations and escapes); empty if there is none."""
+    props: dict[str, str] = {}
+    if not path or not os.path.isfile(path):
+        return props
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            line = line.strip()
+            if not line or line[0] in '#!':
+                continue
+            match = re.match(r'([^=:\s]+)\s*[=:\s]\s*(.*)', line)
+            if match:
+                props[match.group(1)] = match.group(2).strip()
+    return props
+
+
 class TargetDriver:
     def __init__(self, args):
         self.state = State()
@@ -61,6 +109,36 @@ class TargetDriver:
         self.sa_graph = SAGraph() # static analysis graph
         self.exhausted = False  # every symbolic branch was tried and found UNSAT
         self.start_time = time.perf_counter()
+        # Divergence (see check_divergence): the branch the next run's solution was solved for, as
+        # (the tree's node, whether its branched side is the open one, the solution, whether the
+        # solution came from a sliced query)
+        self.pending_target: tuple[object, bool, dict, bool] | None = None
+        # Every branch side a solution was taken for, as (node, branched side). DFS never offers a
+        # solved branch again, so a side no run reached would stay unexplored for good: SAFE needs
+        # each of them reached (see final_verdict).
+        self.solved_sides: list[tuple[object, bool]] = []
+        # The solutions of each branch (by gid) whose runs did not reach it
+        self.failed_solutions: dict[int, list[dict]] = {}
+        self.divergence_retries = getattr(args, 'divergence_retries', DIVERGENCE_RETRIES)
+        # Per-branch solver resource limits (--solver-rlimit; none by default)
+        self.escalation = RlimitEscalation(getattr(args, 'solver_rlimit', 0))
+        # Module-wide switches, as SVCompDriver sets them
+        self.slicing = not getattr(args, 'no_sa_slicing', False)
+        DFS.SLICING = self.slicing
+        Tree.LOOP_STATE_MATCHING = not getattr(args, 'no_loop_state_matching', False)
+        # JDK 17 compatibility (--jdk17-compat): the verdict holds for the JVM configuration it makes
+        self.jdk17_compat = bool(getattr(args, 'jdk17_compat', False))
+        self.compat_jars = jdk17_compat_jars() if self.jdk17_compat else []
+        if self.jdk17_compat:
+            with open(JDK17_COMPAT_ARGS, encoding='utf-8') as f:
+                opens = sum(1 for line in f if line.strip().startswith('--add-opens'))
+            logger.info(f'[EXPLORER] JDK 17 compatibility: {opens} --add-opens from {JDK17_COMPAT_ARGS}, '
+                        f'JAXB: {", ".join(os.path.basename(j) for j in self.compat_jars)}')
+
+    def classpath(self) -> list[str]:
+        """--classpath, followed by the JAXB jars with --jdk17-compat: last, so a target's own JAXB wins."""
+        classpath = list(self.args.classpath or [])
+        return classpath + self.compat_jars if classpath else classpath
 
     def build_command(self) -> list[str]:
         """Builds the Java command list with given parameters."""
@@ -75,16 +153,22 @@ class TargetDriver:
             '-Dsolver.mode=HTTP',
             '-Dagent.logging.level=DEBUG',
             '-ea',  # Enable assertions
+            # Before --jvm-args, so the user's options still come last
+            *([f'@{JDK17_COMPAT_ARGS}'] if self.jdk17_compat else []),
             *shlex.split(self.args.jvm_args),
         ]
 
         # Add target
         if self.args.target.endswith('.jar'):
+            if self.jdk17_compat:
+                logger.warning('[EXPLORER] --jdk17-compat: java ignores -cp for a jar target, so JAXB is not added '
+                               '(the --add-opens still apply)')
             cmd.extend(['-jar', self.args.target])
         else:
             # Assume target is a class name with classpath provided
-            if self.args.classpath:
-                cmd.extend(['-cp', ':'.join(self.args.classpath), self.args.target])
+            classpath = self.classpath()
+            if classpath:
+                cmd.extend(['-cp', ':'.join(classpath), self.args.target])
             else:
                 logger.error('[EXPLORE] No classpath provided for class target')
                 cmd.extend([self.args.target])
@@ -207,35 +291,24 @@ class TargetDriver:
         possible_branches = StrategyService.select_branch(endpoint_id=self.endpoint_id, sa_node=self.sa_graph.entry_node,
                                                          rank_by_distance=self.args.sa_rank_distance,
                                                          search_order=self.args.search_order)
-        # possible_branches = possible_branches[::-1]  # Reverse the order to prioritize deeper branches
         logger.info(f'[EXPLORER] Found {len(possible_branches)} possible branches')
-        gave_up = False
-        for branch in possible_branches:
-            if not StrategyService.is_symbolic_branch(branch):
-                continue
-            if self.out_of_time():
-                gave_up = True
-                break
+        candidates = [b for b in possible_branches if StrategyService.is_symbolic_branch(b)]
+        branch, sol, gave_up = self.escalation.solve_candidates(candidates, self._solve_one, stop=self.out_of_time)
 
-            sat, sol = StrategyService.solve_branch(branch)
+        if branch is not None:
+            sol_viz = {key: val.get('plain_value', val.get('encoded_value'))
+                      for key, val in sol.items()}
+            logger.info(f'[EXPLORER] Solved branch {branch.id}')
+            logger.info(f'[EXPLORER] Solution: {sol_viz}')
 
-            if self.branch_log is None:
-                self.branch_log = open("branches.log", "w")
-            branch_id = branch.id & 0xFFFFFFFFFFFFFFFF
-            print(f"Branch 0x{branch_id:016x} ({branch_id}) {sat}", flush=True, file=self.branch_log)
-
-            if sat == SATResult.SAT:
-                sol_viz = {key: val.get('plain_value', val.get('encoded_value'))
-                          for key, val in sol.items()}
-                logger.info(f'[EXPLORER] Solved branch {branch.id}')
-                logger.info(f'[EXPLORER] Solution: {sol_viz}')
-
-                # Register the solution in symbolic storage
-                self.sym_storage.register_inputs(branch.inputs)
-                self.sym_storage.store_solution(sol)
-                return Action.SYMBOLICNEXT
-            if sat != SATResult.UNSAT:
-                gave_up = True
+            # The branch is the tree's own node: it gets its other side once a run reaches it
+            side = branch.branched is None
+            self.pending_target = (branch, side, sol, bool(getattr(branch, 'sliced_query', False)))
+            self.solved_sides.append((branch, side))
+            # Register the solution in symbolic storage
+            self.sym_storage.register_inputs(branch.inputs)
+            self.sym_storage.store_solution(sol)
+            return Action.SYMBOLICNEXT
 
         if gave_up:
             logger.info(f'[EXPLORER] No solution found, but the solver gave up on some branch or time ran out')
@@ -243,6 +316,50 @@ class TargetDriver:
             logger.info(f'[EXPLORER] No symbolic branch found or UNSAT')
             self.exhausted = True
         return Action.REPORTVERDICT
+
+    def deadline(self) -> float | None:
+        """When --time-limit ends (time.perf_counter()), or None without one."""
+        return self.start_time + self.args.time_limit if self.args.time_limit else None
+
+    def solver_timeout_ms(self) -> int | None:
+        """The wall-clock limit of a query without an rlimit: --solver-timeout (0: none), at most
+        the time left before --time-limit."""
+        timeout_s = getattr(self.args, 'solver_timeout', DEFAULT_SOLVER_TIMEOUT_S)
+        deadline = self.deadline()
+        if deadline is not None:
+            left = max(deadline - time.perf_counter(), 0.001)
+            timeout_s = min(timeout_s, left) if timeout_s else left
+        return max(int(timeout_s * 1000), 1) if timeout_s else None
+
+    def _solve_one(self, branch, rlimit: int | None) -> tuple[SATResult, dict, bool]:
+        """One query for the branch: (result, solution, whether the deadline interrupted it).
+
+        With an rlimit the query has no timeout, as in sv-comp mode: Z3 reports running out of
+        the rlimit as LIMIT only then (Z3Handler._unknown), and LIMIT is what lets the branch be
+        retried later. The wall time is bounded by the --time-limit deadline instead."""
+        timeout_ms = None if rlimit is not None else self.solver_timeout_ms()
+        kwargs = dict(solver_timeout_ms=timeout_ms, solver_rlimit=rlimit,
+                      approximate_rlimit=getattr(self.args, 'approximate_rlimit', None) or None)
+        failed = self.failed_solutions.get(branch.gid)
+        with DeadlineInterrupt(get_constraint_cache().shared_context, self.deadline()) as deadline:
+            if failed:
+                # Re-solve without the solutions whose runs missed it (see check_divergence)
+                sat, sol = StrategyService.solve_branch(branch, extra_exprs=Z3Handler.retry_constraints(failed), **kwargs)
+            else:
+                sat, sol = StrategyService.solve_branch(branch, **kwargs)
+        interrupted = deadline.fired
+
+        if self.branch_log is None:
+            self.branch_log = open("branches.log", "w")
+        branch_id = branch.id & 0xFFFFFFFFFFFFFFFF
+        print(f"Branch 0x{branch_id:016x} ({branch_id}) {'interrupted' if interrupted else sat}", flush=True, file=self.branch_log)
+
+        if failed and sat == SATResult.UNSAT and not interrupted:
+            # UNSAT under the retry constraints proves nothing (and is not recorded): the branch
+            # is retired, its side stays unreached, and final_verdict rules out SAFE.
+            logger.warning(f'[EXPLORER] Branch {branch.id}: no solution left besides the ones whose runs missed it, giving up on it')
+            Database.instance().retire_branch(branch.gid)
+        return sat, sol, interrupted
 
     def run(self):
         verdict = self.exec()
@@ -260,20 +377,7 @@ class TargetDriver:
         # Build the command to execute target
         base_cmd = self.build_command()
         
-        # Get static pre-analysis information if provided
-        try:
-            if self.args.sa_file:
-                self.sa_graph.load_json_graph(self.args.sa_file)
-            elif self.args.sa_path:
-                logger.info(f'[EXPLORER] Running static pre-analysis...')
-                subprocess.run(["java", "-jar", os.path.join(self.args.sa_path, "build", "libs", "cfg-extractor-1.0-SNAPSHOT-all.jar"),
-                                ':'.join(os.path.abspath(p) for p in self.args.classpath), self.args.logdir, self.args.target, "main", "inter"],
-                               check=True, timeout=self.args.sa_timeout)
-                
-                self.sa_graph.load_json_graph(os.path.join(self.args.logdir, f"{self.args.target}_main_interprocedural.json"))
-                logger.info(f'[EXPLORER] Loaded static pre-analysis graph.')
-        except Exception as e:
-            logger.error(f'[EXPLORER] Failed to get static pre-analysis information. Exception: {e}')
+        self.load_sa_graph()
         
         
         # Main execution loop
@@ -301,11 +405,15 @@ class TargetDriver:
                 logger.error(f'[EXPLORER] Expected the traces of one endpoint, got {len(endpoints)}: stopping')
                 break
             self.endpoint_id = endpoints[0]
-            if status != ExecutionStatus.VIOLATION and Database.instance().trace_count() == traces_before:
+            received_trace = Database.instance().trace_count() > traces_before
+            if status != ExecutionStatus.VIOLATION and not received_trace:
                 # E.g. the executor failed to send its trace: the branch this run's input was solved
                 # for may be uncovered, so the search can no longer show SAFE
                 logger.warning(f'[EXPLORER] Run {iteration} sent no trace')
                 Database.instance().record_execution_error(self.endpoint_id, 'no_trace', f'run {iteration} sent no trace')
+            if received_trace and status != ExecutionStatus.VIOLATION:
+                self.check_divergence()
+            self.pending_target = None
 
             # Visualize DB tree
             # print("Plotting DB Tree...", flush=True)
@@ -334,14 +442,172 @@ class TargetDriver:
         
         return self.state.verdict
 
+    def jvm_property(self, key: str) -> str | None:
+        """The executor config value of `key` as the target's JVM gets it: a -D option of
+        --jvm-args wins over the config file (as in the executor's Config.readString)."""
+        value = None
+        for arg in shlex.split(getattr(self.args, 'jvm_args', '') or ''):
+            if arg.startswith(f'-D{key}='):
+                value = arg[len(key) + 3:]
+        if value is not None:
+            return value
+        return read_properties(getattr(self.args, 'config', None)).get(key)
+
+    def parameter_window(self) -> tuple[str, str] | None:
+        """The class and method of the PARAMETER window, if the transformer is PARAMETER and its
+        pattern names one method (a single `pkg/Class:method` entry whose method part is a plain
+        name, not a regex)."""
+        if (self.jvm_property(TRANSFORMER_KEY) or '').strip() != 'PARAMETER':
+            return None
+        entries = [e for e in (self.jvm_property(PARAMETER_PATTERN_KEY) or '').split(',') if e]
+        if len(entries) != 1:
+            return None
+        parts = entries[0].split(':')
+        if len(parts) != 2 or not parts[0] or not JAVA_IDENTIFIER.fullmatch(parts[1]):
+            return None
+        return parts[0].replace('/', '.'), parts[1]
+
+    def sa_entry(self) -> tuple[str, str]:
+        """The class and method the pre-analysis graph starts at, which must be where the executor
+        starts tracing. --sa-entry `pkg.Class#method` or `method` (of --target), passed to the
+        extractor as given; else the PARAMETER window's method if the pattern names one; else main
+        of --target."""
+        sa_entry = getattr(self.args, 'sa_entry', None)
+        if sa_entry:
+            entry_class, sep, entry_method = sa_entry.rpartition('#')
+            return (entry_class if sep else self.args.target), entry_method
+        window = self.parameter_window()
+        if window is not None:
+            return window
+        if (self.jvm_property(TRANSFORMER_KEY) or '').strip() == 'PARAMETER':
+            logger.warning(f'[EXPLORER] The PARAMETER pattern does not name one method: the pre-analysis graph '
+                           f'starts at main of {self.args.target} (give the window with --sa-entry)')
+        return self.args.target, 'main'
+
+    def extractor_jar(self) -> str:
+        """--sa-jar, else the fat jar of the --sa-path checkout."""
+        return getattr(self.args, 'sa_jar', None) or os.path.join(self.args.sa_path, EXTRACTOR_JAR)
+
+    def _run_extractor(self, entry: tuple[str, str], extra_args: list[str] | None = None) -> str:
+        """Runs the extractor on the runs' classpath from `entry` (class, method) and returns the graph
+        file. It writes into a directory of its own, so whatever it names the file, the graph is
+        the one `*_interprocedural.json` there."""
+        if not self.args.classpath:
+            raise ValueError('the static pre-analysis needs --classpath')
+        out_dir = os.path.abspath(os.path.join(self.args.logdir, 'sa'))
+        os.makedirs(out_dir, exist_ok=True)
+        for old in glob.glob(os.path.join(out_dir, '*_interprocedural.json')):
+            os.remove(old)
+        cmd = ['java', '-jar', self.extractor_jar(),
+               ':'.join(os.path.abspath(p) for p in self.classpath()), out_dir, *entry, 'inter',
+               *(['--no-callback-targets'] if getattr(self.args, 'sa_no_callback_targets', False) else []),
+               *(extra_args or [])]
+        logger.info(f'[EXPLORER] Running static pre-analysis from {entry[0]}.{entry[1]}: {" ".join(cmd)}')
+        subprocess.run(cmd, check=True, timeout=self.args.sa_timeout)
+        graphs = glob.glob(os.path.join(out_dir, '*_interprocedural.json'))
+        if len(graphs) != 1:
+            raise FileNotFoundError(f'expected one *_interprocedural.json in {out_dir}, found {len(graphs)}')
+        return graphs[0]
+
+    def open_entry(self, method: str | None) -> bool:
+        """Whether the graph's entry `method` (its signature) has a caller the graph does not show,
+        which may decide the property after the entry returns or throws (SAGraph.GraphIndex): unless
+        --sa-assert-oracle says the oracle is an AssertionError thrown in the entry's call tree,
+        every entry but main of --target."""
+        if getattr(self.args, 'sa_assert_oracle', False):
+            return False
+        return method != f'<{self.args.target}: void main(java.lang.String[])>'
+
+    def load_sa_graph(self) -> None:
+        """Loads the pre-analysis graph (--sa-file, or the extractor's from --sa-path/--sa-jar), if
+        any. Without one, or if it cannot be used, the search runs without pruning."""
+        try:
+            if not (self.args.sa_file or self.args.sa_path or getattr(self.args, 'sa_jar', None)):
+                return
+            if getattr(self.args, 'violation_marker', None) is not None and not getattr(self.args, 'sa_assert_oracle', False):
+                # The graph's targets are AssertionErrors: a marker line printed elsewhere is none,
+                # so the graph could prune the branches that decide it
+                logger.warning(f'[EXPLORER] Not using the static pre-analysis: with --violation-marker it needs '
+                               f'--sa-assert-oracle (the marker is printed only where an AssertionError is thrown)')
+                return
+            if self.args.sa_file:
+                path = self.args.sa_file
+            else:
+                path = self._run_extractor(self.sa_entry())
+            graph = SAGraph()
+            graph.load_json_graph(path, slicing=self.slicing, open_entry=self.open_entry)
+            if graph.entry_node is not None and graph.entry_node.graph_index.open_entry:
+                logger.info(f'[EXPLORER] The pre-analysis entry {graph.entry_node.method} has a caller the graph '
+                            f'does not show: leaving it counts as reaching a target (see --sa-assert-oracle)')
+            async_sites = graph.async_entry_sites()
+            if async_sites:
+                # As in sv-comp mode: an assert on another thread is on no path the walk follows
+                logger.warning(f'[EXPLORER] Not using the static pre-analysis graph: application code may run '
+                               f'outside the entry\'s call tree: {", ".join(async_sites[:5])}')
+                return
+            self.sa_graph = graph
+            logger.info(f'[EXPLORER] Loaded static pre-analysis graph {path}')
+            if graph.relevance_stats is not None:
+                logger.info(f'[EXPLORER] Relevance: {graph.relevance_stats.as_dict()}')
+        except Exception as e:
+            logger.error(f'[EXPLORER] Failed to get static pre-analysis information. Exception of type {type(e).__name__}: {e}')
+
+    @staticmethod
+    def side_reached(node, branched: bool) -> bool:
+        """Whether some run took the given side of the tree's node."""
+        return (node.branched if branched else node.skipped) is not None
+
+    def check_divergence(self) -> None:
+        """Checks that the last run took the side of the branch its solution was solved for.
+
+        If not, the branch is re-solved with the failed solutions excluded (see retrieve_solution),
+        up to divergence_retries times. A solution from a sliced query may lead the run to the side
+        on another path with the same relevant decisions, which only the next walk can tell; that,
+        and a branch whose retries ran out, is left to final_verdict, which rules out SAFE while
+        the side is unreached.
+        """
+        if self.pending_target is None:
+            return
+        node, branched, sol, sliced = self.pending_target
+        if self.side_reached(node, branched):
+            return
+        if sliced:
+            logger.info(f'[EXPLORER] The run did not take the side of branch {node.id} its sliced query was solved for; '
+                        f'it counts once a path with the same relevant decisions reaches it')
+            return
+        failed = self.failed_solutions.setdefault(node.gid, [])
+        failed.append(sol or {})
+        if len(failed) <= self.divergence_retries:
+            logger.warning(f'[EXPLORER] Diverged from branch {node.id}: the run did not take the side its solution was '
+                           f'solved for. Re-solving it without the failed solutions ({len(failed)}/{self.divergence_retries}).')
+            Database.instance().drop_solution(node.gid)
+        else:
+            logger.warning(f'[EXPLORER] Diverged from branch {node.id}, giving up on it after {len(failed)} solutions')
+
+    def unreached_solved_sides(self) -> list:
+        """The branches a solution was taken for whose side no run has reached, not even on a path
+        with the same relevant decisions (see dfs: covered)."""
+        db = Database.instance()
+        unreached, seen = [], set()
+        for node, branched in self.solved_sides:
+            if (id(node), branched) in seen or self.side_reached(node, branched):
+                continue
+            seen.add((id(node), branched))
+            ident = getattr(node, 'ident', None)
+            if ident is not None and db.projected_covered(self.endpoint_id, ident, branched):
+                continue
+            unreached.append(node)
+        return unreached
+
     def out_of_time(self) -> bool:
         return bool(self.args.time_limit) and time.perf_counter() - self.start_time > self.args.time_limit
 
     def final_verdict(self) -> Verdict:
         """
         The verdict: VIOLATION once a run violated the property; SAFE only if the search is
-        exhausted and no trace lost symbolic context or precision, the SA walk stayed in step
-        and every run's path is in the tree; UNKNOWN otherwise.
+        exhausted and no trace lost symbolic context or precision, the SA walk stayed in step,
+        every run's path is in the tree and every branch side a solution was solved for was
+        reached; UNKNOWN otherwise.
         """
         if self.state.verdict == Verdict.VIOLATION or not self.exhausted or self.endpoint_id is None:
             return self.state.verdict
@@ -358,6 +624,9 @@ class TargetDriver:
         incomplete = sorted({e.get('kind') for e in tree.execution_errors if e.get('kind') in INCOMPLETE_SEARCH_ERRORS})
         if incomplete:
             reasons.append(f'the search is incomplete ({", ".join(incomplete)})')
+        unreached = self.unreached_solved_sides()
+        if unreached:
+            reasons.append(f'no run reached the side of branch(es) {[n.id for n in unreached]} their solutions were solved for')
         if reasons:
             logger.warning(f'[EXPLORER] The search is exhausted, but not SAFE: {"; ".join(reasons)}')
             return Verdict.UNKNOWN

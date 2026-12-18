@@ -599,7 +599,8 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   (deterministic, unlike a timeout; slow queries run at about 2.5M units/s, so 25000000 is about
   10 s). A branch that runs out is retried later with 5x the limit, after the cheaper queries; a
   lone retry runs unlimited. Off by default. Each query's time and rlimit use are in the
-  `[SOLVER]` debug lines of `explorer.log`.
+  `[SOLVER]` debug lines of `explorer.log`. Annotation and args mode have the same escalation
+  (`strategy/SolverEscalation.py`; SVCompDriver still has its own copy of the loop).
 - **Property pre-check:** before round 0, `svcomp/PropertyPreCheck.py` runs cfg-extraction's
   `cfg-extractor-precheck.jar` (`de.uzl.its.cfg.staticcheck.ExceptionFreedomCheck`, an ASM pass,
   about 0.2 s). A proof of no-runtime-exception or valid-assert gives SAFE without exploring
@@ -667,6 +668,30 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
     true; not reported upstream yet.
 - **Verdicts:** false SAFE (`violation -> safe`) is the outcome that matters most, and a pruning
   bug causes exactly that. Check any new one before trusting a run.
+- **Annotation and args mode** (`driver/TargetDriver.py`, the thesis probes' driver): one JVM per
+  run. SAFE needs an exhausted search, no loss flag or desync, and every branch side a solution
+  was taken for reached by some run (or covered on a path with the same relevant decisions): a
+  run that misses it is re-solved without the failed solutions (`--divergence-retries`), as in
+  sv-comp mode's `check_divergence`.
+  Pre-analysis: `--sa-file`, or the extractor (`--sa-path`/`--sa-jar`) run into `<logdir>/sa/`
+  from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
+  executor starts tracing there), else `main`. An entry other than `main` of `--target` has a
+  caller the graph does not show, which may still decide the property (an assert on the result, a
+  marker printed later): the graph is loaded with `open_entry` (`GraphIndex`), so leaving the
+  entry is interesting and its result, the non-local state written and the exceptions it lets
+  escape are relevant. `--sa-assert-oracle` (the oracle is an `AssertionError` thrown in the
+  entry's call tree, with any `--violation-marker` line) closes it; without it, `--violation-marker`
+  turns the pre-analysis off (the marker is no target point). `--no-sa-slicing` and `--no-loop-state-matching`
+  apply; the `Relevance:` log line has the slicing counts; a graph with async entries is rejected.
+  Solver: `--solver-rlimit` escalates as in sv-comp mode (a limited query has no timeout, else
+  Z3 cannot report LIMIT); a query without an rlimit gets `--solver-timeout` (60 s). Past
+  `--time-limit`, the query in progress is interrupted, and again every second (a sliced query
+  runs two checks); an interrupted query is given up on.
+  `--jdk17-compat` (opt-in, this mode only, rejected in sv-comp mode: it removes JDK 17
+  exceptions): `@driver/jdk17-compat.args` (22 `--add-opens`, the Vul4J probe's union) before
+  `--jvm-args`, and JAXB 2.3 (`./gradlew :symbolic-executor:copyJdk17CompatJars` into
+  `symbolic-executor/lib/jdk17-compat/`) last on the runs' and the extractor's classpath. For an
+  HTTP-mode server, put the @argfile on its java line.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
   undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,

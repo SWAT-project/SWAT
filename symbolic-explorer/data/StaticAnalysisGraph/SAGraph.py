@@ -19,7 +19,7 @@ Terms used here, in dfs and in Relevance:
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final, Literal, Optional, Tuple, TypedDict, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Final, Literal, Optional, Tuple, TypedDict, Union, cast
 from collections import deque
 from enum import Enum
 import json
@@ -273,6 +273,12 @@ class GraphIndex:
     # callbacksReachingAssert). Such a callback may also run once main's frame is gone (a shutdown
     # hook, a finalizer, a thread still running), so leaving main is then interesting too.
     callbacks_reach_assert: bool = False
+    # The entry method has a caller the graph does not show (TargetDriver's PARAMETER window, or
+    # another entry than the program's main): code after the entry returns or throws may decide
+    # the property (an assert in the caller, an oracle on its output), so leaving the entry's frame
+    # is interesting, and Relevance takes its return value, the state it leaves behind and the
+    # exceptions it lets escape as read by a target.
+    open_entry: bool = False
     # Hand-written irrelevance facts (user facts): those the relevance analysis refuted, which dfs
     # ignores where the executor applied them, and those it used.
     refuted_facts: frozenset[str] = frozenset()
@@ -425,10 +431,11 @@ def is_interesting(node: SANode, stack: CallStack) -> bool:
         seen.add(key)
         if current.reachesTargetSameLevel:
             return True
-        if current_stack is None: # in main's frame: nothing to return into
+        if current_stack is None: # in the entry's frame: nothing to return into that the graph shows
             index = current.graph_index
-            if index is not None and index.callbacks_reach_assert and (current.canReturn or current.escapes):
-                return True # a callback may still run after main (see GraphIndex)
+            if (index is not None and (index.callbacks_reach_assert or index.open_entry)
+                    and (current.canReturn or current.escapes)):
+                return True # a callback may still run after main, or the unknown caller decide (see GraphIndex)
             continue
         frame, below = pop(current_stack)
         if current.canReturn:
@@ -632,7 +639,8 @@ class SAGraph:
                 sites.append(f'{json_node["id"]}: {match.group(1)}.{match.group(3)}')
         return sites
 
-    def load_json_graph(self, path: str, targets: str = "assertionPointIds", slicing: bool = True) -> None:
+    def load_json_graph(self, path: str, targets: str = "assertionPointIds", slicing: bool = True,
+                        open_entry: bool | Callable[[str | None], bool] = False) -> None:
         """
         Loads the extractor's graph. `targets` names the metadata field with the target points of
         the property being checked: assertionPointIds (valid-assert) or runtimeExceptionPointIds
@@ -640,6 +648,9 @@ class SAGraph:
 
         With `slicing`, and if the graph carries data-flow facts, also computes which branches are
         irrelevant to those targets (see Relevance).
+
+        `open_entry`, or `open_entry(the entry's method signature)`: whether the entry method has a
+        caller the graph does not show, whose code may still decide the property (see GraphIndex).
         """
         with open(path, "r") as f:
             self.json_graph = json.load(f)
@@ -719,9 +730,12 @@ class SAGraph:
         self.entry_node = self.nodes[self.json_graph["entryNodeId"]]
         # Callbacks are only an extra concern for asserts: for runtime exceptions, every library call
         # that may call back into the application is a target point itself (see the extractor).
+        if callable(open_entry):
+            open_entry = open_entry(self.entry_node.method)
         graph_index = GraphIndex(keys, self.entry_node.method,
                                  callbacks_reach_assert=targets == "assertionPointIds"
-                                 and bool(metadata.get("callbacksReachingAssert")))
+                                 and bool(metadata.get("callbacksReachingAssert")),
+                                 open_entry=bool(open_entry))
         for n in self.nodes.values():
             n.graph_index = graph_index
 
@@ -736,7 +750,7 @@ class SAGraph:
         compute_summaries(list(self.nodes.values()))
         if slicing and metadata.get("dataflowFacts"):
             from data.StaticAnalysisGraph.Relevance import Relevance
-            relevance = Relevance(self.nodes.values())
+            relevance = Relevance(self.nodes.values(), open_entry=self.entry_node if open_entry else None)
             self.relevance_stats = relevance.compute()
             graph_index.refuted_facts = frozenset(getattr(relevance, "refuted_facts", ()))
             graph_index.user_facts = frozenset(getattr(relevance, "user_facts", ()))
