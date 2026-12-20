@@ -209,6 +209,8 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   too late, and makes results depend on load. In parallel runs the `static_pre_analysis` timing
   stage is 0 and its duration is `static_pre_analysis_wall`; `run_info.json` in the run dir records
   the SA mode.
+  `stats.json` `static_analysis` has the parts of `duration_s`: `extractor_s` (the extractor
+  process) and `load_s` (parsing the graph and the relevance analysis).
 
 **Relevance (slicing)** (needs cfg-extraction `v0.2.0` or later for the data-flow facts): a branch
 whose region (up to its immediate post-dominator) cannot affect whether a target is reached, nor
@@ -232,6 +234,11 @@ data-flow facts; off with `--no-sa-slicing` (explorer and harness). Results and 
 - **Queries:** a sliced query's full query is solved first; the sliced one only decides where the
   full one is UNSAT. A run of a sliced solution may reach its branch on another path with the
   same relevant decisions: `check_projected_divergence` checks that after the next walk.
+- **Cost:** a library call that may call back writes and reads every location the callbacks may
+  touch (thousands on large classpaths), so a data dependency `(written, read)` with
+  `|written| * |read| > HUB_PAIR_SIZE` goes through a hub pseudo-location (written -> hub -> read)
+  instead of the product; same result, hubs are left out of `relevant_locations`
+  (`test_relevance`, `*WithHubsTest`).
 - **Known limitations** (fixes sketched in RESULTS.md, relevance "Open"): all library state is
   one location `g:lib` (fix: type families, then allocation sites with an escape check), and the
   slice is context-insensitive (fix: a "return value relevant / not" variant per method, chosen

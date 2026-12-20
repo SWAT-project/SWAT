@@ -1544,6 +1544,79 @@ identical).
 Not done: the taint report (whether the failing argument depends on input; SWAT's CLAUDE.md "Sink
 checks", "Not done"); TargetDriver has no no-injection mode.
 
+## Static pre-analysis cost, 2026-12-20
+
+**Why.** The thesis probes found SA costing more than the search it saves: 16-36 s of extraction
+per Defects4J bug, 12-116 s on commons-lang3, 7-33 s per OWASP task, Vul4J 44 92 s plus 77 s to
+load its 40 MB graph, Vul4J 38 and 76 not done in 600 s. On sv-benchmarks it was 4.5 s per task
+(median), more than half the task's time in 741 of 974 tasks.
+
+**Where the time went** (JFR, cProfile):
+
+- Every task: SootUp's `view.getClasses()` and `ViewTypeHierarchy` convert all ~27,000 JDK classes
+  (method code included) to filter the application classes and build the type hierarchy: 2.75 of
+  3.5 s and 1.3 GB on a small task.
+- Large classpaths: `DataflowFacts.transitiveEffects` walked the whole callback closure again for
+  every unresolved call site and static initializer; `ClinitTargets.possibleCallees` asked
+  `getClass` of every subtype of the named class (for `Object`, the whole JDK) at every invoke.
+- Loading: `Relevance._compute` recorded a data dependency as the product of its written and read
+  locations; a library call that may call back writes and reads every location the callbacks may
+  touch (12,000-37,000 on the Vul4J classpaths): 90 s of `set.update` for Vul4J 44's graph. JSON
+  parsing itself is 0.1-2 s.
+
+**Changes** (none changes a graph or a relevance result): cfg-extraction `ExtractorView` (the
+hierarchy from JDK class headers, kept per JDK by `JdkHeaders`; JDK classes converted on demand),
+cached walk steps and callees in `DataflowFacts`/`ClinitTargets`, an overloaded entry name resolved
+in class-file order (it followed identity hashes); SWAT `Relevance` hubs for large dependencies,
+`stats.json` `static_analysis.extractor_s`/`load_s`.
+
+**Equivalence.** `regression_sweep.py --compare-graphs` (new: every graph, metadata and loop facts
+file up to key and list order and method numbering) over sv-benchmarks, prepared and scoped: 1908
+of 1908 files identical. Same on commons-lang3 (2 tasks), Defects4J (4 bugs), and the Vul4J graphs below (14
+vuln/fixed, 17, 38, 44, 76; up to 500 MB). Old and new `Relevance` on the same 636 sweep graphs (both properties, and with an
+open entry) and on commons-lang3 and Vul4J graphs: same per-branch results and relevant locations.
+
+**Harness** (300 s, 32 workers, coverage order; base runs in the `-2` worktree at 47cbf1e /
+9758874):
+
+| run | base | new | points | verdict changes | SA per task, median (sum) |
+|---|---|---|---|---|---|
+| sv-benchmarks valid-assert | `run_20261220_104105` | `run_20261220_153435` | 1116 / 1116 | none | 4.54 s -> 0.97 s (4479 s -> 1025 s) |
+| swat-benchmarks valid-assert | `run_20261220_105652` | `run_20261220_174637` | 1061 / 1061 | none | 5.06 s -> 0.97 s (4721 s -> 1161 s) |
+| sv-benchmarks no-runtime-exception | `run_20261220_110622` | `run_20261220_175428` | 1302 / 1302 | none | (SA off by default) |
+
+No false SAFE; SA desyncs (0, 2, 0) and context-loss signatures (31, 38, 23) as in the base runs.
+Of the new SA time, loading the graphs is 3.5 s and 2.9 s per run; the rest is the extractor. SA
+is more than half of a task's time in 67 tasks (was 741) and 27 (was 659). A first swat-benchmarks
+run (`run_20261220_165927`) lost the 12 `sinks` tasks: their classes were not compiled in that
+worktree (`scripts/build.sh sinks`), not a regression.
+
+**Outside the harness** (extractor alone, one at a time, old -> new):
+
+| target | old | new |
+|---|---|---|
+| sv-benchmarks sweep, 636 tasks (16 in parallel) | median 4.61 s, sum 2968 s | median 0.85 s, sum 701 s |
+| small task (BellmanFord), RSS | 3.5-4.0 s, 2.0 GB | 0.85 s, 0.27 GB |
+| commons-lang3 escapehtml / lang22 / lang19 (no scope) | 50 s / 14 s / 55 s | 5 s / 5 s / 5 s (same graphs) |
+| Defects4J Cli-32, Gson-15, JacksonCore-5, Lang-51 | 4.9-13.1 s | 2.3-6.6 s |
+| Vul4J full classpath, the explorations' scope: 14 vuln/fixed, 17, 44 fixed, 38, 76 (driver entry) | 16.5/17.0, 27.5, 59.5, 272, 543 s | 3.5/3.6, 7.2, 19.5, 33, 32 s |
+| Vul4J full classpath without scope (the probe's "full" graphs): 14, 44 fixed, 38, 76 | 116, 235 s; 38 and 76 killed at 600 s | 3.2, 22.7, 60 s; 76 not measured |
+| loading Vul4J 44's graph (Python) | 90 s | 1.2 s |
+
+**Open.**
+
+- The scope keeps large parts of a full classpath as application code (Vul4J 76: 5,860 classes
+  pulled in, mostly test dependencies), and every library call that may call back carries the
+  callbacks' locations: 85-525 MB graphs for Vul4J 38/76 (both rejected anyway: asynchronous library
+  code). A graph format with shared location sets would cut them by 10x or more; it needs a format
+  version and SWAT's loader.
+- Whole-program passes still scale with the classpath: on Vul4J 38 (35 s) loop facts 3 s, site
+  facts 7 s, building every application body 10 s, the callback check 13 s.
+- Not done: a graph cache per classpath hash (a hit must still annotate the prepared classes with
+  loop facts; extraction now costs 1-30 s), and JVM options for the extractor:
+  `-XX:TieredStopAtLevel=1` cuts its CPU on small tasks 3x at the same wall time, but made Vul4J 38
+  37 s -> 58 s.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1573,3 +1646,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-18 | SWAT passes the instrumentation scope to the extractor; runs check the graph's callback assumptions (noCallback sites, RTA-dropped callbacks); TargetDriver class preparation and RTA roots | `niklas/vul4j-action-items-2` (SWAT) | "Instrumentation scope and callback checks in SWAT, 2026-12-18" |
 | 2026-12-18 | Sink checks (`--sinks`): a rewrite checks the arguments of listed sink calls (command, SQL, path), the extractor makes the calls target points | `niklas/vul4j-action-items-2` (both repos) | "Sink checks (`sinks`), 2026-12-18" |
 | 2026-12-20 | `no-injection.prp`: only sink violations count, targets `sinkPointIds` (sinks alone) | `niklas/vul4j-action-items-2` (both repos) | "The `no-injection` property, 2026-12-20" |
+| 2026-12-20 | SA cost: the extractor reads JDK class headers instead of converting the JDK and shares its data-flow walks; large data dependencies go through hubs in the relevance analysis (sv-benchmarks SA 4.5 s -> 1 s per task, same graphs and verdicts) | `niklas/sa-time` (both repos) | "Static pre-analysis cost, 2026-12-20" |
