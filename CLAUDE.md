@@ -239,8 +239,8 @@ data-flow facts; off with `--no-sa-slicing` (explorer and harness). Results and 
   `|written| * |read| > HUB_PAIR_SIZE` goes through a hub pseudo-location (written -> hub -> read)
   instead of the product; same result, hubs are left out of `relevant_locations`
   (`test_relevance`, `*WithHubsTest`). Since cfg-extraction's `dataflowFacts` 2 the extractor
-  writes such sets once (`metadata.locationSets`, referred to as `@<name>`, see
-  `SAGraph.expand_locations`), and `Relevance` keeps each set as two hubs instead of expanding it:
+  writes such sets once (`metadata.locationSets`, referred to as `@<name>`; a list is a set, order
+  means nothing; see `SAGraph.expand_locations`), and `Relevance` keeps each set as two hubs instead of expanding it:
   reading it reads its locations, and each location depends on the set's write hub, which every
   pair writing the set makes depend on its reads (a set holding `*` also writes `*`). Same result
   as expanded (`*WithSetsTest`, `LocationSetsTest`).

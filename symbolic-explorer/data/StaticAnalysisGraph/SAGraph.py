@@ -60,10 +60,10 @@ def is_location_set(location: Location) -> bool:
 
 def expand_locations(locations: Iterable[Location], sets: LocationSets) -> tuple[Location, ...]:
     """
-    The locations a list of the data-flow facts stands for: in order, each reference `@<name>`
-    replaced by what its set stands for, each location kept at its first occurrence only. For a
-    graph of dataflowFacts version 2, this is exactly the list of version 1 (cfg-extraction
-    LocationSets).
+    The locations a list of the data-flow facts stands for: its own and, for each reference
+    `@<name>`, those its set stands for. A set (order means nothing), here in the order the
+    locations first occur. For a graph of dataflowFacts version 2, these are exactly the locations
+    of the list of version 1 (cfg-extraction LocationSets).
     """
     out: dict[Location, None] = {}
 
