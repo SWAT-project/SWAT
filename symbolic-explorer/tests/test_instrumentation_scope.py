@@ -119,6 +119,16 @@ class StaticPreAnalysisScopeTest(unittest.TestCase):
         self.assertEqual(cmd[-2:], ['--instrumented-include=', '--instrumented-exclude=java:org/sosy_lab'])
         self.assertEqual(sa.stats(None)['scope'], 'prepare')
 
+    def test_no_scope_under_no_runtime_exception(self):
+        # A RuntimeException inside a classpath class outside the scope would be lost as a target
+        # (the class is a library leaf, and the pre-check's cannotRaise leaves it to the callee)
+        sa = StaticPreAnalysis(_args(property='no-runtime-exception.prp'))
+        sa.scope = Scope((), ('java', 'org/sosy_lab'), 'prepare')
+        _, cmd = _capture_extractor_cmd(sa)
+        self.assertFalse(any(a.startswith('--instrumented-') for a in cmd))
+        self.assertIsNone(sa.stats(None)['scope'])
+        self.assertIn('no-runtime-exception', sa.stats(None)['scope_reason'])
+
 
 class SVCompDriverScopeTest(unittest.TestCase):
     """SVCompDriver takes the scope from class preparation, else asks the helper."""

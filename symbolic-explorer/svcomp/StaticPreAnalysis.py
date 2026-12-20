@@ -271,6 +271,12 @@ class StaticPreAnalysis:
 
     def _run_extractor(self) -> bool:
         """Runs the extractor; False if it was cancelled or timed out."""
+        if self.scope is not None and self.targets == "runtimeExceptionPointIds":
+            # Not under no-runtime-exception: a classpath class outside the scope becomes a library
+            # leaf, so the RuntimeExceptions raised inside it are no targets, while the pre-check's
+            # site facts (cannotRaise) take the whole classpath as application code and leave them
+            # to the callee. Together that lost the target: a false SAFE.
+            self.scope, self.scope_reason = None, "the scope is not used under no-runtime-exception"
         cmd = ["java",
                # Explicit heap: the extractor scans the JDK/JRT (~1.5 GiB), and the JVM's container
                # default (~25% of the cgroup) is far too little under a tight limit and OOMs. Sized

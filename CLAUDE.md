@@ -176,7 +176,8 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   `"<owner.name(desc)> <key of the library call>"`, also one run in unknown space, at most 1000,
   then `"* *"`). A callback under a call site the extractor's no-callback model cleared
   (`noCallback` node; without an exact key by method and call kind) or into a method in
-  `callbacksDroppedByRta` refutes the graph: SAFE (and `NO_SYMBOLIC_VARS`) becomes UNKNOWN
+  `callbacksDroppedByRta` refutes the graph: SAFE (and `NO_SYMBOLIC_VARS`; not a pre-check proof,
+  which needs no graph) becomes UNKNOWN
   (SVCompDriver, TargetDriver, HTTPDriver; `stats.json` `static_analysis.refuted_by_callbacks`,
   `callbacks`). Only explored paths show it: a check, not a proof.
 - **Code outside main's call tree** (threads, shutdown hooks, executors: `SAGraph.async_entry_sites`)
@@ -193,7 +194,10 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   `--jvm-args`, which should name the server's). They go to the extractor as
   `--instrumented-include=`/`--instrumented-exclude=` (the `=` form, so an older extractor ignores
   them); without them (helper failed, `--sa-whole-classpath`) the whole classpath is expanded, as
-  before, which is sound. On sv-benchmarks the only classpath classes outside the SV-COMP scope are
+  before, which is sound. **Never under no-runtime-exception** (`StaticPreAnalysis._run_extractor`):
+  a class outside the scope is a library leaf, and the pre-check's site facts (`cannotRaise`) take
+  the whole classpath as application code and leave its RuntimeExceptions to the callee, so they
+  were no targets at all (a false SAFE, `sa-soundness/scope-lib-throws_false`). On sv-benchmarks the only classpath classes outside the SV-COMP scope are
   the harness' (`org/sosy_lab`, kept expanded by name), so graphs stay the same; in swat-benchmarks
   `loop-state/excluded-package_false` and the `sa-soundness/scope-*` tasks have library classes.
   `stats.json`: `static_analysis.scope` (`prepare`, `helper` or null) and `scope_reason`.
