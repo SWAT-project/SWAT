@@ -5,8 +5,9 @@ whether it stays sound. Results and findings: [RESULTS.md](RESULTS.md).
 
 Layout is the same as `sv-benchmarks/java/`: `java/<suite>/<task>/Main.java` with
 `java/<suite>/<task>.yml` next to it, `common/` (Verifier, ObjectFactory) and `properties/` copied
-from the main suite. Only `valid-assert.prp` is used. `_true` tasks are SAFE, `_false` tasks are
-VIOLATION.
+from the main suite. Only `valid-assert.prp` is used, and in `sinks` also SWAT's own
+`no-injection.prp` (only a sink check's violation counts). `_true` tasks are SAFE, `_false` tasks
+are VIOLATION (under valid-assert; `sinks/own-assert_false` is SAFE under no-injection).
 
 ## Suites
 
@@ -144,8 +145,10 @@ a program without assertions). Compare with `--no-user-facts`.
 
 `sinks` (2026-12, hand-written, no generator): SWAT's sink checks (the tasks' `.yml` ask for
 `--sinks` with `swat-sinks: default` or a list file next to them, `db-sinks.txt`,
-`canary-sinks.txt`; SWAT's CLAUDE.md "Sink checks"). None of the programs asserts: a violation is
-an attack reaching a listed sink. SAFE/VIOLATION pairs for path (`path`, `paths-get`), command
+`canary-sinks.txt`; SWAT's CLAUDE.md "Sink checks"). Every task is labelled for valid-assert and
+for `no-injection.prp`, with the same verdict: none of the programs asserts, a violation is an
+attack reaching a listed sink; except `own-assert_false`, whose own assert fails (VIOLATION of
+valid-assert, SAFE under no-injection, where its sink gets a constant). SAFE/VIOLATION pairs for path (`path`, `paths-get`), command
 (`shell`, `shell-quoted` with escaping), SQL through a task-local `Db.query` (`sql`,
 `sql-numeric`) and the OWASP-style canary (`canary`). Soundness traps, all `_false` (UNKNOWN is
 acceptable, SAFE a bug): the sink in a static initializer (`clinit`), in a callback

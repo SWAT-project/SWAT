@@ -1517,6 +1517,33 @@ SAFE only because of context loss in `Vector.copyInto`.
 
 Harness pairs (valid-assert, base vs change) still to run.
 
+### The `no-injection` property, 2026-12-20
+
+**Change (both repos, C phase 2).** `-prp no-injection.prp` (implies `--sinks default`): only the
+oracle's line is a violation; the program's own AssertionError ends its path like any uncaught
+exception. The graph's targets are `sinkPointIds` (sink calls, the oracle's AssertionErrors,
+clinit triggers and callback library calls for sinks alone; cfg-extraction `ClinitTargets.forSinks`),
+callback flag `callbacksReachingSink`. Every `sinks` task is labelled for both properties; new task
+`own-assert_false` (its own assert fails, its sink gets a constant).
+
+Checks (by hand, `SymbolicExplorer.py` per task, sv-comp.cfg, `--cpu-limit 300`), no-injection:
+
+| task | expected | SA | no SA |
+|---|---|---|---|
+| the 19 tasks above | as under valid-assert | same verdict as under valid-assert (table above) | same |
+| `own-assert_false` | SAFE | SAFE (the assert's side is pruned: no sink after it) | UNKNOWN (the failing run's uncaught AssertionError rules out SAFE) |
+
+`own-assert_false` under valid-assert: VIOLATION with and without SA. No false SAFE, no false
+VIOLATION. The graphs separate the targets: `own-assert_false` has 3 assertion points and 2 sink
+points (the program's `new AssertionError` is not one); `path_false` has the sink call and the
+oracle's AssertionError as sink points (were the latter missing, the failing side of the check's
+branch would be pruned: a false SAFE). Without `--sinks` the extractor is unchanged
+(`regression_sweep.py`, old jar vs new, original and prepared classes, all recorded fields
+identical).
+
+Not done: the taint report (whether the failing argument depends on input; SWAT's CLAUDE.md "Sink
+checks", "Not done"); TargetDriver has no no-injection mode.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1545,3 +1572,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-17 | Callback RTA: only callbacks into objects a `main` entry may create count; missing supertypes make all methods candidates; `Base::m` runs overrides | `niklas/vul4j-action-items` (cfg-extraction) | "Callback RTA, 2026-12-17" |
 | 2026-12-18 | SWAT passes the instrumentation scope to the extractor; runs check the graph's callback assumptions (noCallback sites, RTA-dropped callbacks); TargetDriver class preparation and RTA roots | `niklas/vul4j-action-items-2` (SWAT) | "Instrumentation scope and callback checks in SWAT, 2026-12-18" |
 | 2026-12-18 | Sink checks (`--sinks`): a rewrite checks the arguments of listed sink calls (command, SQL, path), the extractor makes the calls target points | `niklas/vul4j-action-items-2` (both repos) | "Sink checks (`sinks`), 2026-12-18" |
+| 2026-12-20 | `no-injection.prp`: only sink violations count, targets `sinkPointIds` (sinks alone) | `niklas/vul4j-action-items-2` (both repos) | "The `no-injection` property, 2026-12-20" |

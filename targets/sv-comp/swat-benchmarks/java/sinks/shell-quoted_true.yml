@@ -5,6 +5,8 @@ input_files:
 properties:
   - property_file: ../properties/valid-assert.prp
     expected_verdict: true
+  - property_file: ../properties/no-injection.prp
+    expected_verdict: true
 options:
   language: Java
   # The label assumes sink checks with this list (the harness passes --sinks)
