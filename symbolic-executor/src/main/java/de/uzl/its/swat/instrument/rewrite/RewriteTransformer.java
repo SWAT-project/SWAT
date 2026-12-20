@@ -2,6 +2,7 @@ package de.uzl.its.swat.instrument.rewrite;
 
 import ch.qos.logback.classic.Logger;
 import de.uzl.its.swat.common.ErrorHandler;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.Util;
 import de.uzl.its.swat.common.exceptions.InstrumentationException;
 import de.uzl.its.swat.common.logging.GlobalLogger;
@@ -21,6 +22,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * rewritten twice. A prepared class whose marker does not match is an error, since it was
  * rewritten differently from what this run expects.
  *
+ * <p>A class the rewrites fail on (or whose marker is refused) runs unrewritten when
+ * {@code exitOnError} is off: tracking then stops ({@link TrackingGuard}), so no trace of such a
+ * run can lead to SAFE.
+ *
  * <p>For tests: {@code -Dswat.dumpRewritten=<dir>} writes every class this transformer rewrites to
  * {@code <dir>/<name>.class} (see {@code PrepareInvariant}).
  */
@@ -32,11 +37,17 @@ public class RewriteTransformer implements ClassFileTransformer {
     public static final AtomicInteger PREPARED = new AtomicInteger();
     public static final AtomicInteger REWRITTEN = new AtomicInteger();
 
-    private final List<ClassFileTransformer> steps = Rewrites.steps();
+    private final List<ClassFileTransformer> steps;
     private final String configHash = Rewrites.configHash();
     private final Path dumpDir;
 
     public RewriteTransformer() {
+        this(Rewrites.steps());
+    }
+
+    /** With the given steps instead of the configured ones; for tests. */
+    RewriteTransformer(List<ClassFileTransformer> steps) {
+        this.steps = steps;
         String dump = System.getProperty("swat.dumpRewritten");
         dumpDir = dump == null || dump.isEmpty() ? null : Path.of(dump);
         Transformer.getPrintBox().addMsg("Initializing Transformer: " + getClass().getSimpleName()
@@ -62,15 +73,21 @@ public class RewriteTransformer implements ClassFileTransformer {
                 }
             }
         } catch (Throwable t) {
+            // With exitOnError=false the JVM then defines the class as it is
+            TrackingGuard.stop("class " + cname + " has a prepared marker this agent refuses: " + t);
             new ErrorHandler().handleException(new InstrumentationException(cname, t));
             return null;
         }
         byte[] out;
         try {
             out = Rewrites.apply(steps, loader, cname, cbuf);
-        } catch (Exception e) {
-            // The steps handle their own errors; this only covers the declared exception
-            new ErrorHandler().handleException("Error while rewriting class: " + cname, e);
+        } catch (Throwable t) {
+            // A step that fails logs and, with exitOnError=false, rethrows (ErrorHandler), and the
+            // JVM defines the class unrewritten: e.g. without its sink checks, whose calls then run
+            // unchecked while the graph, built from the same raw class, agrees with the trace.
+            // Nothing else would tell the trace, so tracking stops (context loss, no SAFE).
+            TrackingGuard.stop("class " + cname + " could not be rewritten: " + t);
+            new ErrorHandler().handleException("Error while rewriting class: " + cname, t);
             return null;
         }
         if (out == cbuf) {
