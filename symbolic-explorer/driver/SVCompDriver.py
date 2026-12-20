@@ -955,7 +955,7 @@ class SVCompDriver:
             verdict = Verdict.UNKNOWN
 
         refuting = self.refuting_callbacks()
-        if refuting and verdict in (Verdict.SAFE, Verdict.NO_SYMBOLIC_VARS):
+        if refuting and downgrade and verdict in (Verdict.SAFE, Verdict.NO_SYMBOLIC_VARS):
             # A run made a callback the graph ruled out (SAGraph.refuted_by_callbacks): the pruning
             # that relied on it may have hidden a violation
             logger.warning(f'[SA] A run refuted the static pre-analysis: {"; ".join(refuting[:5])} - '
