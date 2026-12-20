@@ -398,10 +398,10 @@ Plan, in this order:
 2. **Infrastructure (about 1 week):** the probe's fixes are on this branch (section 7); still open
    are `--solver-rlimit` in TargetDriver, MethodTooLarge and
    `exitOnError` isolation (blocker 4), and a standard `--add-opens`/JAXB set in the harness.
-   Since then on this branch: `--solver-rlimit` and `--solver-timeout` in TargetDriver, and the
-   standard set (`--jdk17-compat`; `explore.py` passes all three).
+   All four are done since (section 9).
 3. **Sink checks as a rewrite** (1-2 weeks), so that drivers only need the call sequence and the
-   sink list gives the oracle; the same sink sites become SA targets.
+   sink list gives the oracle; the same sink sites become SA targets. Done for command, SQL and path
+   sinks (`--sinks`, `no-injection.prp`; section 9).
 4. **Measure** per vulnerability: runs and time to the violation from a benign seed, without SA,
    with SA and with SA + rank-distance, on the vulnerable version; on the fixed version, UNKNOWN
    with its cause (context loss in X, solver, loop). Jazzer with the same drivers and sink checks
@@ -435,11 +435,9 @@ The SWAT fixes the probe needed are commits on this branch (see
   (overload, recursion) is a plain call and lifts nothing; `String[]` parameters are lifted element
   by element (concrete length); other arrays (`T[]`, boxed, multi-dimensional) stay concrete and
   are listed in the trace's `unliftedParameters`; interfaces get no lifting method; a null object
-  is not lifted. `ParameterTypesAgentSpec` reproduces each case; the entries (1, 11, 24, 33, 42,
-  48, 49, 67) were not re-run. Still open: a constructor as the window (11's
-  `MultipartStream.<init>`) fails to load with a `VerifyError` ("Stack map does not match the one
-  at exception handler"), before and after these fixes: the try/catch SWAT puts around the
-  window also covers the code before the `super(...)` call.
+  is not lifted. `ParameterTypesAgentSpec` reproduces each case. A constructor can be the window
+  (11's `MultipartStream.<init>`; the try/catch around the window no longer spans the code before
+  `super(...)`). The entries were re-run on 2026-12-18 (section 9).
 
 The deployability runs (section 2) used an agent with only the last fix; the explorations used all
 of them.
@@ -458,14 +456,13 @@ of them.
 - Which branches the walk masked in 44 (checked for one run of 17 only). (Whether relevance and
   slicing are active in TargetDriver: they are, see section 4.2. The cause of the 44 desync is
   verified, see section 4.)
-- Why `JWTDecoder.decode` (48, 49) yields a trace with a symbolic input but no branch and no context
-  loss. Inferred from the code, not re-run: the `String` parameter is lifted first, then the
+- Why `JWTDecoder.decode` (48, 49) yielded a trace with a symbolic input but no branch and no
+  context loss. Inferred from the code: the `String` parameter is lifted first, then the
   `Verifier...` parameter's `injectAssignment` throws `NoSuchMethodError` (blocker 7), so the body
-  never runs; not a concretisation in `String.split` or Base64.
-- That retrofit (76) would be found with a solver timeout below 60 s or with `--solver-rlimit`
-  (TargetDriver had neither option; it has both now, `explore.py --solver-timeout`/`--rlimit`, not
-  re-run), and that the fixed versions of 14, 17 and 42 would end with more time (42 with SWAT's
-  sink check ends in one run, section 3.5).
+  never runs. Consistent with the re-run after the fix (section 9: 2-3 symbolic branches each).
+- Retrofit (76) with a solver timeout below 60 s or with `--solver-rlimit`: re-run, not found
+  (section 9). The fixed versions of 14, 17 and 42 did not end in 900 s either (42 with SWAT's sink
+  check ends in one run, section 3.5).
 - The XXE, deserialisation and DoS entries were not explored (no driver or oracle written); that
   they need an XML or stream harness and a sink or termination oracle is judgment.
 - The vulnerability behind each oracle was taken from the patches and PoVs, not from the advisories.
@@ -473,6 +470,98 @@ of them.
   killed at the end, so their columns are partial. The driver graphs of 38 and the test-entry
   graphs of 3, 20 and 21 were taken from the probe's files after its report was written; the
   times of 38 and 20 come from file times.
+
+## 9. Follow-up: the action items on branch niklas/vul4j-action-items (2026-12-17 to 12-20)
+
+The items of sections 4.3, 5 and 6 (steps 2 and 3) for the executor and driver, the extractor and
+sinks, implemented on SWAT and cfg-extraction branches `niklas/vul4j-action-items` (from niklas/dev
+09a1e02 and e37711d). Each commit message says what was wrong and how it was tested; the CLAUDE.md
+files of both repos describe the behaviour.
+
+| Item | What changed | Commits (SWAT / cfg-extraction) |
+|---|---|---|
+| Solver timeouts (blocker 6) | TargetDriver: `--solver-rlimit` with the sv-comp escalation, `--solver-timeout`, a query deadline at `--time-limit`; `--no-sa-slicing`, `--no-loop-state-matching` honoured; `Relevance:` logged | a43479c, 05eb375 |
+| TargetDriver soundness | a run that misses the side its solution was solved for rules out SAFE (re-solved up to `--divergence-retries`); a graph whose entry has callers it does not show is open (`--sa-assert-oracle` for driver-style entries) | d450e53, 51041af, 758fd76 |
+| JDK 17 set (blocker 3) | `--jdk17-compat`: `driver/jdk17-compat.args` and the JAXB jars | b33e00c |
+| Internal errors (blocker 4) | with `exitOnError=false` an internal error stops tracking (context loss, `internalError`, `abortReason`) instead of reaching the target; rate-limited logging; a symbolic store into an untracked array is context loss | 65f0f56, b68d1c6 |
+| Shadow interpreter (blocker 4) | references the shadow missed taken from the JVM with context loss; reflective arguments; `Method.invoke` result; negative and partial array dimensions; shadow heap per object; SWAT's own reflection re-enables tracking and `terminate` never drops a trace | 45591f0, 71dc683, 04d4e30, ae2aca0, 03436c8, 821e559, aa54904 |
+| MethodTooLarge, JSR (blocker 4) | a too-large method runs untracked (context loss, also for an entry method); JSR/RET inlined before the rewrites; extractor keys through the JSR inliner | 6a278db, e022927, aa1ed63, 10474d5 / b282fac |
+| PARAMETER mode (blocker 7) | nested windows, `String[]`, other arrays concrete, interfaces, null objects, constructors | 647592a, 1f034a8, 3aefc76, 5495e4c |
+| Extractor = executor (4.3 item 6) | static and special calls resolved like the JVM (the 44 desync; also a false SAFE, `sa-soundness/inherited-static`); entry by `name(desc)`; the executor's instrumentation scope reaches the extractor (not under no-runtime-exception); TargetDriver `--prepare-classes` | 9f82eee, 2d5533b, f044058 / b0d2b8e, 6669ff5, b29161b |
+| Callback rule (4.3 item 2) | built-in no-callback model for JDK methods; callback RTA (only objects the program may create); lambda and method-reference class initialisation; run-time refutation of both | 1476b45, 2e779cf / 90dac27, ec244ae, f7f9445, b8187bb, 9b95606 |
+| Sinks (4.3 item 1, step 3) | sink list (command, SQL, path); the executor checks the argument before the call (canary oracle); sink calls are target points (`sinkPointIds`); `--sinks`, `no-injection.prp`; swat-benchmarks `sinks` | 4c49ac4, 89a38a3, 7a609c4, 965884b, 94d6674, b35b458 / fbb4d90, 3f99013, 9758874 |
+
+**Soundness checks.** Every track was reviewed independently, and every finding was fixed before
+the harness runs below. False SAFEs in the new code: the window graph of TargetDriver, a too-large
+entry method, the callback RTA on inherited statics, and the scope under no-runtime-exception (each
+now covered by a unit test or a swat-benchmarks pair). Gaps in the sink code: `--sinks` under
+no-runtime-exception, a failed sink rewrite, method references to unlisted overrides. New tasks:
+`untracked-soundness` (16), `sinks` (20), and 48 in `sa-soundness` (inherited and super calls,
+callbacks, scope).
+
+**Harness, 300 s, 32 workers, coverage order, against niklas/dev** (base runs
+`run_20261217_123834`, `_125413`, `_130153`; final `run_20261220_104105`, `_105652`, `_110622`):
+
+| Run | niklas/dev | branch | Changed verdicts |
+|---|---|---|---|
+| sv-benchmarks valid-assert | 1116 | 1116 | none |
+| swat-benchmarks valid-assert | 1019 | 1061 | `return-to-read_true` UNKNOWN → SAFE; 82 new tasks, none false SAFE |
+| sv-benchmarks no-runtime-exception | 1300 | 1302 | `rtems lock-00-01-10` UNKNOWN → SAFE |
+
+An earlier run of the branch lost 17 MinePump tasks under no-runtime-exception: explorers started
+by hand held ports in the harness' range (it uses 9000 + task index), and the tasks' traces went
+there. Re-run alone, all 64 MinePump tasks are SAFE.
+
+**Deployability, re-run on 2026-12-18** on the 22 entries the fixes concern, both versions
+(`$PROBE_DIR/recheck-2026-12-18/deploy`, one run each, machine heavily loaded):
+
+| | probe | branch |
+|---|---|---|
+| (b) outcome unchanged / changed / crashed or aborted | 15 / 4 / 3 | 21 / 1 (13: its 2 s JUnit timeout) / 0 |
+| (c) entries with a trace / with symbolic branches (of 16) | 13 / 7 | 16 / 10 (+42, 48, 49) |
+| median slowdown (19 entries) | 4.2x | 2.8x |
+
+- No MethodTooLarge halt (1, 14, 20, 44 run their large methods untracked); 50's JSR runs.
+- Outcomes restored: 4, 25 and 54 F/F → F/P; 18 and 78 crash → F/P; 27 (Struts) F/P in 5 s with
+  14 KB of logs instead of 70 GB.
+- The standard `--add-opens`/JAXB set gives the same outcomes and branches as the per-entry flags
+  (4, 24, 25, 54, 78); on 4 it removes SWAT's error altogether.
+- 1 and 4 lost their trace through SWAT's own reflection (the context stayed disabled); fixed in
+  aa54904 and reproduced by agent specs, but not re-run on the entries. 11 (c) on the constructor
+  was fixed afterwards (5495e4c) and not re-run either.
+
+**Explorations, re-run on 2026-12-18** (the six drivers, the configurations of section 3.2 plus
+rlimit 25M; 95 runs; `$PROBE_DIR/recheck-2026-12-18/explore/compare-table.txt`):
+
+- No false SAFE, 0 desyncs in all runs. 44 fixed: 0 desyncs (probe: 15), 748 branches verified;
+  still exhausted and UNKNOWN only through `Set.contains`.
+- Vulnerable versions: 5 of 6 found as before. `--rlimit 25000000` cut 38 from 144 s to 41 s.
+  Retrofit (76) is still not found (rlimit 5M or 25M, `--solver-timeout 10`, 900 s).
+- Fixed versions: no SAFE. Context loss in `Pattern.matcher`/`String.split` (14), `Charset.encode`
+  (17), `URLEncoder.encode` (38), `Vector.copyInto` (42), `Set.contains` (44), okio `Buffer` and
+  `Pattern.matcher` (76); 14, 17 and 42 not exhausted in 900 s.
+- The callback rule marks 2-9x fewer targets than in section 4.1 (14: 9 → 1, 42: 137 → 67, 44: 20
+  → 4); with RTA roots 14 and 44 have 1 target and 44 fixed prunes 253 sides instead of 14. No
+  verdict changed. Relevance: 0 irrelevant branches in every driver graph.
+- Regression of the heuristic: 42 vuln with SA + rank-distance is UNKNOWN (probe: found in 4
+  runs); its first pick leads to Z3 queries at the timeout. Not analysed (likely the new target
+  set changing the distance order).
+
+**Still open:**
+- JDK models for the validation code of the fixes (blocker 2), which keep every fixed version
+  UNKNOWN; `Vector.copyInto` alone stands between 42 fixed (with sinks) and SAFE **(inferred)**.
+- Entry 42 vulnerable is not found from the benign seed with the sink oracle (section 3.5):
+  Z3 string queries.
+- Extractor: a call into a classpath library class outside the scope should keep an exceptional
+  edge unless the callee's summary rules it out; then the scope can apply under
+  no-runtime-exception too.
+- A constructor window's `super(...)` call is in no try block: an exception from it leaves the
+  window open (context loss or no trace, not SAFE).
+- The same class name in several class loaders: the second copy is not instrumented (tracking
+  stops).
+- Blocker 5 (step-budget oracle), sinks beyond command/SQL/path (XML, deserialisation,
+  OGNL/SpEL), `HTTPDriver` rlimit and divergence check, `SVCompDriver` on the shared escalation.
+- cfg-extraction is not tagged: `SWAT/cfg-extraction.ref` still names v0.3.4.
 
 ## Files
 

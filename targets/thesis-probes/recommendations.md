@@ -134,6 +134,11 @@ almost nothing, because its generator already exists.
 
 ## What to build first
 
+**Update 2026-12-20:** branch `niklas/vul4j-action-items` (SWAT and cfg-extraction) does prerequisites
+1-4 and 10 (without HTTP mode) and, from the SA list, sink call sites as targets, extractor and
+executor agreeing on the code, the callback rule and the entry by descriptor. What changed, the
+harness comparison and the Vul4J re-runs: [vul4j README, section 9](vul4j/README.md#9-follow-up-the-action-items-on-branch-niklasvul4j-action-items-2026-12-17-to-12-20).
+
 First fix what blocks the tracks; none of it is SA. The bug-benchmark track needs items 1-4, 8 and
 10, about three weeks. The Spring track needs items 5-7 and 9, about two more. Then build the SA
 work that the thesis can claim. The efforts are the probes' estimates for one person who knows the

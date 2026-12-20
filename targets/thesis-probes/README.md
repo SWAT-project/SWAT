@@ -106,6 +106,9 @@ branch (`spring/patches/probe-swat.diff`).
   into niklas/dev of 2026-12-07 (93c3c38) without conflicts. The fixes touch the drivers and the
   executor's input injection, not the SA code.
 
+The Vul4J action items (executor, TargetDriver, extractor, sinks) followed on branch
+`niklas/vul4j-action-items`; see [`vul4j/README.md`, section 9](vul4j/README.md#9-follow-up-the-action-items-on-branch-niklasvul4j-action-items-2026-12-17-to-12-20).
+
 ## Working from here
 
 - Read [`recommendations.md`](recommendations.md), then the report of the track you start with.
