@@ -43,6 +43,10 @@ from data.StaticAnalysisGraph.SAGraph import CallStack, ExceptionChain, Location
 
 ANY: Final = "*"
 
+# Hub pseudo-locations of large data dependencies (see _compute), and from which size a pair gets one.
+HUB: Final = "\0hub:"
+HUB_PAIR_SIZE: Final = 256
+
 # Virtual nodes of a method's control-flow graph (see _postdominators): its normal exit, its
 # harmful exceptional exit, and the end both lead to.
 EXIT: Final = "EXIT"
@@ -369,13 +373,24 @@ class Relevance:
         self._method_terminates = terminates
         self._compute_harmful()
 
-        # The data dependencies: each written location on what it may be computed from.
+        # The data dependencies: each written location on what it may be computed from. A large
+        # pair (a library call that may call back writes and reads thousands of fields) goes
+        # through a hub, a pseudo-location of its own: each written location depends on the hub,
+        # the hub on what is read. The same locations become relevant as with the product, which
+        # would take |written| * |read| steps; hubs are left out of relevant_locations.
         deps: dict[Location, set[Location]] = {}
         star_reads: set[Location] = set()
+        hubs = 0
 
         def depend(written: set[Location], read: set[Location]) -> None:
+            nonlocal hubs
             if ANY in written:
                 star_reads.update(read)
+            if len(written) > 1 and len(read) > 1 and len(written) * len(read) > HUB_PAIR_SIZE:
+                hub = f"{HUB}{hubs}"
+                hubs += 1
+                deps[hub] = set(read)
+                read = {hub}
             for w in written:
                 deps.setdefault(w, set()).update(read)
 
@@ -575,7 +590,7 @@ class Relevance:
                     add(receiver)
                     changed = True
         self.stats.all_relevant = everything
-        self.relevant_locations = relevant_locations
+        self.relevant_locations = {l for l in relevant_locations if not l.startswith(HUB)} if hubs else relevant_locations
 
         # Branches whose regions change nothing relevant but locals of their own method: a loop head
         # whose loop the executor summarized (closed forms of its locals) while its body also does

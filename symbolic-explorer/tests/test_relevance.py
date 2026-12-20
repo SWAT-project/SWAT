@@ -581,5 +581,54 @@ class SlicingTest(unittest.TestCase):
         self.assertFalse(root.poisoned)
 
 
+class _ForcedHubs:
+    """Mixin: every data dependency with more than one written and read location goes through a
+    hub (Relevance._compute), as only large ones (a library call that may call back) do otherwise.
+    The tests of the class it is mixed into must give the same results."""
+
+    def setUp(self):
+        from data.StaticAnalysisGraph import Relevance as module
+        self._hub_size = module.HUB_PAIR_SIZE
+        module.HUB_PAIR_SIZE = 0
+        super().setUp()
+
+    def tearDown(self):
+        from data.StaticAnalysisGraph import Relevance as module
+        module.HUB_PAIR_SIZE = self._hub_size
+        super().tearDown()
+
+
+class RelevanceWithHubsTest(_ForcedHubs, RelevanceTest):
+    pass
+
+
+class OpenEntryWithHubsTest(_ForcedHubs, OpenEntryTest):
+    pass
+
+
+class UserFactsWithHubsTest(_ForcedHubs, UserFactsTest):
+    pass
+
+
+class HubTest(_ForcedHubs, unittest.TestCase):
+
+    def test_a_large_dependency_makes_what_it_reads_relevant_only_with_what_it_writes(self):
+        # p writes g:out and g:x from l:i and g:y: neither is read by the assert, so l:i stays
+        # irrelevant; once the assert reads g:x, l:i and g:y are relevant through the hub
+        body = {'dataflow': [(['g:out', 'g:x'], ['l:i', 'g:y'])]}
+        g = example(body=body).load()
+        self.assertEqual(irrelevant(g), {'h', 'b'})
+        self.assertNotIn('main|l:i', _rel(g))
+        self.assertFalse(any(l.startswith('\0') for l in _rel(g)), 'a hub in the relevant locations')
+
+        def reads_x(g):
+            g.nodes[[n['id'] for n in g.nodes].index('a')]['control'] = ['l:val', 'g:x']
+        g = example(body=body, extra=reads_x).load()
+        self.assertEqual(irrelevant(g), set())
+        self.assertIn('main|l:i', _rel(g))
+        self.assertIn('g:y', _rel(g))
+        self.assertFalse(any(l.startswith('\0') for l in _rel(g)), 'a hub in the relevant locations')
+
+
 if __name__ == '__main__':
     unittest.main()

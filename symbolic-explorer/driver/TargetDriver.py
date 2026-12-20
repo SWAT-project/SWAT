@@ -613,9 +613,13 @@ class TargetDriver:
                 return
             else:
                 entry = self.sa_entry()
+                start = time.perf_counter()
                 path = self._run_extractor(entry, self.extractor_args(entry))
+                logger.info(f'[EXPLORER] Static pre-analysis: extractor {time.perf_counter() - start:.2f}s')
             graph = SAGraph()
+            start = time.perf_counter()
             graph.load_json_graph(path, slicing=self.slicing, open_entry=self.open_entry)
+            logger.info(f'[EXPLORER] Static pre-analysis: loading the graph {time.perf_counter() - start:.2f}s')
             if graph.entry_node is not None and graph.entry_node.graph_index.open_entry:
                 logger.info(f'[EXPLORER] The pre-analysis entry {graph.entry_node.method} has a caller the graph '
                             f'does not show: leaving it counts as reaching a target (see --sa-assert-oracle)')

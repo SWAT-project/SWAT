@@ -87,6 +87,9 @@ class StaticPreAnalysis:
         self._sa_disabled_by_budget: bool = False
         self.status = SAStatus.NOT_STARTED if self.enabled else SAStatus.DISABLED
         self.duration: float | None = None  # wall time from start until done or cancelled
+        # Its parts: the extractor process, and loading the graph (parsing, relevance); None if not reached
+        self.extractor_duration: float | None = None
+        self.load_duration: float | None = None
         self.rejected_reason: str | None = None
         self._graph: SAGraph | None = None
         self._start: float | None = None
@@ -223,14 +226,22 @@ class StaticPreAnalysis:
         try:
             if self.args.sa_file:
                 logger.info(f'[EXPLORER] Loading static pre-analysis graph from provided file...')
+                load_start = time.perf_counter()
                 graph.load_json_graph(self.args.sa_file, targets, slicing=self.slicing)
+                self.load_duration = time.perf_counter() - load_start
                 logger.info(f'[EXPLORER] Loaded static pre-analysis graph from provided file.')
             else:
                 logger.info(f'[EXPLORER] Running static pre-analysis...')
-                if not self._run_extractor():
-                    return
+                extractor_start = time.perf_counter()
+                try:
+                    if not self._run_extractor():
+                        return
+                finally:
+                    self.extractor_duration = time.perf_counter() - extractor_start
                 logger.info(f'[EXPLORER] Loading static pre-analysis graph...')
+                load_start = time.perf_counter()
                 graph.load_json_graph(self.graph_file, targets, slicing=self.slicing)
+                self.load_duration = time.perf_counter() - load_start
                 logger.info(f'[EXPLORER] Loaded static pre-analysis graph.')
             async_sites = graph.async_entry_sites()
             if self._cancelled.is_set():
@@ -257,7 +268,10 @@ class StaticPreAnalysis:
         finally:
             # Record on every path: a timed-out, failed or cancelled pre-analysis still costs wall time.
             self.duration = self._elapsed()
-            logger.info(f'[EXPLORER] Static pre-analysis finished with status {self.status.value} after {self.duration:.2f}s.')
+            parts = ', '.join(f'{name} {d:.2f}s' for name, d in (('extractor', self.extractor_duration),
+                                                                  ('loading', self.load_duration)) if d is not None)
+            logger.info(f'[EXPLORER] Static pre-analysis finished with status {self.status.value} after {self.duration:.2f}s'
+                        + (f' ({parts}).' if parts else '.'))
             self._done.set()
 
     @staticmethod
@@ -335,6 +349,9 @@ class StaticPreAnalysis:
             'rejected_reason': self.rejected_reason,
             'disabled_reason': self.disabled_reason,
             'duration_s': self.duration,
+            # Its parts: the extractor process and loading the graph (parsing, relevance)
+            'extractor_s': self.extractor_duration,
+            'load_s': self.load_duration,
             # Round whose branch selection first used the graph; None if it never was.
             'adopted_at_round': adopted_at_round,
         }
