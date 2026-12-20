@@ -16,7 +16,8 @@ injection) goes to three places:
   name (``unlistedSinkOverrides``): the executor matches the owner the call instruction names, so
   it does not check those.
 
-Two properties use the checks (sv-comp mode):
+Two properties use the checks (sv-comp mode; ``check_args`` rejects ``--sinks`` with any other,
+whose violation a failed check's AssertionError would cut off):
 
 - valid-assert with ``--sinks``: a sink violation is one more failing assert, next to the program's
   own; the graph's targets are ``assertionPointIds`` (asserts and sink checks);
@@ -38,6 +39,9 @@ from typing import Any
 MARKER = "SWAT sink violation"
 # The property whose violations are the sink checks' alone
 NO_INJECTION = "no-injection.prp"
+# The sv-comp properties --sinks may be used with: under any other a failed check (an
+# AssertionError) would end its path unseen and hide the violation behind it
+PROPERTIES = ("valid-assert.prp", NO_INJECTION)
 
 
 def is_no_injection(args: Any) -> bool:

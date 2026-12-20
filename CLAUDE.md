@@ -419,6 +419,8 @@ no-injection.prp` (sv-comp mode only) implies `--sinks default` unless `--sinks`
   call, all for sinks alone); the callback flag is `callbacksReachingSink` or `sinkMethodRefs`
   (`SAGraph.CALLBACK_FLAGS`; `sinkMethodRefs` counts under valid-assert too). Not in
   `PropertyPreCheck.PROVES`. A branch that only decides the program's own assert is pruned there.
+  `check_args` rejects `--sinks` with any other sv-comp property (`Sinks.PROPERTIES`): a failed
+  check's AssertionError would end its path before, e.g., the RuntimeException behind it.
 - **Not done:** a taint report (whether the failing argument depends on input; design: the
   executor records the symbolic variables of the checked value at `SinkChecks.violation`, e.g. by
   the dead `Intrinsics.checkSink`/`InternalInvocation.checkSink` stub, in a trace field the explorer

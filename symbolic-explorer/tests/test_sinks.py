@@ -32,6 +32,49 @@ LINE = 'SWAT sink violation: path at java/io/File.<init>(Ljava/lang/String;)V in
 UNCAUGHT = 'Exception in thread "main" java.lang.AssertionError: ' + LINE
 
 
+class SinksOptionTest(unittest.TestCase):
+    """In sv-comp mode --sinks goes only with valid-assert and no-injection: under another property
+    (no-runtime-exception) a failed check's AssertionError would end its path unseen, before the
+    violation behind it."""
+
+    def check_args(self, *argv):
+        import io
+        import logging
+        # Importing it configures the root logger (logging.basicConfig): undone for the other tests
+        root = logging.getLogger()
+        handlers, level = list(root.handlers), root.level
+        try:
+            import SymbolicExplorer
+        finally:
+            root.handlers[:] = handlers
+            root.setLevel(level)
+        parser = SymbolicExplorer.argparse.ArgumentParser()
+        SymbolicExplorer.init_args(parser)
+        args = parser.parse_args(list(argv))
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as err:
+            try:
+                SymbolicExplorer.check_args(parser, args)
+            except SystemExit as e:
+                return e.code, err.getvalue()
+        return None, err.getvalue()
+
+    def test_sinks_with_other_properties_are_rejected(self):
+        for prp in ('no-runtime-exception.prp', 'no-deadlock.prp'):
+            code, err = self.check_args('-m', 'sv-comp', '-prp', prp, '--sinks', 'default')
+            self.assertEqual(code, 2, prp)
+            self.assertIn('--sinks needs the property', err)
+        code, _ = self.check_args('-m', 'sv-comp', '--sinks', 'default')
+        self.assertEqual(code, 2)
+
+    def test_sinks_with_assertion_properties_are_accepted(self):
+        for prp in ('valid-assert.prp', 'no-injection.prp'):
+            self.assertEqual(self.check_args('-m', 'sv-comp', '-prp', prp, '--sinks', 'default'), (None, ''))
+        self.assertEqual(self.check_args('-m', 'sv-comp', '-prp', 'no-injection.prp'), (None, ''))
+        self.assertEqual(self.check_args('-m', 'sv-comp', '-prp', 'no-runtime-exception.prp'), (None, ''))
+        # Annotation and args mode: the property is the run's marker or AssertionError
+        self.assertEqual(self.check_args('-m', 'annotation', '--sinks', 'default'), (None, ''))
+
+
 class SinksModuleTest(unittest.TestCase):
 
     def test_spec(self):
