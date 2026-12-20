@@ -947,8 +947,8 @@ class SVCompDriver:
             logger.warning(f'[USER FACTS] Refuted at run time: {"; ".join(refuted)} - downgrading {verdict.name} to UNKNOWN')
             verdict = Verdict.UNKNOWN
 
-        sink_refusal = Sinks.safe_refusal(self.sa_graph if self.sa_adopted_round is not None else None) \
-            if self.sinks() else None
+        sink_refusal = Sinks.safe_refusal(self.sa_graph if self.sa_adopted_round is not None else None,
+                                          self.preparation.failed) if self.sinks() else None
         if sink_refusal and verdict in (Verdict.SAFE, Verdict.NO_SYMBOLIC_VARS):
             # The executor checks the calls naming a listed owner only (see svcomp/Sinks.py)
             logger.warning(f'[SINKS] No SAFE: {sink_refusal} - downgrading {verdict.name} to UNKNOWN')

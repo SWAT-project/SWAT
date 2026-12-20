@@ -279,7 +279,8 @@ so that the static analysis and the executor see the same code.
   The extractor's branch keys read the class file itself: on an unprepared JSR class (TargetDriver)
   keys on subroutine lines are unchecked (`*`), not desynced, until its `readEvents` inlines too.
 - **Too large:** a rewrite step whose output has a method over 64 KB still fails (halt, or with
-  `exitOnError=false` the class runs without the rewrites); the steps add a few bytes per method,
+  `exitOnError=false` the class runs without the rewrites and `RewriteTransformer` stops tracking,
+  as for any failed or refused load-time rewrite; `RewriteFailureSpec`); the steps add a few bytes per method,
   so only a method already at the limit can hit this. The instrumentation's own blow-up is handled
   per method ("Untracked methods" below).
 - **Marker:** a prepared class carries an invisible class annotation `Lde/uzl/its/swat/Prepared;`
@@ -404,7 +405,9 @@ no-injection.prp` (sv-comp mode only) implies `--sinks default` unless `--sinks`
   an adopted graph built with sinks whose `unlistedSinkOverrides` is empty (`Sinks.safe_refusal`):
   the executor does not check a call naming an unlisted owner (a subclass inheriting a sink, a JDBC
   driver class), and without the graph that check is missing, so `--no-sa` gives no SAFE with
-  sinks. Out of scope: sinks called from uninstrumented library code; a sink run by reflection is a
+  sinks. A class whose rewrite fails runs unchecked: Prepare's failures (`ClassPreparation.failed`)
+  refuse SAFE too, and a failed load-time rewrite (any step, `exitOnError=false`) stops tracking
+  in `RewriteTransformer` (context loss). Out of scope: sinks called from uninstrumented library code; a sink run by reflection is a
   context loss (UNKNOWN). Real sinks have no models: a symbolic argument reaching one is a context
   loss, so SAFE needs the attack-free paths to pass constants (or a task-local stub sink); the loop
   of the command and SQL checks over a symbolic string never exhausts. Callbacks (toString, lambdas

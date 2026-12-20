@@ -29,8 +29,10 @@ whose violation a failed check's AssertionError would cut off):
   library call that may call back, all for sinks alone.
 
 Soundness: the property pre-check runs on the original classes, which have no checks, so it is
-off with sinks. SAFE needs a graph built with the same sinks that reports no unlisted owners
-(``safe_refusal``); without the pre-analysis there is no SAFE with sinks.
+off with sinks. SAFE needs a graph built with the same sinks that reports no unlisted owners, and no class that
+preparation failed on (``safe_refusal``); without the pre-analysis there is no SAFE with sinks. A
+class the executor's load-time rewrite fails on runs unchecked: it then stops tracking
+(RewriteTransformer), so that run's trace is context loss.
 """
 
 import os
@@ -74,9 +76,15 @@ def is_violation_line(line: str) -> bool:
     return line.lstrip().startswith(MARKER) or f"java.lang.AssertionError: {MARKER}" in line
 
 
-def safe_refusal(graph: Any) -> str | None:
-    """Why a SAFE verdict with sinks cannot stand, or None: the graph must have been built with
-    sinks and find no call that may run a listed sink under an unlisted owner."""
+def safe_refusal(graph: Any, preparation_failed: list[str] | None = None) -> str | None:
+    """Why a SAFE verdict with sinks cannot stand, or None: class preparation must have rewritten
+    every class (``ClassPreparation.failed``: a class it failed on is in the graph without its
+    checks; the executor stops tracking if the load-time rewrite fails too, else the walk may only
+    desync), and the graph must have been built with sinks and find no call that may run a listed
+    sink under an unlisted owner."""
+    if preparation_failed:
+        return (f"class preparation failed on {len(preparation_failed)} class(es), whose sink checks the "
+                f"graph lacks: {preparation_failed[:3]}")
     metadata = (getattr(graph, "json_graph", None) or {}).get("metadata") if graph is not None else None
     if not metadata:
         return "no static pre-analysis graph checked the calls through owners the sink list does not name"

@@ -97,6 +97,10 @@ class SinksModuleTest(unittest.TestCase):
         self.assertIn('without sinks', Sinks.safe_refusal(graph({'assertionPointIds': []})))
         self.assertIn('unlisted owner', Sinks.safe_refusal(graph({'sinks': {}, 'unlistedSinkOverrides': ['a -> b']})))
         self.assertIsNone(Sinks.safe_refusal(graph({'sinks': {}, 'unlistedSinkOverrides': []})))
+        # A class preparation failed on is in the graph without its checks
+        self.assertIsNone(Sinks.safe_refusal(graph({'sinks': {}, 'unlistedSinkOverrides': []}), []))
+        self.assertIn('class preparation failed', Sinks.safe_refusal(
+            graph({'sinks': {}, 'unlistedSinkOverrides': []}), ['pkg/Big: org.objectweb.asm.MethodTooLargeException']))
 
     def test_precheck_is_off_with_sinks(self):
         check = PropertyPreCheck(SimpleNamespace(no_property_precheck=False, sinks='default'), 'valid-assert.prp')

@@ -709,7 +709,8 @@ class TargetDriver:
             if refuting:
                 reasons.append(f'a run refuted the static pre-analysis: {"; ".join(refuting[:5])}')
         if Sinks.spec(self.args):
-            refusal = Sinks.safe_refusal(self.sa_graph if self.sa_graph.entry_node is not None else None)
+            refusal = Sinks.safe_refusal(self.sa_graph if self.sa_graph.entry_node is not None else None,
+                                         self.preparation.failed)
             if refusal:
                 reasons.append(f'sinks: {refusal}')
         unreached = self.unreached_solved_sides()
