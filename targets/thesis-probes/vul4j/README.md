@@ -199,6 +199,42 @@ call a separate input `String_0`, `String_001`, ...), which the TargetDriver tre
   symbolic input: a crash and regression check of the instrumentation, not exploration.
 - **HTTP mode or a servlet entry:** not applicable; none of the 79 PoVs runs a server.
 
+### 3.5 Entry 42 with SWAT's sink checks (after the probe)
+
+`drivers/swatprobe/Drive42Sinks.java` is Drive42 without the hand-written tokenizer: it calls
+`Commandline.execute()` (`PATH` pointing nowhere), and the oracle is SWAT's sink check
+(`explore.py --sinks default`: TargetDriver's `--sinks default --prepare-classes`), which the
+executor inserts before the `Runtime.exec` call inside plexus: a violation if `/bin/sh -c` would
+run the canary `PWN` as a command. Run on 2026-12-20 on branch niklas/vul4j-action-items-2
+(cfg-extraction fbb4d90) with `scripts/explore42sinks.sh`, 600 s each; SA is TargetDriver running
+the extractor with `--sinks`:
+
+| version | no SA | SA | SA + rank-distance |
+|---|---|---|---|
+| vuln | UNKNOWN, 36 runs, not exhausted (4 queries at 60 s) | UNKNOWN, 31 runs (6 at 60 s), 57 sides pruned | UNKNOWN, 62 runs (7 at 60 s), 151 sides pruned |
+| fixed | UNKNOWN, exhausted after 1 run, 2 s: context loss, no graph | UNKNOWN, exhausted after 1 run, 14 s: context loss only | same |
+
+- **The oracle is right:** with the PoV-like input `'a';PWN;'b'` as seed (`explore.py --seed`) the
+  vulnerable version violates in run 1 (`SWAT sink violation: command at java/lang/Runtime.exec(...)
+  in org.codehaus.plexus.util.cli.Commandline.execute line 636: /bin/echo 'a';PWN;'b'`), the fixed
+  one does not.
+- **Vulnerable: no longer found from the benign seed** (Drive42: run 7, 4 with rank-distance). Also
+  not in 900 s, nor with `--search-order dfs`, `generational` or `shallow` (SA + rank-distance,
+  600 s, 23-246 runs). The hand-written check flagged any shell metacharacter outside quotes; the
+  sink check needs the canary as a command word, so the argument must begin and end with `'` (then
+  `quoteAndEscape` leaves it unquoted), close the quote and put `;PWN` after it. The solver gets
+  close (`';PWN'`, `';; PWN'`, `'\0PWN'`: the canary still inside the quotes), but 497-556 s of the
+  600 s go into Z3 string queries (89-97 checks, 4-7 at the 60 s timeout). With `--rlimit 25000000`
+  no query reaches the timeout: 39 runs without SA (36 before), 115 with SA + rank-distance (62),
+  still no violation.
+- **Fixed: exhausted after one run.** The fix also changed `Commandline.execute()`: it passes
+  `getCommandline()` (`/bin/echo` and the argument, no shell) to `Runtime.exec`, so the check sees
+  no script and the run has no symbolic branch. Drive42 checked `getShellCommandline()[2]`, which
+  the fixed version no longer executes (its 442 s went mostly into 7 Z3 queries at the timeout). Not
+  SAFE only because `Vector.copyInto` (in `Commandline.getArguments`, not modelled) loses context;
+  without SA also because no graph checked the calls through owners the sink list does not name.
+  With a model of `copyInto` the SA runs would end SAFE **(inferred)**.
+
 ## 4. SA assessment
 
 ### 4.1 Building the graphs
@@ -295,6 +331,7 @@ Judgment, in the order to build:
    writers) whose call sites become target points, with the executor-side oracle as a rewrite. The
    probe's hand-written sink checks are exactly this; with rank-distance it is directed DSE to the
    sink. Sinks are library calls, so this needs the call-site ids the extractor already records.
+   Since then on this branch: `--sinks` (command, SQL and path sinks; section 3.5 for entry 42).
 2. **Relief from the callback rule** through library facts (`nocallback` for JDK string, collection
    and I/O methods): the rule inflates the targets 9-137x on these drivers, and pruning and
    rank-distance depend on the target count.
@@ -427,7 +464,8 @@ of them.
   never runs; not a concretisation in `String.split` or Base64.
 - That retrofit (76) would be found with a solver timeout below 60 s or with `--solver-rlimit`
   (TargetDriver had neither option; it has both now, `explore.py --solver-timeout`/`--rlimit`, not
-  re-run), and that the fixed versions of 14, 17 and 42 would end with more time.
+  re-run), and that the fixed versions of 14, 17 and 42 would end with more time (42 with SWAT's
+  sink check ends in one run, section 3.5).
 - The XXE, deserialisation and DoS entries were not explored (no driver or oracle written); that
   they need an XML or stream harness and a sink or termination oracle is judgment.
 - The vulnerability behind each oracle was taken from the patches and PoVs, not from the advisories.
@@ -453,8 +491,8 @@ when running from the work directory. `explore.py` passes TargetDriver's setting
 options of this branch; the probe passed them as `SWAT_*` environment variables, which its patched
 TargetDriver read and this branch ignores. Added since: `explore.py --rlimit`, `--solver-timeout`,
 `--jdk17-compat`, `--sa-path`/`--sa-entry` (with a graph, style 1 passes TargetDriver's
-`--sa-assert-oracle`: its drivers throw the `AssertionError` with the marker inside `drive`), and
-result fields for this branch's log lines;
+`--sa-assert-oracle`: its drivers throw the `AssertionError` with the marker inside `drive`),
+`--sinks`, `--seed`, and result fields for this branch's log lines;
 `retry_wa.sh` takes the opens from SWAT's `jdk17-compat.args` (the same 22 flags as `cfg/opens2.txt`).
 
 | path | content |
@@ -469,8 +507,8 @@ result fields for this branch's log lines;
 | `scripts/run_pov.py`, `sweep_one.sh`, `stage2_sweep.sh`, `retry_wa.sh`, `c_only.sh` | the deployability runs (a), (b), `bea`, (c) |
 | `scripts/final_counts.py`, `matrix_md.py` | the counts and the matrix of section 2 |
 | `runner/src/ProbeRunner.java` | runs single JUnit 3/4 test methods |
-| `drivers/` | the six style-1 drivers (`Drive<ID>.java`) |
-| `scripts/explore.py`, `explore_sa.sh`, `explore38.sh`, `explore42.sh`, `explore44.sh`, `explore76.sh` | the explorations of section 3 |
+| `drivers/` | the six style-1 drivers (`Drive<ID>.java`); `Drive42Sinks.java`, 42 with SWAT's sink check (section 3.5) |
+| `scripts/explore.py`, `explore_sa.sh`, `explore38.sh`, `explore42.sh`, `explore44.sh`, `explore76.sh` | the explorations of section 3 (`explore42sinks.sh`: section 3.5) |
 | `scripts/sa_tests.py` | graphs with the PoV test method as entry |
 | `results/matrix.md` | the full deployability matrix, one row per entry |
 | `results/final_counts.txt`, `results/matrix-full.json` | the counts and the matrix, machine-readable |
@@ -501,5 +539,6 @@ cfg-extraction v0.3.1 with its jars built; about 25 GB of disk; Docker is not ne
    (for 17 add `builds/VUL4J-17/<version>/jars/httpcore-4.4.6.jar`, which the executor instruments
    too; add `--no-callback-targets` for the counts in section 4.1); then run `scripts/explore_sa.sh`
    (14, 17) and `scripts/explore<n>.sh` (38, 42, 44, 76). Style 2 is `explore.py` with `--junit
-   <PoV test>`.
+   <PoV test>`. Section 3.5: `Drive42Sinks` into `explore/cls/42s`, then
+   `scripts/explore42sinks.sh` (it runs the extractor itself).
 6. `python3 scripts/sa_tests.py VUL4J-<n>...` for the graphs with the test method as entry.

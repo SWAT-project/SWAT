@@ -1499,12 +1499,21 @@ loop-free precondition (`mayRunAt`), with the same verdicts.
 
 Without `--sinks` nothing changes: cfg-extraction's `regression_sweep.py` over the 636
 sv-benchmarks tasks (original and prepared classes), old extractor vs new, all recorded fields
-identical; the config hash of a run without sinks is the old one; `check-prepare.py --sinks
+identical, and every graph and `loop_facts.json` equal as JSON up to the order of keys and lists
+(1908 files each; the extractor's order varies from run to run: the old jar twice gave 59 of 65
+graphs in a different order); with the new agent jar `Prepare` writes the same 18845 class files,
+byte for byte, as the old one (the config hash of a run without sinks is the old one; the report
+`prepared.json` gains `extraClasspath: []` and the instrumentation scope); `check-prepare.py` on
+sv-benchmarks/java: 1228/1228 classpaths; the pre-check jar's classes are unchanged. `check-prepare.py --sinks
 default` on the suite: 19/19 (prepared oracle equals the agent's load-time rewrite).
 
 Vul4J 42 (plexus-utils command injection, `Drive42Sinks`: `Commandline.execute()` instead of the
 hand-written tokenizer, `--sinks default --prepare-classes`, the check is the one inserted before
-`Runtime.exec` inside plexus): see the Vul4J README, section 4.3.
+`Runtime.exec` inside plexus; Vul4J README, section 3.5): the oracle catches the PoV-like input in
+run 1, but the vulnerable version is no longer found from the benign seed in 600 s (no SA, SA,
+SA + rank-distance; the canary must become a command word, and most of the time goes into Z3
+string queries); the fixed version is exhausted after one run (its `execute()` runs no shell), not
+SAFE only because of context loss in `Vector.copyInto`.
 
 Harness pairs (valid-assert, base vs change) still to run.
 

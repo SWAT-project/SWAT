@@ -3,6 +3,7 @@
 usage: explore.py VID ver driverClass symPattern include port tag [--sa graph.json] [--rank] [--cls DIR]
                   [--time T] [--iters N] [--junit Class#method...] [--marker M] [--extra '-Dk=v ...']
                   [--rlimit R] [--solver-timeout S] [--jdk17-compat] [--sa-path DIR] [--sa-entry Class#method]
+                  [--sinks LIST] [--seed ARG]
 
 Runs SymbolicExplorer.py -m annotation (TargetDriver) on the driver class with a PARAMETER window on
 symPattern. Style 1: the compiled driver in $PROBE_DIR/explore/cls/<DIR> (drivers/), oracle = the
@@ -10,7 +11,9 @@ marker line. Style 2 (--junit): ProbeRunner runs the PoV test as the driver.
 TargetDriver's settings are passed as its command-line options (--jvm-args, --violation-marker,
 --target-args, --max-iterations, --time-limit, --run-timeout, --jvm-heap). Added after the probe ran:
 --rlimit (TargetDriver's --solver-rlimit escalation), --solver-timeout, --jdk17-compat (the standard
---add-opens set and JAXB; needs ./gradlew :symbolic-executor:copyJdk17CompatJars), --sa-path (the
+--add-opens set and JAXB; needs ./gradlew :symbolic-executor:copyJdk17CompatJars), --sinks (SWAT's
+sink checks as the oracle, with class preparation: their "SWAT sink violation" line is a violation
+besides the marker), --seed (style 1: the driver's argument instead of its benign default), --sa-path (the
 extractor run by TargetDriver, from the PARAMETER window unless --sa-entry names another method; with
 a graph, style 1 passes --sa-assert-oracle, without which TargetDriver does not use a graph with the
 marker oracle, so style 2 runs without SA). The probe passed them as
@@ -23,7 +26,7 @@ Inputs:  $PROBE_DIR/builds/<VID>/<ver>/ (build_one.py), cfg/probe.cfg, a graph f
 Outputs: $PROBE_DIR/explore/runs/<VID>-<ver>-<tag>/{cmd.txt,console.txt,explorer.log,result.json}
          (verdict, runs, exhausted, why not SAFE, last walk, desyncs, divergences, solutions). results/explore.json collects the probe's.
 """
-import argparse, json, os, re, subprocess, time
+import argparse, json, os, re, shlex, subprocess, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROBE_DIR = os.path.abspath(os.environ.get('PROBE_DIR', os.path.join(HERE, '..')))       # work directory: a copy of this probe directory
 SWAT_DIR = os.path.abspath(os.environ.get('SWAT_DIR', os.path.join(HERE, '../../../..')))  # SWAT checkout (default: the repo of this script)
@@ -42,6 +45,8 @@ ap.add_argument('--solver-timeout', type=float, default=None, help="TargetDriver
 ap.add_argument('--jdk17-compat', action='store_true', help="TargetDriver's --jdk17-compat")
 ap.add_argument('--sa-path', default=None, help='a cfg-extraction checkout for TargetDriver to run the extractor of (instead of --sa)')
 ap.add_argument('--sa-entry', default=None, help="TargetDriver's --sa-entry (default: the PARAMETER window)")
+ap.add_argument('--sinks', default=None, help="TargetDriver's --sinks (with --prepare-classes, which SA needs then)")
+ap.add_argument('--seed', default=None, help="style 1: the driver's argument (main's args[0]) instead of its benign default")
 a = ap.parse_args()
 n = a.vid.split('-')[1]
 d = f'{W}/builds/{a.vid}/{a.ver}'
@@ -56,12 +61,16 @@ target_opts = [f'--jvm-args={jvm_args}', f'--violation-marker={a.marker}', f'--m
                f'--time-limit={a.time}', '--run-timeout=120', '--jvm-heap=4g']
 if a.junit:
     target_opts.append('--target-args=' + ' '.join(a.junit))
+elif a.seed is not None:
+    target_opts.append('--target-args=' + shlex.quote(a.seed))
 if a.rlimit:
     target_opts.append(f'--solver-rlimit={a.rlimit}')
 if a.solver_timeout is not None:
     target_opts.append(f'--solver-timeout={a.solver_timeout}')
 if a.jdk17_compat:
     target_opts.append('--jdk17-compat')
+if a.sinks:
+    target_opts += [f'--sinks={a.sinks}', '--prepare-classes']
 env = dict(os.environ)
 cmd = [PY, f'{SWAT}/symbolic-explorer/SymbolicExplorer.py', '-m', 'annotation', '-t', a.driver, '-cp'] + cp + [
        '-a', AGENT, '-c', f'{W}/cfg/probe.cfg', '-z3', f'{SWAT}/libs/java-library-path',
