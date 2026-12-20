@@ -22,6 +22,8 @@ import os
 import subprocess
 import time
 
+from svcomp import Sinks
+
 import log
 logger = log.get_logger()
 
@@ -49,7 +51,7 @@ class PropertyPreCheck:
         self.prop = prop
         # With sinks (svcomp/Sinks.py) the violations are checks the rewrite inserts, which the
         # original classes it checks do not have: a program without asserts would be proven SAFE
-        self.sinks = bool(getattr(args, "sinks", None))
+        self.sinks = bool(Sinks.spec(args))
         self.enabled = prop in PROVES and not getattr(args, "no_property_precheck", False) and not self.sinks
         self.status = "disabled" if not self.enabled else "not_started"
         self.proven = False

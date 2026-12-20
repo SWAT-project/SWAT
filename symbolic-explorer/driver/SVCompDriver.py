@@ -6,7 +6,7 @@ import subprocess
 import os
 import time
 from contextlib import contextmanager
-from typing import Any, List, Tuple
+from typing import Any, Final, List, Tuple
 from pathlib import Path
 
 
@@ -113,7 +113,15 @@ class VerificationCategory(Enum):
     VALID_ASSERT_PRP = "valid-assert.prp"
     NO_RUNTIME_EXCEPTION_PRP = "no-runtime-exception.prp"
     NO_DEADLOCK_PRP = "no-deadlock.prp"
+    # SWAT's own: only a sink check's violation counts (svcomp/Sinks.py)
+    NO_INJECTION_PRP = Sinks.NO_INJECTION
 
+
+
+# The properties whose violations are AssertionErrors: any under valid-assert, the sink oracle's
+# under no-injection (svcomp/Sinks.py). Under both, a sink violation counts (with sinks on), and
+# another uncaught throwable ends its path without being one.
+ASSERTION_PROPERTIES: Final = (VerificationCategory.VALID_ASSERT_PRP, VerificationCategory.NO_INJECTION_PRP)
 
 
 class State:
@@ -308,7 +316,7 @@ class SVCompDriver:
                     logger.info(f'[SVCOMP] Target Assertion failed: {l}')
                     self.state.verdict = Verdict.VIOLATION
                     return Action.REPORTVERDICT
-                if self.sinks() and Sinks.is_violation_line(l) and self.verification_category == VerificationCategory.VALID_ASSERT_PRP:
+                if self.sinks() and Sinks.is_violation_line(l) and self.verification_category in ASSERTION_PROPERTIES:
                     # The sink oracle's line: also when the program caught its AssertionError
                     logger.info(f'[SVCOMP] Sink violation: {l}')
                     self.state.verdict = Verdict.VIOLATION
@@ -317,7 +325,9 @@ class SVCompDriver:
                     logger.info(f'[SVCOMP] Uncaught Exception: {l}')
                     self.state.verdict = Verdict.VIOLATION
                     return Action.REPORTVERDICT
-                if ("[SWAT] Uncaught top-level RuntimeException in symbolic execution" in l or "[SWAT] Uncaught top-level checked exception in symbolic execution" in l) and self.verification_category == VerificationCategory.VALID_ASSERT_PRP:
+                if ("[SWAT] Uncaught top-level RuntimeException in symbolic execution" in l or "[SWAT] Uncaught top-level checked exception in symbolic execution" in l) and self.verification_category in ASSERTION_PROPERTIES:
+                    # Not a violation (under no-injection the program's own AssertionError neither),
+                    # but the path ends here, and there is no SAFE (see Relevance)
                     logger.info(f'[SVCOMP] Uncaught Exception: {l}')
                     Database.instance().record_uncaught_exception(ENDPOINT_ID)
                     if received_trace:
@@ -396,6 +406,8 @@ class SVCompDriver:
             return "java.lang.AssertionError" in line and "java.lang.AssertionError: [SWAT]" not in line
         if self.verification_category == VerificationCategory.NO_RUNTIME_EXCEPTION_PRP:
             return "[SWAT] Uncaught top-level RuntimeException in symbolic execution" in line
+        if self.verification_category == VerificationCategory.NO_INJECTION_PRP:
+            return Sinks.is_violation_line(line)
         return False
 
     def drop_violations(self, output: List[str]) -> List[str]:

@@ -157,7 +157,8 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   valid-assert; under no-runtime-exception the sites that may raise a RuntimeException plus the
   `uncaught[T]` nodes of RuntimeException types (`runtimeExceptionPointIds`, from the property
   pre-check's value analysis, cfg-extraction `RaiseSites`). Incomplete nodes are target points too.
-  With `--sinks` the sink calls are in `assertionPointIds` too (see "Sink checks").
+  With `--sinks` the sink calls are in `assertionPointIds` too; under no-injection the targets are
+  `sinkPointIds` (see "Sink checks").
   - **No-runtime-exception is opt-in in the harness** (`svcomp test run --sa-no-runtime-exception`;
     the explorer prunes whenever it gets `--sa-path`). On the 736 tasks (300 s, 2026-10-24) it is
     sound (no false SAFE) and cuts queries on the solved SAFE tasks by a third, but solves nothing
@@ -364,10 +365,11 @@ its `.yml` (harness `--no-user-facts` overrides). Never for SV-COMP, which measu
   `tests.test_relevance` (`UserFactsTest`).
 
 **Sink checks** (2026-12, `--sinks <file|default>`; Vul4J README 4.3, OWASP README section 5):
-calls to listed library methods are checked for an attack on their argument, under valid-assert.
-Off unless asked for: executor `-Dsinks=<file|default>` (config `sinks`), explorer `--sinks`
-(sv-comp, annotation and args mode), harness task option `swat-sinks: default` or a list file
-relative to the task (`svcomp/Sinks.py`).
+calls to listed library methods are checked for an attack on their argument, under valid-assert
+or SWAT's own property `no-injection.prp`. Off unless asked for: executor `-Dsinks=<file|default>`
+(config `sinks`), explorer `--sinks` (sv-comp, annotation and args mode), harness task option
+`swat-sinks: default` or a list file relative to the task (`svcomp/Sinks.py`); `-prp
+no-injection.prp` (sv-comp mode only) implies `--sinks default` unless `--sinks` names a list.
 
 - **The list** is cfg-extraction's `SinkList` (bundled in the loops jar; format, default list and
   what is left for later in cfg-extraction's CLAUDE.md "Sinks"): command (`Runtime.exec`,
@@ -407,8 +409,25 @@ relative to the task (`svcomp/Sinks.py`).
   loss, so SAFE needs the attack-free paths to pass constants (or a task-local stub sink); the loop
   of the command and SQL checks over a symbolic string never exhausts. Callbacks (toString, lambdas
   run by library code) are not tracked symbolically, so a sink there ends UNKNOWN, never SAFE.
-- **Results:** swat-benchmarks `sinks` (RESULTS.md, "Sink checks"); `SinkTransformerSpec`,
-  `SinkChecksSpec`, explorer `tests.test_sinks`; `scripts/check-prepare.py --sinks default`.
+- **Two properties.** valid-assert with `--sinks`: a sink violation is one more failing assert
+  (targets `assertionPointIds`, the program's asserts and the checks). `no-injection.prp`
+  (swat-benchmarks `properties/`, harness category `no-injection.prp`, SA on as for valid-assert):
+  only the oracle's line is a violation; the program's own AssertionError and any other uncaught
+  throwable end their path (`record_uncaught_exception`, `mark_last_leaf_abnormal`: no SAFE once
+  one ran, as under valid-assert). Targets `sinkPointIds` (cfg-extraction "Sinks": the sink calls,
+  the oracle's AssertionErrors, clinit triggers and, if a callback may reach a sink, every library
+  call, all for sinks alone); the callback flag is `callbacksReachingSink` or `sinkMethodRefs`
+  (`SAGraph.CALLBACK_FLAGS`; `sinkMethodRefs` counts under valid-assert too). Not in
+  `PropertyPreCheck.PROVES`. A branch that only decides the program's own assert is pruned there.
+- **Not done:** a taint report (whether the failing argument depends on input; design: the
+  executor records the symbolic variables of the checked value at `SinkChecks.violation`, e.g. by
+  the dead `Intrinsics.checkSink`/`InternalInvocation.checkSink` stub, in a trace field the explorer
+  writes to `stats.json`; a call from the oracle into SWAT's classes would be a library call the
+  extractor and the callback RTA must model, cfg-extraction `NoCallbackModel`/`InstantiatedTypes`).
+  TargetDriver has no no-injection mode (its `--sinks` graph uses `assertionPointIds`).
+- **Results:** swat-benchmarks `sinks` (RESULTS.md, "Sink checks", "no-injection"); `SinkTransformerSpec`,
+  `SinkChecksSpec`, explorer `tests.test_sinks`, `tests.test_no_injection`; `scripts/check-prepare.py
+  --sinks default`.
 
 **Loop summaries** (applied by executor `symbolic/summary`): diamonds (an int `if` whose sides are
 straight-line int arithmetic on locals, also nested, also `/`/`%` by constants, also with `&&`/`||`

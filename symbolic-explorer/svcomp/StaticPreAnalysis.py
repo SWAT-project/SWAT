@@ -9,9 +9,10 @@ The graph is built in a private ``SAGraph`` and only handed out once it is fully
 explorer never sees a half-loaded graph. ``cancel()`` kills the extractor and joins the thread, so
 no Java process outlives the explorer when exploration finishes first.
 
-The graph names the target points of two properties: asserts (``new AssertionError`` sites) for
-valid-assert, and the sites that may raise a RuntimeException for no-runtime-exception (found with
-the property pre-check's value analysis, see cfg-extraction's RaiseSites). Under any other property
+The graph names the target points of three properties: asserts (``new AssertionError`` sites) for
+valid-assert, the sites that may raise a RuntimeException for no-runtime-exception (found with
+the property pre-check's value analysis, see cfg-extraction's RaiseSites), and the sink calls and
+checks for no-injection (built with sinks, see svcomp/Sinks.py). Under any other property
 the pre-analysis is not run at all. A graph whose program may run application code outside main's
 call tree (another thread, a shutdown hook, an uncaught-exception handler) is not used either, see
 ``SAGraph.async_entry_sites``.
@@ -49,6 +50,7 @@ SVCOMP_MAIN_CLASS = "Main"
 SA_TARGETS = {
     "valid-assert.prp": "assertionPointIds",
     "no-runtime-exception.prp": "runtimeExceptionPointIds",
+    Sinks.NO_INJECTION: "sinkPointIds",
 }
 
 

@@ -16,6 +16,17 @@ injection) goes to three places:
   name (``unlistedSinkOverrides``): the executor matches the owner the call instruction names, so
   it does not check those.
 
+Two properties use the checks (sv-comp mode):
+
+- valid-assert with ``--sinks``: a sink violation is one more failing assert, next to the program's
+  own; the graph's targets are ``assertionPointIds`` (asserts and sink checks);
+- ``no-injection.prp`` (``NO_INJECTION``): only a sink violation is a violation, the program's own
+  AssertionErrors end their path like any uncaught exception (no SAFE then, as under valid-assert).
+  It implies ``--sinks default`` unless ``--sinks`` names a list. The graph's targets are
+  ``sinkPointIds``: the sink calls, the oracle's AssertionErrors in prepared classes, the triggers
+  of static initializers and (if a callback may reach a sink, ``callbacksReachingSink``) every
+  library call that may call back, all for sinks alone.
+
 Soundness: the property pre-check runs on the original classes, which have no checks, so it is
 off with sinks. SAFE needs a graph built with the same sinks that reports no unlisted owners
 (``safe_refusal``); without the pre-analysis there is no SAFE with sinks.
@@ -25,13 +36,20 @@ import os
 from typing import Any
 
 MARKER = "SWAT sink violation"
+# The property whose violations are the sink checks' alone
+NO_INJECTION = "no-injection.prp"
+
+
+def is_no_injection(args: Any) -> bool:
+    return os.path.basename(getattr(args, "property", None) or "") == NO_INJECTION
 
 
 def spec(args: Any) -> str | None:
-    """The sink list of the run: ``default``, an absolute file path, or None."""
+    """The sink list of the run: ``default``, an absolute file path, or None. no-injection
+    without ``--sinks`` checks the default list."""
     value = getattr(args, "sinks", None)
     if not value:
-        return None
+        return "default" if is_no_injection(args) else None
     return value if value == "default" else os.path.abspath(value)
 
 

@@ -6,8 +6,8 @@ the execution tree.
 Terms used here, in dfs and in Relevance:
 
 * **target point**: a node whose execution may violate the property being checked: an assertion
-  point under valid-assert, a site that may raise a RuntimeException under no-runtime-exception
-  (later also shell calls, SQL statements). `SANode.isTarget`.
+  point under valid-assert, a site that may raise a RuntimeException under no-runtime-exception,
+  a sink call or check under no-injection (svcomp/Sinks.py). `SANode.isTarget`.
 * **interesting**: a target point is reachable from a node, given the walk's call stack
   (`is_interesting`). dfs prunes the sides of branches that are not interesting.
 * **call stack** (`CallStack`): the call sites the walk entered to get where it is.
@@ -264,13 +264,22 @@ def unwind_pseudo(pseudo_type: str, stack: CallStack) -> list[tuple[SANode, Call
 
 # --- keys: checking the walk against the trace, and finding the graph again --------------------
 
+# Per target list: the metadata fields that say a callback (library code calling application code)
+# may reach one of its targets (GraphIndex.callbacks_reach_assert). Runtime exceptions need none.
+CALLBACK_FLAGS: Final = {
+    "assertionPointIds": ("callbacksReachingAssert", "sinkMethodRefs"),
+    "sinkPointIds": ("callbacksReachingSink", "sinkMethodRefs"),
+}
+
+
 @dataclass(eq=False)
 class GraphIndex:
     """The nodes of a graph by key (branches and call sites; see check_branch), and main's method."""
     keys: dict[str, SANode]
     root_method: str | None
-    # Application code that library code may call back can reach an assert (the extractor's
-    # callbacksReachingAssert). Such a callback may also run once main's frame is gone (a shutdown
+    # Application code that library code may call back can reach a target (the extractor's
+    # callbacksReachingAssert, or callbacksReachingSink for sinkPointIds; see CALLBACK_FLAGS).
+    # Such a callback may also run once main's frame is gone (a shutdown
     # hook, a finalizer, a thread still running), so leaving main is then interesting too.
     callbacks_reach_assert: bool = False
     # The entry method has a caller the graph does not show (TargetDriver's PARAMETER window, or
@@ -726,8 +735,9 @@ class SAGraph:
                         open_entry: bool | Callable[[str | None], bool] = False) -> None:
         """
         Loads the extractor's graph. `targets` names the metadata field with the target points of
-        the property being checked: assertionPointIds (valid-assert) or runtimeExceptionPointIds
-        (no-runtime-exception). A graph without it cannot be used for that property (KeyError).
+        the property being checked: assertionPointIds (valid-assert), runtimeExceptionPointIds
+        (no-runtime-exception) or sinkPointIds (no-injection, a graph built with sinks). A graph
+        without it cannot be used for that property (KeyError).
 
         With `slicing`, and if the graph carries data-flow facts, also computes which branches are
         irrelevant to those targets (see Relevance).
@@ -826,13 +836,13 @@ class SAGraph:
         self.rta_dropped = {m for m in map(method_key, metadata.get("callbacksDroppedByRta") or ()) if m is not None}
 
         self.entry_node = self.nodes[self.json_graph["entryNodeId"]]
-        # Callbacks are only an extra concern for asserts: for runtime exceptions, every library call
-        # that may call back into the application is a target point itself (see the extractor).
+        # Callbacks are only an extra concern for asserts and sinks: for runtime exceptions, every
+        # library call that may call back into the application is a target point itself (see the
+        # extractor). A method reference to a sink (sinkMethodRefs) is one more such callback.
         if callable(open_entry):
             open_entry = open_entry(self.entry_node.method)
         graph_index = GraphIndex(keys, self.entry_node.method,
-                                 callbacks_reach_assert=targets == "assertionPointIds"
-                                 and bool(metadata.get("callbacksReachingAssert")),
+                                 callbacks_reach_assert=any(metadata.get(flag) for flag in CALLBACK_FLAGS.get(targets, ())),
                                  open_entry=bool(open_entry))
         for n in self.nodes.values():
             n.graph_index = graph_index

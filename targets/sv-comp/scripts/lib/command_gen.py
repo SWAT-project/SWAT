@@ -43,10 +43,11 @@ def generate_command(ver_task: VerificationTask, logging_dir: Path, port: int=80
     config_path = SCRIPT_DIR / '..' / config_file
     library_path = BASE_PATH / 'libs' / 'java-library-path'
     sa_path = BASE_PATH.parent / 'cfg-extraction'
-    # The graph has target points for valid-assert and no-runtime-exception only (the explorer
-    # enforces this too, see StaticPreAnalysis.SA_TARGETS). Under no-runtime-exception it is opt-in:
-    # sound, but it costs more than it saves on sv-benchmarks so far (see CLAUDE.md, Targets per property).
-    sa_properties = (VerificationCategory.VALID_ASSERT_PRP,) + \
+    # The graph has target points for valid-assert, no-runtime-exception and no-injection only (the
+    # explorer enforces this too, see StaticPreAnalysis.SA_TARGETS). Under no-runtime-exception it is
+    # opt-in: sound, but it costs more than it saves on sv-benchmarks so far (see CLAUDE.md, Targets
+    # per property). Under no-injection SAFE needs the graph (svcomp/Sinks.py).
+    sa_properties = (VerificationCategory.VALID_ASSERT_PRP, VerificationCategory.NO_INJECTION_PRP) + \
         ((VerificationCategory.NO_RUNTIME_EXCEPTION_PRP,) if sa_no_runtime_exception else ())
     no_sa = no_sa or ver_task['category'] not in sa_properties
 

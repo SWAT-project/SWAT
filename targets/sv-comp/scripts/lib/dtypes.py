@@ -16,6 +16,8 @@ class VerificationCategory(enum.Enum):
     VALID_ASSERT_PRP = "valid-assert.prp"
     NO_RUNTIME_EXCEPTION_PRP = "no-runtime-exception.prp"
     NO_DEADLOCK_PRP = "no-deadlock.prp"
+    # SWAT's own (swat-benchmarks): only a sink check's violation counts (explorer svcomp/Sinks.py)
+    NO_INJECTION_PRP = "no-injection.prp"
 
 class Command(TypedDict):
     target_dir: Path
