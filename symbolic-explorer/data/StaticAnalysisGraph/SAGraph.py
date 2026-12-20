@@ -19,7 +19,7 @@ Terms used here, in dfs and in Relevance:
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Callable, Final, Literal, Optional, Tuple, TypedDict, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Final, Iterable, Literal, Optional, Tuple, TypedDict, Union, cast
 from collections import deque
 from enum import Enum
 import json
@@ -41,7 +41,42 @@ ExceptionChain = Tuple[str, ...]
 # exception in flight), or `*`, which stands for every location.
 Location = str
 # What a statement does to locations: those it may write, and those it reads to compute them.
+# From dataflowFacts version 2 on, either list may also hold references `@<name>` to the graph's
+# location sets (see expand_locations).
 Effect = Tuple[Tuple[Location, ...], Tuple[Location, ...]]
+# The graph's location sets (metadata locationSets, dataflowFacts version 2, cfg-extraction
+# LocationSets), by name: each a list of global locations and references to other sets.
+LocationSets = Dict[str, Tuple[Location, ...]]
+LOCATION_SET_REF: Final = "@"
+# The versions of the extractor's data-flow facts (metadata dataflowFacts) this reads: 2 adds
+# location sets.
+DATAFLOW_FACTS_VERSIONS: Final = (1, 2)
+
+
+def is_location_set(location: Location) -> bool:
+    """Whether `location` is a reference `@<name>` to a location set."""
+    return location.startswith(LOCATION_SET_REF)
+
+
+def expand_locations(locations: Iterable[Location], sets: LocationSets) -> tuple[Location, ...]:
+    """
+    The locations a list of the data-flow facts stands for: in order, each reference `@<name>`
+    replaced by what its set stands for, each location kept at its first occurrence only. For a
+    graph of dataflowFacts version 2, this is exactly the list of version 1 (cfg-extraction
+    LocationSets).
+    """
+    out: dict[Location, None] = {}
+
+    def add(locs: Iterable[Location], depth: int) -> None:
+        if depth > len(sets):
+            raise ValueError("location sets refer to each other in a cycle")
+        for loc in locs:
+            if is_location_set(loc):
+                add(sets[loc[len(LOCATION_SET_REF):]], depth + 1)
+            else:
+                out.setdefault(loc, None)
+    add(locations, 0)
+    return tuple(out)
 
 
 class CallFacts(TypedDict, total=False):
@@ -292,6 +327,8 @@ class GraphIndex:
     # ignores where the executor applied them, and those it used.
     refuted_facts: frozenset[str] = frozenset()
     user_facts: frozenset[str] = frozenset()
+    # The graph's location sets (see LocationSets), which the nodes' data-flow facts refer to.
+    location_sets: LocationSets = field(default_factory=dict)
 
 
 # The trace stack: the executor's view of the call stack at a branch, as the walk tracks it from the
@@ -750,6 +787,14 @@ class SAGraph:
         metadata = self.json_graph["metadata"]
         if targets not in metadata:
             raise KeyError(f"the graph has no {targets}: it was made by an extractor that does not know this property")
+        location_sets: LocationSets = {name: tuple(locs) for name, locs in (metadata.get("locationSets") or {}).items()}
+        for name, locs in location_sets.items():
+            for loc in locs:
+                if is_location_set(loc):
+                    if loc[len(LOCATION_SET_REF):] not in location_sets:
+                        raise ValueError(f"location set {name} refers to an unknown set {loc}")
+                elif loc.startswith("l:") or loc.startswith("p:") or loc == "ret":
+                    raise ValueError(f"location set {name} holds the local location {loc}")
 
         for json_node in self.json_graph["nodes"]:
             chain = json_node.get("exceptionTypeChain")
@@ -843,7 +888,7 @@ class SAGraph:
             open_entry = open_entry(self.entry_node.method)
         graph_index = GraphIndex(keys, self.entry_node.method,
                                  callbacks_reach_assert=any(metadata.get(flag) for flag in CALLBACK_FLAGS.get(targets, ())),
-                                 open_entry=bool(open_entry))
+                                 open_entry=bool(open_entry), location_sets=location_sets)
         for n in self.nodes.values():
             n.graph_index = graph_index
 
@@ -856,9 +901,12 @@ class SAGraph:
                 node.isTarget = True
 
         compute_summaries(list(self.nodes.values()))
-        if slicing and metadata.get("dataflowFacts"):
+        # A version of the facts this does not know may mean something else (version 2 added
+        # location sets, which version 1's reader would take for locations): no slicing then.
+        if slicing and metadata.get("dataflowFacts") in DATAFLOW_FACTS_VERSIONS:
             from data.StaticAnalysisGraph.Relevance import Relevance
-            relevance = Relevance(self.nodes.values(), open_entry=self.entry_node if open_entry else None)
+            relevance = Relevance(self.nodes.values(), open_entry=self.entry_node if open_entry else None,
+                                  location_sets=location_sets)
             self.relevance_stats = relevance.compute()
             graph_index.refuted_facts = frozenset(getattr(relevance, "refuted_facts", ()))
             graph_index.user_facts = frozenset(getattr(relevance, "user_facts", ()))

@@ -28,9 +28,23 @@ ISE_CHAIN = ['java.lang.IllegalStateException', 'java.lang.RuntimeException', 'j
 class FactGraph(GraphBuilder):
     """A GraphBuilder whose nodes carry data-flow facts and a method."""
 
+    # Set by _PackedSets: load() moves the global locations of every list of the facts into
+    # location sets (dataflowFacts version 2), see packed().
+    pack_sets = False
+
     def __init__(self):
         super().__init__()
         self.metadata['dataflowFacts'] = 1
+
+    def load(self, open_entry=False):
+        if not FactGraph.pack_sets or 'dataflowFacts' not in self.metadata:
+            return super().load(open_entry)
+        nodes, metadata = self.nodes, self.metadata
+        self.nodes, self.metadata = packed(nodes, metadata)
+        try:
+            return super().load(open_entry)
+        finally:
+            self.nodes, self.metadata = nodes, metadata
 
     def at(self, id, method='main', dataflow=(), control=(), terminates=False, call=None, **kw):
         self.node(id, **kw)
@@ -45,6 +59,35 @@ class FactGraph(GraphBuilder):
         if call is not None:
             n['call'] = call
         return self
+
+
+def packed(nodes, metadata):
+    """
+    The graph's nodes and metadata with the global locations of each list of the facts in location
+    sets: the list keeps its locals and refers to a set `s<k>` holding its first global location and
+    a reference to a set `s<k>i` with the others (a set referring to a set).
+    """
+    from data.StaticAnalysisGraph.Relevance import is_local
+    sets = dict(metadata.get('locationSets', {}))
+    out = []
+    for n in nodes:
+        if 'dataflow' in n:
+            pairs = []
+            for pair in n['dataflow']:
+                new = []
+                for locs in pair:
+                    glob = [l for l in locs if not is_local(l)]
+                    if not glob:
+                        new.append(list(locs))
+                        continue
+                    k = len(sets)
+                    sets[f's{k}i'] = glob[1:]
+                    sets[f's{k}'] = [glob[0], f'@s{k}i']
+                    new.append([l for l in locs if is_local(l)] + [f'@s{k}'])
+                pairs.append(new)
+            n = dict(n, dataflow=pairs)
+        out.append(n)
+    return out, dict(metadata, dataflowFacts=2, locationSets=sets)
 
 
 def example(body=None, extra=None):
@@ -323,9 +366,13 @@ class OpenEntryTest(unittest.TestCase):
         self.assertEqual(irrelevant(window().load(open_entry=True)), {'d'})
 
     def test_state_left_behind_decides_in_the_caller(self):
-        g = window([(['f:f:int'], [])])
+        g = window([(['f:f:int'], ['f:src:int'])])
         self.assertEqual(irrelevant(g.load()), {'b', 'd'})
         self.assertEqual(irrelevant(g.load(open_entry=True)), {'d'})
+        # what the state is computed from is read too
+        self.assertNotIn('f:f:int', _rel(g.load()))
+        opened = g.load(open_entry=True)
+        self.assertLessEqual({'f:f:int', 'f:src:int'}, _rel(opened, opened.entry_node))
 
     def test_an_exception_the_caller_may_catch_decides_there(self):
         g = window(throws=True)
@@ -344,10 +391,10 @@ class OpenEntryTest(unittest.TestCase):
         self.assertEqual(irrelevant(g), {'d'})
 
 
-def _rel(g):
+def _rel(g, open_entry=None):
     """The relevant locations of `g`."""
     from data.StaticAnalysisGraph.Relevance import Relevance
-    r = Relevance(g.nodes.values())
+    r = Relevance(g.nodes.values(), open_entry=open_entry)
     r.compute()
     return r.relevant_locations
 
@@ -628,6 +675,97 @@ class HubTest(_ForcedHubs, unittest.TestCase):
         self.assertIn('main|l:i', _rel(g))
         self.assertIn('g:y', _rel(g))
         self.assertFalse(any(l.startswith('\0') for l in _rel(g)), 'a hub in the relevant locations')
+
+
+class _PackedSets:
+    """Mixin: the graphs keep their global locations in location sets (packed()), which Relevance
+    does not expand. The tests of the class it is mixed into must give the same results."""
+
+    def setUp(self):
+        FactGraph.pack_sets = True
+        super().setUp()
+
+    def tearDown(self):
+        FactGraph.pack_sets = False
+        super().tearDown()
+
+
+class RelevanceWithSetsTest(_PackedSets, RelevanceTest):
+    pass
+
+
+class OpenEntryWithSetsTest(_PackedSets, OpenEntryTest):
+    pass
+
+
+class UserFactsWithSetsTest(_PackedSets, UserFactsTest):
+    pass
+
+
+class HubWithSetsTest(_PackedSets, HubTest):
+    pass
+
+
+class LocationSetsTest(unittest.TestCase):
+    """Location sets (dataflowFacts version 2, cfg-extraction LocationSets)."""
+
+    def test_expansion_keeps_the_first_occurrence_in_order(self):
+        from data.StaticAnalysisGraph.SAGraph import expand_locations
+        sets = {'a': ('g:lib', 'f:x:int', '@b'), 'b': ('f:y:int', 'g:lib', '*')}
+        self.assertEqual(expand_locations(['f:y:int', '@a', 'l:r'], sets), ('f:y:int', 'g:lib', 'f:x:int', '*', 'l:r'))
+        with self.assertRaises(ValueError):
+            expand_locations(['@c'], {'c': ('@d',), 'd': ('@c',)})
+
+    def test_an_unknown_version_of_the_facts_slices_nothing(self):
+        g = example()
+        self.assertEqual(irrelevant(g.load()), {'h', 'b'})
+        g.metadata['dataflowFacts'] = 3
+        self.assertEqual(irrelevant(g.load()), set())
+
+    def test_an_empty_set_is_nothing(self):
+        # The target reads only an empty set (through another set): nothing is relevant, so what a
+        # write to anything reads is not either, as with the sets expanded
+        for sets in ({'e': []}, {'e': ['@f'], 'f': []}):
+            g = FactGraph()
+            g.at('w', dataflow=[(['*'], ['l:i'])])
+            g.at('t', assertion=True, dataflow=[(['l:e'], ['@e'])])
+            g.at('ret', exit=True)
+            g.edge('w', 't').edge('t', 'ret')
+            g.metadata.update(dataflowFacts=2, locationSets=sets)
+            self.assertEqual(_rel(g.load()), set())
+
+    def test_a_set_with_a_local_is_rejected(self):
+        g = example()
+        g.metadata.update(dataflowFacts=2, locationSets={'s0': ['l:i']})
+        with self.assertRaises(ValueError):
+            g.load()
+
+    def test_a_library_call_that_may_write_anything_through_a_set(self):
+        # p calls the library, which may call back into anything (ANY in the callbacks' set): it
+        # may write val, so the loop is relevant, as with the set expanded
+        for sets in ({'cb': ['*', 'f:f:int']}, {'cb': ['f:f:int', '@any'], 'any': ['*']}):
+            g = example({'dataflow': [(['g:lib', '@cb'], ['l:i', '@cb'])]})
+            g.metadata.update(dataflowFacts=2, locationSets=sets)
+            self.assertEqual(irrelevant(g.load()), set())
+        g = example({'dataflow': [(['g:lib', '@cb'], ['l:i', '@cb'])]})
+        g.metadata.update(dataflowFacts=2, locationSets={'cb': ['f:f:int', 'g:lib']})
+        self.assertEqual(irrelevant(g.load()), {'h', 'b'})
+
+    def test_a_set_read_by_the_assert_makes_what_its_writers_read_relevant(self):
+        # p writes the set from l:i; the assert reads the set (through a call reading it): all of
+        # it, so l:i becomes relevant, and a set nobody relevant reads leaves l:i irrelevant
+        def reads(read):
+            def extra(g):
+                g.nodes[[n['id'] for n in g.nodes].index('ae')]['dataflow'] = [[['l:e'], read]]
+            return extra
+        for read, relevant in ((['@cb'], True), (['f:g:int'], True), (['f:h:int'], False), (['@other'], False)):
+            g = example({'dataflow': [(['g:out', '@cb'], ['l:i'])]}, reads(read))
+            g.metadata.update(dataflowFacts=2, locationSets={'cb': ['f:f:int', 'f:g:int'], 'other': ['f:h:int']})
+            g = g.load()
+            self.assertEqual('main|l:i' in _rel(g), relevant, read)
+            self.assertFalse(any(l.startswith('\0') for l in _rel(g)), 'a hub in the relevant locations')
+            if relevant:
+                self.assertTrue({'f:f:int', 'f:g:int'} <= _rel(g) or read == ['f:g:int'])
 
 
 if __name__ == '__main__':
