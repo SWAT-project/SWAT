@@ -1626,68 +1626,75 @@ graphs of 85 and 500 MB with the scope, 784 MB for 38 without; data flow was 88%
 **Change** (branch `niklas/sa-sets`, both repos, from `niklas/sa-time`). cfg-extraction
 `LocationSets` writes the sets `DataflowFacts` computes once and adds to many lists (callbacks,
 transitive walks of unresolved calls, static initializers; field locations resolved as on the
-nodes) once, in `metadata.locationSets`, and a dataflow list refers to one as `@<name>`
-(`dataflowFacts` 2). A list stands for its expansion: in order, references replaced by their sets'
-expansions, each location at its first occurrence; a list refers to a set only where that expansion
-is exactly the list of version 1 (`-ea` checks every list; `-Dcfg.locationSets=off` writes version
-1). Sets may refer to smaller sets. SWAT's `SAGraph` loads and checks the sets
-(`expand_locations` for plain lists); `Relevance` keeps each set as two hubs instead of expanding
-it: reading the set reads its locations, each location depends on the set's write hub, and every
-pair writing the set makes that hub depend on what it reads (a set holding `*` also writes `*`).
-An unknown `dataflowFacts` version now slices nothing: a version-1 reader would take `@s0` for a
-location and miss the set's writes, so SWAT and the extractor must be updated together.
+nodes) once, in `metadata.locationSets`, and a dataflow list refers to those it holds whole as
+`@<name>` (`dataflowFacts` 2). A list is a set: its own locations and those of the sets it refers
+to, in no order; expanded, it holds exactly the locations of the list of version 1 (`-ea` checks
+every list; `-Dcfg.locationSets=off` writes version 1). Nothing read the order of a list: SWAT's
+`Relevance` makes sets of them, `--compare-graphs` sorts them. The sets referred to are factored by
+what they share: the two sharing the most get their intersection as a set of their own (or one
+becomes the other's parent), until no two share 16 locations. The walks that include the callbacks
+share most of their locations: 76's 24 sets of ~12,000 have a common core of 10,419, now written
+once. SWAT's `SAGraph` loads and checks the sets (`expand_locations` for plain lists); `Relevance`
+keeps each set as two hubs instead of expanding it: reading the set reads its locations, each
+location depends on the set's write hub, and every pair writing the set makes that hub depend on
+what it reads (a set holding `*` also writes `*`). An unknown `dataflowFacts` version now slices
+nothing: a version-1 reader would take `@s0` for a location and miss the set's writes, so SWAT and
+the extractor must be updated together.
+
+A first version kept the order (a list expanded to the version-1 list in order, first occurrence
+kept) and could therefore not share between sets holding the same locations in different orders:
+38/76 came to 15.5/18.4 MB, 14.7 MB of 76 being set definitions. Its harness runs are below too.
 
 **Size and time** (explorations' scope, old jar -> new, one at a time on a loaded machine; loading
 as `StaticPreAnalysis` does, valid-assert, best of 3, base `28cce10` -> new):
 
 | Vul4J graph | sets (locations) | graph | extractor | JSON write | load (parse) |
 |---|---|---|---|---|---|
-| 38 vuln | 19 (145,007) | 85.5 -> 15.5 MB | 33.0 -> 31.9 s | 0.28 -> 0.08 s + 0.26 s sharing | 0.96 (0.31) -> 0.16 (0.05) s |
-| 76 vuln | 24 (175,351) | 499.5 -> 18.4 MB | 32.0 -> 30.5 s | 1.36 -> 0.11 s + 0.55 s sharing | 6.4 (1.6) -> 0.27 (0.04) s |
-| 44 fixed | 4 (14,220) | 27.1 -> 1.9 MB | 21.1 -> 20.3 s | 0.13 -> 0.04 s + 0.08 s | 0.33 (0.10) -> 0.02 (0.01) s |
-| 17 vuln | 11 (15,624) | 38.7 -> 1.9 MB | 6.8 -> 6.4 s | 0.17 -> 0.04 s + 0.09 s | 0.43 (0.14) -> 0.02 (0.01) s |
-| 38 vuln, no scope | 48 (606,442) | 784 -> 59.8 MB | 67 s (new) | 0.22 s + 1.7 s sharing | 11.2 (2.7) -> 1.7 (0.27) s |
+| 38 vuln | 9 (12,136) | 85.5 -> 2.2 MB | 33.2 -> 32.9 s | 0.28 -> 0.03 s + 0.22 s sharing | 0.96 (0.31) -> 0.03 (0.01) s |
+| 76 vuln | 8 (13,567) | 499.5 -> 3.6 MB | 35.1 -> 32.7 s | 1.36 -> 0.06 s + 0.57 s sharing | 6.4 (1.6) -> 0.07 (0.01) s |
+| 44 fixed | 3 (7,742) | 27.1 -> 1.3 MB | 20.7 -> 22.2 s | 0.13 -> 0.04 s + 0.07 s | 0.33 (0.10) -> 0.01 (0.00) s |
+| 17 vuln | 3 (2,538) | 38.7 -> 0.6 MB | 9.0 -> 6.6 s | 0.17 -> 0.03 s + 0.06 s | 0.43 (0.14) -> 0.01 (0.00) s |
+| 38 vuln, no scope | 17 (20,978) | 784 -> 3.1 MB | 61 s (new) | 0.05 s + 1.2 s sharing | 11.2 (2.7) -> 0.05 (0.01) s |
 
 The old write times are those of the new serializer writing version 1 (the old one built the whole
-string first). With an open entry (TargetDriver) 76 loads in 7.3 -> 0.28 s; the version-1 path of
-the new code is as fast as the base (6.45 vs 6.37 s). In these graphs every branch is relevant
-anyway (`all_relevant`: a library call that may call back writes and reads `*`), so the relevance
-analysis itself is fast either way. On sv-benchmarks 68 of 636 sweep graphs use sets (50.0 ->
-49.4 MB in total).
+string first). The extractor times vary by a few seconds between runs either way. With an open
+entry (TargetDriver) 76 loads in 7.3 -> 0.07 s; on version-1 graphs the new code is as fast as the
+base (6.45 vs 6.37 s). In these graphs every branch is relevant anyway (`all_relevant`: a library
+call that may call back writes and reads `*`), so the relevance analysis itself is fast either way.
+On sv-benchmarks 68 of 636 sweep graphs use sets (50.0 -> 49.4 MB in total).
 
-**Equivalence.** `regression_sweep.py --compare-graphs` expands the sets: sv-benchmarks sweep
-(prepared, scoped) 1908 of 1908 files identical to `v7`, no status or load changes; the Vul4J graphs
-above (38, 76, 44 fixed, 17; and 38 without a scope) identical to the reference graphs of the old
-jar, to a rerun of the old jar, and with `-Dcfg.locationSets=off`. `relevance_equiv.py` (old
-`Relevance` on the expanded facts, new on the references and on the expanded facts): same
-per-branch results, stats and relevant locations on the 636 sweep graphs and on the eight Vul4J
-graphs of both formats, both properties, with and without an open entry. `test_relevance` reruns
-its relevance, open-entry, user-fact and hub tests with every global location packed into nested
-sets (`*WithSetsTest`); mutants that ignore a set's reads, writes or `*` fail them.
+**Equivalence.** `regression_sweep.py --compare-graphs` expands the sets (and sorts lists): the
+sv-benchmarks sweep (prepared, scoped) 1908 of 1908 files identical to `v7`, no status or load
+changes; the Vul4J graphs above (38, 76, 44 fixed, 17; and 38 without a scope) identical to the
+reference graphs of the old jar and to a rerun of it. `relevance_equiv.py` (old `Relevance` on the
+expanded facts, new on the references and on the expanded facts): same per-branch results, stats
+and relevant locations on the 636 sweep graphs and the four Vul4J graphs, and (old against new) on
+the version-1 Vul4J graphs, both properties, with and without an open entry. `test_relevance`
+reruns its relevance, open-entry, user-fact and hub tests with every global location packed into
+nested sets (`*WithSetsTest`); mutants that ignore a set's reads, writes or `*` fail them.
+`LocationSetsSpec`: lists in any order, sets with equal contents, factoring, random lists.
 
 **Harness** (300 s, 32 workers, coverage order; base runs from "Static pre-analysis cost"):
 
-| run | base | new | points | verdict changes | SA per task, median (sum) |
-|---|---|---|---|---|---|
-| sv-benchmarks valid-assert | `run_20261220_153435` | `run_20261220_192648` | 1116 / 1116 | none | 0.97 s -> 1.02 s (1025 s -> 1075 s) |
-| swat-benchmarks valid-assert | `run_20261220_174637` | `run_20261220_194217` | 1061 / 1061 | none | 0.97 s -> 1.02 s (1161 s -> 1202 s) |
-| sv-benchmarks no-runtime-exception | `run_20261220_175428` | `run_20261220_195017` | 1302 / 1302 | none | (SA off by default) |
+| run | base | ordered sets | unordered sets | points | verdict changes | SA per task, median (sum) |
+|---|---|---|---|---|---|---|
+| sv-benchmarks valid-assert | `run_20261220_153435` | `run_20261220_192648` | `run_20261220_203220` | 1116 / 1116 / 1116 | none / none | 0.97 s -> 1.02 s / 1.02 s (1025 s -> 1075 s / 1051 s) |
+| swat-benchmarks valid-assert | `run_20261220_174637` | `run_20261220_194217` | `run_20261220_204733` | 1061 / 1061 / 1061 | none / none | 0.97 s -> 1.02 s / 0.97 s (1161 s -> 1202 s / 1175 s) |
+| sv-benchmarks no-runtime-exception | `run_20261220_175428` | `run_20261220_195017` | `run_20261220_205534` | 1302 / 1302 / 1302 | none / none | (SA off by default) |
 
-No false SAFE (the one `safe -> violation` of the no-runtime-exception run is in its base run
-too). Per task (978, 849 and 736 tasks): same verdicts, SA status and relevance statistics; the walk
-counts differ in 33, 5 and 12 tasks, all UNKNOWN on a time or resource limit (how far the search
-got). The SA time is the extractor's (sharing costs milliseconds on these graphs); the machine was
-at load 170 on 128 cores during the new runs.
+No false SAFE (the one `safe -> violation` of the no-runtime-exception runs is in the base run
+too). Per task (978, 849 and 736 tasks), in both versions: same verdicts, SA status and relevance
+statistics as the base; the last walk's counts differ in 33/34, 5/4 and 12/11 tasks, all ending on
+a time or resource limit or with the same verdict (how far the search got: such tasks differ
+between runs of the same code too). The SA time is the extractor's (sharing costs milliseconds on
+these graphs); the machine was at load 170 on 128 cores during the new runs.
 
 **Open.**
 
-- Set definitions are now most of a large graph (76: 14.7 of 16.5 MB, 175,351 locations): its 24
-  sets share a core of 10,419 locations (plus ~1,570 each) but hold them in different orders, and
-  an ordered expansion cannot share between them. Sets as unordered unions (a core set plus each
-  set's extras) would cut them to ~50,000 locations (~4 MB), at the cost of a list no longer
-  expanding to the version-1 list in order (`--compare-graphs` ignores list order anyway).
 - The SV-COMP archive pins the extractor by tag (`cfg-extraction.ref`); the next tag carries
   version 2 and must go with a SWAT that reads it.
+- A set referred to by one list only still costs a definition and a reference; not worth avoiding
+  at these sizes.
 
 ## Timeline of design changes
 
@@ -1719,4 +1726,4 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-12-18 | Sink checks (`--sinks`): a rewrite checks the arguments of listed sink calls (command, SQL, path), the extractor makes the calls target points | `niklas/vul4j-action-items-2` (both repos) | "Sink checks (`sinks`), 2026-12-18" |
 | 2026-12-20 | `no-injection.prp`: only sink violations count, targets `sinkPointIds` (sinks alone) | `niklas/vul4j-action-items-2` (both repos) | "The `no-injection` property, 2026-12-20" |
 | 2026-12-20 | SA cost: the extractor reads JDK class headers instead of converting the JDK and shares its data-flow walks; large data dependencies go through hubs in the relevance analysis (sv-benchmarks SA 4.5 s -> 1 s per task, same graphs and verdicts) | `niklas/sa-time` (both repos) | "Static pre-analysis cost, 2026-12-20" |
-| 2026-12-20 | Shared location sets: large data-flow sets written once (`dataflowFacts` 2), kept as hubs by `Relevance` (Vul4J 76 graph 500 -> 18 MB, load 6.4 -> 0.3 s; same graphs after expansion and same verdicts) | `niklas/sa-sets` (both repos) | "Shared location sets, 2026-12-20" |
+| 2026-12-20 | Shared location sets: large data-flow sets written once, unordered and factored by what they share (`dataflowFacts` 2), kept as hubs by `Relevance` (Vul4J 76 graph 500 -> 3.6 MB, load 6.4 -> 0.07 s; same graphs after expansion and same verdicts) | `niklas/sa-sets` (both repos) | "Shared location sets, 2026-12-20" |
