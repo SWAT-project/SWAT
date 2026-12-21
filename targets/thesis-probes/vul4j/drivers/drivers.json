@@ -1,0 +1,682 @@
+{
+ "_doc": "One entry per driver (key: the Vul4J number). Read by scripts/validate.py; fields in README section 10.",
+ "11": {
+  "vid": "VUL4J-11",
+  "cve": "CVE-2014-0050",
+  "cwe": "CWE-264",
+  "driver": "org.apache.commons.fileupload.Drive11",
+  "source": "org/apache/commons/fileupload/Drive11.java",
+  "sym": "org/apache/commons/fileupload/Drive11:drive",
+  "include": "org/apache/commons/fileupload:swatprobe",
+  "input": "int",
+  "seed": "15",
+  "seed_rule": "S1: MultipartStreamTest#testThreeParamConstructor (bufSize = boundary length + prefix + 1)",
+  "pov_input": "1 (MultipartStreamTest#testSmallBuffer: bufSize 1 with boundary \"myboundary\")",
+  "oracle": "Oracle.bounded: read calls on the 24-byte body <= 1000 (MultipartStream.skipPreamble terminates)",
+  "sinks": null,
+  "violate": [
+   "1",
+   "14"
+  ],
+  "fixed_clean": [
+   "15",
+   "4096"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Input is the buffer size (the PoV's varied quantity); boundary and a 24-byte body without the boundary are constants. Driver in the library package because ProgressNotifier's constructor is package-private. skipPreamble is FileUploadBase's first call on the stream. Vulnerable: bufSize <= 14 makes makeAvailable loop on read(buf, tail, 0) == 0; fixed: IllegalArgumentException (caught in main)."
+ },
+ "14": {
+  "vid": "VUL4J-14",
+  "cve": "CVE-2021-29425",
+  "cwe": "CWE-20",
+  "driver": "swatprobe.Drive14Sinks",
+  "source": "swatprobe/Drive14Sinks.java",
+  "sym": "swatprobe/Drive14Sinks:drive",
+  "include": "org/apache/commons/io:swatprobe",
+  "input": "String",
+  "seed": "//server/a/b.txt",
+  "seed_rule": "S1: FilenameUtilsTestCase (UNC names; seed of Drive14)",
+  "pov_input": "//../foo, \\\\..\\foo (canary form //../PWN, \\\\..\\PWN)",
+  "oracle": "sink:subpath at java/io/File.<init>(String,String) in Drive14Sinks.drive",
+  "sinks": "default",
+  "violate": [
+   "//../PWN",
+   "\\\\..\\PWN"
+  ],
+  "fixed_clean": [
+   "//../foo",
+   "/PWN",
+   "../PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "normalize() returns its result; the driver joins it to a fixed base with new File(base, name) as an application sanitizing a file name would. Drive14 (hand-written UNC-host oracle) stays for the earlier results."
+ },
+ "17": {
+  "vid": "VUL4J-17",
+  "cve": "HTTPCLIENT-1803 (no CVE)",
+  "cwe": "CWE-20",
+  "driver": "swatprobe.Drive17Sinks",
+  "source": "swatprobe/Drive17Sinks.java",
+  "sym": "swatprobe/Drive17Sinks:drive",
+  "include": "org/apache/http:swatprobe",
+  "input": "String",
+  "seed": "/path",
+  "seed_rule": "S1: TestURIBuilder#testPathEncoding (setScheme/setHost/setPath(\"/some path with blanks/\"))",
+  "pov_input": "@PWN/mypath (canary form of TestURIBuilder#testMalformedPath's \"@notexample.com/mypath\")",
+  "oracle": "sink:url at java/net/URI.<init>(Ljava/lang/String;) in URIBuilder.build",
+  "sinks": "default",
+  "violate": [
+   "PWN",
+   "@PWN",
+   "@PWN/mypath"
+  ],
+  "fixed_clean": [
+   "@notexample.com/mypath",
+   "/PWN",
+   "/../PWN",
+   "//PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Drive17 (hand-written authority check, README 3.2) stays; this is its sink-check variant. httpcore-4.4.6.jar is already in builds/VUL4J-17/<ver>/cp.txt, so extra_cp is empty. Call sequence differs from the PoV: new URIBuilder() + setScheme/setHost/setPath(input) instead of new URIBuilder(path).setHost(...)."
+ },
+ "18": {
+  "vid": "VUL4J-18",
+  "cve": "CVE-2019-0225",
+  "cwe": "CWE-22",
+  "driver": "swatprobe.Drive18",
+  "source": "swatprobe/Drive18.java",
+  "sym": "swatprobe/Drive18:drive",
+  "include": "org/apache/wiki:swatprobe",
+  "input": "String",
+  "seed": "/Wiki.jsp",
+  "seed_rule": "S1: WikiServletTest#testDoGet (request /JSPWiki/wiki/Wiki.jsp)",
+  "pov_input": "/Edit.jsp (WikiServletTest#testNastyDoPost: forward to an arbitrary JSP); canary form /../PWN",
+  "oracle": "sink:path at javax/servlet/http/HttpServletRequest.getRequestDispatcher (called in the driver as WikiServlet.doGet does)",
+  "sinks": "default",
+  "violate": [
+   "/../PWN"
+  ],
+  "fixed_clean": [
+   "/Edit.jsp",
+   "/../../PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Stripes MockHttpServletRequest (test dependency, plain class) carries the path info. DefaultURLConstructor has a no-arg constructor; getForwardPage needs no engine. WikiServlet.doGet's forward string is mirrored with the engine's values as constants (UTF-8, front page Main, encodeName = URLEncoder.encode UTF-8). WikiServlet's own call names javax/servlet/http/HttpServletRequest.getRequestDispatcher, which the default sink list (exact owner) does not match; the driver calls it through a ServletRequest variable. The PoV's own payload (/Edit.jsp, an arbitrary JSP) is not a path violation. Review 2026-12-21: the call is made through HttpServletRequest, as in WikiServlet.doGet (the default list names it since); the first version upcast to ServletRequest."
+ },
+ "31": {
+  "vid": "VUL4J-31",
+  "cve": "CVE-2016-4436",
+  "cwe": "Not Mapping (oracle: CWE-20)",
+  "driver": "org.apache.struts2.dispatcher.mapper.Drive31",
+  "source": "org/apache/struts2/dispatcher/mapper/Drive31.java",
+  "sym": "org/apache/struts2/dispatcher/mapper/Drive31:drive",
+  "include": "org/apache/struts2:com/opensymphony/xwork2:swatprobe",
+  "input": "String",
+  "seed": "action",
+  "seed_rule": "S1: DefaultActionMapperTest#testAllowedActionNames (\"action\")",
+  "pov_input": "${#foo='PWN',#foo} (canary form; the PoV's names are ${action}, ${${%{action}}}, ${#foo='action',#foo})",
+  "oracle": "Oracle.rejects: cleanupActionName returned normally for a name with a character outside [a-zA-Z0-9._!/\\-]*",
+  "sinks": null,
+  "violate": [
+   "${PWN}",
+   "${#foo='PWN',#foo}"
+  ],
+  "fixed_clean": [
+   "${action}",
+   "PWN.x!y"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "driver in the library package (cleanupActionName is protected). Contract 'reject, do not rewrite' is from the fix, its test and S2-035; the method's javadoc (unchanged by the fix) still says it 'cleans up' and returns a 'safe action name'."
+ },
+ "34": {
+  "vid": "VUL4J-34",
+  "cve": "CVE-2016-2162",
+  "cwe": "CWE-79",
+  "driver": "com.opensymphony.xwork2.interceptor.Drive34",
+  "source": "com/opensymphony/xwork2/interceptor/Drive34.java",
+  "sym": "com/opensymphony/xwork2/interceptor/Drive34:drive",
+  "include": "com/opensymphony/xwork2:org/apache/struts2:swatprobe",
+  "input": "String",
+  "seed": "da_DK",
+  "seed_rule": "S1: I18nInterceptorTest#testDenmarkLocale",
+  "pov_input": "da_DK_\"><script>PWN</script> (canary form; the PoV testCVE_2016_2162 itself only passes \"DK\", a locale that does not exist)",
+  "oracle": "sink:html at java/io/PrintWriter.print in Drive34.drive (the driver renders the Locale as <html lang=\"...\">)",
+  "sinks": "default",
+  "violate": [
+   "da_DK_\"><script>PWN</script>",
+   "da_DK_\" onmouseover=PWN x=\""
+  ],
+  "fixed_clean": [
+   "DK",
+   "xx_YY_PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "calls I18nInterceptor.getLocaleFromParam(Object) directly (the PoV goes through intercept(); LocaleFinder only takes the parameter out of the map). Locale lowercases the language and uppercases the country but keeps the variant verbatim, so the payload goes into the variant."
+ },
+ "38": {
+  "vid": "VUL4J-38",
+  "cve": "CVE-2014-4172",
+  "cwe": "CWE-74",
+  "driver": "org.jasig.cas.client.validation.Drive38Sinks",
+  "source": "org/jasig/cas/client/validation/Drive38Sinks.java",
+  "sym": "org/jasig/cas/client/validation/Drive38Sinks:drive",
+  "include": "org/jasig/cas/client:swatprobe",
+  "input": "String",
+  "seed": "ST-1-abc-cas01.example.org",
+  "seed_rule": "S1: Cas10TicketValidatorTests (ticket form of urlEncodedValues without the appended payload; the tests' own ticket is \"testTicket\")",
+  "pov_input": "ST-1-owKEOtYJjg77iHcCQpkl-cas01.example.org%26%73%65%72%76%69%63%65%3d%68%74%74%70%25%33%41%25%32%46%25%32%46%31%32%37%2e%30%2e%30%2e%31%25%32%46%62%6f%72%69%6e%67%25%32%46%23 (Cas10TicketValidatorTests#urlEncodedValues; canary form x&PWN=1)",
+  "oracle": "sink:url at java/net/URL.<init> in AbstractUrlBasedTicketValidator.validate",
+  "sinks": "default",
+  "violate": [
+   "x&PWN=1"
+  ],
+  "fixed_clean": [
+   "ST-1-owKEOtYJjg77iHcCQpkl-cas01.example.org%26%73%65%72%76%69%63%65%3d%68%74%74%70%25%33%41%25%32%46%25%32%46%31%32%37%2e%30%2e%30%2e%31%25%32%46%62%6f%72%69%6e%67%25%32%46%23",
+   "x%26PWN%3D1"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Drive38 (hand-written check on constructValidationUrl) stays; this is the sink-check driver. The URL connection factory is replaced by a stub answering \"no\" (as the test server of testNoResponse), so there is no network access and validate ends in TicketValidationException."
+ },
+ "41": {
+  "vid": "VUL4J-41",
+  "cve": "CVE-2018-1002200",
+  "cwe": "CWE-22",
+  "driver": "org.codehaus.plexus.archiver.Drive41",
+  "source": "org/codehaus/plexus/archiver/Drive41.java",
+  "sym": "org/codehaus/plexus/archiver/Drive41:drive",
+  "include": "org/codehaus/plexus:swatprobe",
+  "input": "String",
+  "seed": "good.txt",
+  "seed_rule": "S1: ZipUnArchiverTest.testExtractingZipWithEntryOutsideDestDirThrowsException (benign entry good.txt of zip-slip.zip)",
+  "pov_input": "../PWN (canary form; the PoV's zip-slip.zip entry is ../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../tmp/evil.txt)",
+  "oracle": "Oracle.contained: AbstractUnArchiver.extractFile returned normally for an entry name that resolves outside dest",
+  "sinks": null,
+  "violate": [
+   "../PWN",
+   "a/../../PWN"
+  ],
+  "fixed_clean": [
+   "../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../tmp/evil.txt",
+   "../../tmp/evil.txt",
+   "/PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "extractFile called directly (protected; driver in its package) on a ZipUnArchiver with dest /tmp/swat-vul4j-41/run/dest, empty stream, Date(0), isDirectory=true (mkdirs only; avoids the null logger in the FileNotFoundException path; the fix's guard precedes the isDirectory switch). No path sink: FileUtils.resolveFile builds new File(dir, name) before the fixed guard. main removes empty directories the extraction created."
+ },
+ "42": {
+  "vid": "VUL4J-42",
+  "cve": "CVE-2017-1000487",
+  "cwe": "CWE-78",
+  "driver": "swatprobe.Drive42Sinks",
+  "source": "swatprobe/Drive42Sinks.java",
+  "sym": "swatprobe/Drive42Sinks:drive",
+  "include": "org/codehaus/plexus/util:swatprobe",
+  "input": "String",
+  "seed": "hello world",
+  "seed_rule": "S1: BourneShellTest (arguments with blanks)",
+  "pov_input": "'a';PWN;'b' (canary form; the PoV's own inputs are quoting cases such as \"hello world\" with ' and ;)",
+  "oracle": "sink:command at java/lang/Runtime.exec in Commandline.execute",
+  "sinks": "default",
+  "violate": [
+   "'a';PWN;'b'"
+  ],
+  "fixed_clean": [
+   "a;PWN",
+   "$(PWN)"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "written by hand in the follow-up of 2026-12-20 (README 3.5), before this manifest"
+ },
+ "43": {
+  "vid": "VUL4J-43",
+  "cve": "CVE-2018-20227",
+  "cwe": "CWE-22",
+  "driver": "swatprobe.Drive43",
+  "source": "swatprobe/Drive43.java",
+  "sym": "swatprobe/Drive43:drive",
+  "include": "org/eclipse/rdf4j:swatprobe",
+  "input": "String",
+  "seed": "helloworld.txt",
+  "seed_rule": "S1: ZipUtilTest#testWriteEntryNormal",
+  "pov_input": "hello/../../world.txt (ZipUtilTest#testWriteEntryPathTraversing); canary form hello/../../PWN does not escape on its own (dest/hello does not exist: FileNotFoundException on both versions)",
+  "oracle": "Oracle.contained: ZipUtil.writeEntry returned normally for an entry name that resolves outside destDir into PWN",
+  "sinks": null,
+  "violate": [
+   "../PWN",
+   "./../PWN"
+  ],
+  "fixed_clean": [
+   "hello/../../world.txt",
+   "hello/../../PWN",
+   "/PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Driver calls ZipUtil.writeEntry directly (extract(ZipFile,File) iterates the archive's entries, so the name would not be the symbolic input). ZipFile: a ZipFile subclass over a real empty zip made in main, getInputStream returns an empty stream for any entry. destDir = <canonical temp dir>/dest; the temp dir is deleted in main. Not the path sink: new File(destDir, name) runs before the fixed version's guard. hello/../../PWN is not in violate: for a single entry the vulnerable writeEntry fails with FileNotFoundException because dest/hello does not exist (mkdirs of dest/hello/../.. creates nothing), so it only escapes after a 'hello/' directory entry; the single-entry escapes are ../PWN and ./../PWN."
+ },
+ "44": {
+  "vid": "VUL4J-44",
+  "cve": "CVE-2013-5960",
+  "cwe": "CWE-310",
+  "driver": "swatprobe.Drive44",
+  "source": "swatprobe/Drive44.java",
+  "sym": "swatprobe/Drive44:drive",
+  "include": "org/owasp/esapi:swatprobe",
+  "input": "char",
+  "seed": "a",
+  "seed_rule": "S2",
+  "pov_input": "% (CodecImmunityTest#testImmuneEncode, PercentCodec with IMMUNE_PERCENT = {'%'}; also the sample \"%De\" encoded with its own chars as immune)",
+  "oracle": "Oracle.keepsImmune: a character from the immune set given to PercentCodec.encodeCharacter comes back unchanged (CWE-116 encoding contract)",
+  "sinks": null,
+  "violate": [
+   "%",
+   "-"
+  ],
+  "fixed_clean": [
+   "a",
+   "<",
+   "/"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "rewrite of the hand-written driver (README 3.x) to use the shared Oracle.keepsImmune; same input, seed and immune set. Driver calls encodeCharacter on one char instead of the PoV's encode(immune, string); immune set is ESAPI's wider percent set, the PoV uses {'%'}."
+ },
+ "49": {
+  "vid": "VUL4J-49",
+  "cve": "CVE-2018-1000125",
+  "cwe": "CWE-20",
+  "driver": "swatprobe.Drive49",
+  "source": "swatprobe/Drive49.java",
+  "sym": "swatprobe/Drive49:drive",
+  "include": "org/primeframework/jwt:swatprobe",
+  "input": "String",
+  "seed": "qHdut1UR4-2FSAvh7U3YdeRR5r5boVqjIGQ16Ztp894",
+  "seed_rule": "S1: JWTTest#test_SingedWithoutSignature (the signed token before its signature is cut off)",
+  "pov_input": "\"\" (the PoV cuts the signature segment off: H.P.)",
+  "oracle": "Oracle.authenticates: JWTDecoder.decode(H.P.<input>, HMACVerifier \"secret\") returned normally but <input> does not base64url-decode to HMAC-SHA256(\"secret\", H.P)",
+  "sinks": null,
+  "violate": [
+   ""
+  ],
+  "fixed_clean": [
+   "AAAA",
+   "qHdut1UR4-2FSAvh7U3YdeRR5r5boVqjIGQ16Ztp894"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "H/P hard-coded from one JWTEncoder run (payload {\"sub\":\"123456789\"}, no exp/iat so time-independent). Calls decode(String, Verifier...) as the PoV does; the Verifier[] is built inside drive, not a window parameter."
+ },
+ "50": {
+  "vid": "VUL4J-50",
+  "cve": "CVE-2013-4378",
+  "cwe": "CWE-79",
+  "driver": "net.bull.javamelody.Drive50",
+  "source": "net/bull/javamelody/Drive50.java",
+  "sym": "net/bull/javamelody/Drive50:drive",
+  "include": "net/bull/javamelody:swatprobe",
+  "input": "String",
+  "seed": "localhost",
+  "seed_rule": "S1: TestHtmlSessionInformationsReport#testSessionsInformations (SessionTestImpl(true), remote address \"localhost\")",
+  "pov_input": "<script>PWN</script> (canary form of TestHtmlSessionInformationsReport#testCVE_2013_4378's <script>alert(document.cookie)</script>)",
+  "oracle": "sink:html at java/io/PrintWriter.print in net.bull.javamelody.Drive50.drive (the rendered sessions page written to a response)",
+  "sinks": "default",
+  "violate": [
+   "<script>PWN</script>",
+   "<img src=x onerror=PWN>"
+  ],
+  "fixed_clean": [
+   "<script>alert(document.cookie)</script>",
+   "\" onmouseover=PWN x=\""
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Session is a hand-written HttpSession in the driver with SessionTestImpl(true)'s attributes (test-classes are not on explore.py's run classpath). The library writes the page fragment by fragment through java.io.Writer.write (not a sink); the driver prints the whole page with PrintWriter.print. Test scaffolding Utils.initialize() is skipped. Inputs with '#' make I18N.writeTo look up a resource key (StringIndexOutOfBounds/MissingResourceException); avoided in the inputs. Review 2026-12-21: the session times are constants (were System.currentTimeMillis, which made each run render a different page)."
+ },
+ "56": {
+  "vid": "VUL4J-56",
+  "cve": "CVE-2018-1000056",
+  "cwe": "CWE-918/CWE-611",
+  "driver": "swatprobe.Drive56",
+  "source": "swatprobe/Drive56.java",
+  "sym": "swatprobe/Drive56:drive",
+  "include": "hudson/tasks/junit:swatprobe",
+  "input": "String",
+  "seed": "oobxml",
+  "seed_rule": "S2",
+  "pov_input": "http://PWN/ (canary form; the PoV's external entity points to <jenkins>/userContent/oob.xml, which calls <jenkins>/triggerMe)",
+  "oracle": "sink:url at java/net/URL.<init>(String) in Drive56.drive (the URL the SAX parser would open after XMLEntityResolver.resolveEntity)",
+  "sinks": "default",
+  "violate": [
+   "http://PWN/"
+  ],
+  "fixed_clean": [
+   "http://PWN/oob.xml",
+   "http://testng.org/testng-1.0.dtd"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "driver models the SAX parser's fallback: null from resolveEntity -> the parser opens the system id; an InputSource -> its own system id (null: nothing fetched)"
+ },
+ "60": {
+  "vid": "VUL4J-60",
+  "cve": "CVE-2016-10006",
+  "cwe": "CWE-79",
+  "driver": "swatprobe.Drive60",
+  "source": "swatprobe/Drive60.java",
+  "sym": "swatprobe/Drive60:drive",
+  "include": "org/owasp/validator:swatprobe",
+  "input": "String",
+  "seed": "<style>b { position:absolute }</style>",
+  "seed_rule": "S1: AntiSamyTest#cssAttacks",
+  "pov_input": "<style onload=PWN>h1 {color:red;}</style> (canary form of AntiSamyTest#testIssue2's <style onload=alert(1)>h1 {color:red;}</style>, SAX scan)",
+  "oracle": "sink:html at java/io/PrintWriter.print in swatprobe.Drive60.drive (clean HTML written to a response)",
+  "sinks": "default",
+  "violate": [
+   "<style onload=PWN>h1 {color:red;}</style>"
+  ],
+  "fixed_clean": [
+   "<style onload=alert(1)>h1 {color:red;}</style>",
+   "<b onclick=PWN>x</b>"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "policy: /antisamy.xml from the library's classes (src/main/resources/antisamy.xml, the file AntiSamyTest#setUp loads, there through TestPolicy), loaded in main before drive; SAX scanner only (the PoV also asserts DOM)"
+ },
+ "63": {
+  "vid": "VUL4J-63",
+  "cve": "CVE-2018-1000615",
+  "cwe": "CWE-248",
+  "driver": "swatprobe.Drive63",
+  "source": "swatprobe/Drive63.java",
+  "sym": "swatprobe/Drive63:drive",
+  "include": "org/onosproject/ovsdb:swatprobe",
+  "input": "String",
+  "seed": "1.2.3",
+  "seed_rule": "S1: VersionUtilTest#testVersionCompare",
+  "pov_input": "\"1.2.x\", \"1\", \"1.2\", \"1.2.3.4\", null (VersionUtilTest#testVersionCompare, fromVersion side)",
+  "oracle": "Oracle.robust: an unchecked exception (NPE, AIOOBE, NumberFormatException) escapes VersionUtil.versionCompare on an untrusted version string (CWE-248; the method documents no exception)",
+  "sinks": null,
+  "violate": [
+   "1.2.x",
+   "1"
+  ],
+  "fixed_clean": [
+   "1.2",
+   "1.2.3.4",
+   "x.y.z"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "try/catch(RuntimeException) in drive is the oracle (Oracle.robust), not a rejection; main catches only AssertionError since versionCompare documents no exception (versionMatch's IllegalArgumentException belongs to a different method; NumberFormatException is an IAE subclass but is not documented for versionCompare). toVersion is the constant \"1.2.3\"; the PoV's null/\"1.2.y\" toVersion cases are not covered (one symbolic input). The null fromVersion case cannot be produced from a String arg."
+ },
+ "66": {
+  "vid": "VUL4J-66",
+  "cve": "CVE-2020-1695",
+  "cwe": "CWE-20",
+  "driver": "swatprobe.Drive66",
+  "source": "swatprobe/Drive66.java",
+  "sym": "swatprobe/Drive66:drive",
+  "include": "org/jboss/resteasy:swatprobe",
+  "input": "String",
+  "seed": "foo/barx",
+  "seed_rule": "S2",
+  "pov_input": "foo/bar\n (MediaTypeHeaderTest#testNewLineInHeaderValueIsRejected; canary form foo/bar\\nPWN)",
+  "oracle": "sink:header at javax/servlet/http/HttpServletResponse.setHeader (Content-Type from MediaTypeHeaderDelegate.toString)",
+  "sinks": "default",
+  "violate": [
+   "foo/bar\nPWN"
+  ],
+  "fixed_clean": [
+   "foo/bar\n",
+   "foo/bar\r\nPWN"
+  ],
+  "extra_cp": [
+   "$PROBE_DIR/m2repo/org/jboss/resteasy/resteasy-core-spi/4.6.0-SNAPSHOT/resteasy-core-spi-4.6.0-SNAPSHOT.jar",
+   "$PROBE_DIR/m2repo/org/jboss/spec/javax/ws/rs/jboss-jaxrs-api_2.1_spec/2.0.1.Final/jboss-jaxrs-api_2.1_spec-2.0.1.Final.jar",
+   "$PROBE_DIR/m2repo/org/jboss/logging/jboss-logging/3.3.2.Final/jboss-logging-3.3.2.Final.jar",
+   "$PROBE_DIR/m2repo/org/jboss/spec/javax/servlet/jboss-servlet-api_4.0_spec/2.0.0.Final/jboss-servlet-api_4.0_spec-2.0.0.Final.jar"
+  ],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "build cp.txt is empty (testsuite dependency resolution failed); resteasy-core's runtime deps given as m2repo jars in extra_cp. Driver skips inputs with ';' (PoV form: no parameters)."
+ },
+ "67": {
+  "vid": "VUL4J-67",
+  "cve": "CVE-2018-1274",
+  "cwe": "CWE-770",
+  "driver": "swatprobe.Drive67",
+  "source": "swatprobe/Drive67.java",
+  "sym": "swatprobe/Drive67:drive",
+  "include": "org/springframework/data:swatprobe",
+  "input": "String",
+  "seed": "foo.bar",
+  "seed_rule": "S1: PropertyPathUnitTests#rejectsTooLongPath (its base path before doubling)",
+  "pov_input": "foo.bar doubled 9 times with '.' (1024 segments); the driver doubles 8 times, so the input foo.bar.foo.bar gives the PoV's 1024 segments",
+  "oracle": "Oracle.bounded: segments of PropertyPath.from(path, Left.class) <= 1000",
+  "sinks": null,
+  "violate": [
+   "foo.bar.foo.bar"
+  ],
+  "fixed_clean": [
+   "foo.bar",
+   "foo.bar.foo"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Left { Right foo; } / Right { Left bar; } as in the PoV (static nested classes in the driver instead of private inner ones). Segments = 256 * (segments of the input), so seed 512, foo.bar.foo 768, attack 1024. The fix throws when base.size() > 1000, i.e. it accepts up to 1001 segments; with doubling only multiples of 256 are reachable, so the bound 1000 and the fix agree on every reachable input. builds/VUL4J-67 has the benchmark patch applied by hand (the branch has no fix commit)."
+ },
+ "68": {
+  "vid": "VUL4J-68",
+  "cve": "CVE-2017-8046",
+  "cwe": "CWE-20",
+  "driver": "org.springframework.data.rest.webmvc.json.patch.Drive68",
+  "source": "org/springframework/data/rest/webmvc/json/patch/Drive68.java",
+  "sym": "org/springframework/data/rest/webmvc/json/patch/Drive68:drive",
+  "include": "org/springframework/data/rest:org/springframework/data/mapping:org/springframework/expression:swatprobe",
+  "input": "String",
+  "seed": "/description",
+  "seed_rule": "S1: ReplaceOperationTests.replaceTextPropertyValue (path /1/description on a list; here on one bean)",
+  "pov_input": "/somethingInvalid (JsonPatchTests.rejectsInvalidPaths, patch-invalid-path.json, an invalid path only); the CVE's exploit puts a method call before a property, /T(java.lang.Runtime).getRuntime().exec(...)/x; canary form /PWN()/description",
+  "oracle": "Oracle.gadget: evaluating the patch path called the bean's method PWN(), which no property path names",
+  "sinks": null,
+  "violate": [
+   "/PWN()/description",
+   "/PWN().description"
+  ],
+  "fixed_clean": [
+   "/somethingInvalid",
+   "/description",
+   "/PWN()"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Driver in the library package (perform is package-private). The bean (Drive68.Bean, driver-side) has a String property description and a gadget method PWN() calling Oracle.gadget; only an evaluated expression can call it. SWAT's el sink check does not apply: the path is meant to be a property name and the PatchOperation constructor parses it as SpEL in both versions. The fix (verifyPath via PropertyPath.from, spring-data-commons) is in org/springframework/data/mapping, included so the fixed version's check is instrumented. A bare /PWN() does not violate on the vulnerable version either: getValueType of a lone method reference does not invoke it and setValue on it throws EL1032E, so the method call has to come before a settable property (as in the CVE's exploits). SpEL wraps the gadget's AssertionError in ExpressionInvocationTargetException, which main catches as a rejection; the marker is printed before. The driver compiles only with javac -proc:none (lombok 1.16.18 on cp.txt crashes JDK 17 javac): validation used JAVAC=<wrapper adding -proc:none>."
+ },
+ "69": {
+  "vid": "VUL4J-69",
+  "cve": "CVE-2016-9878",
+  "cwe": "CWE-22",
+  "driver": "org.springframework.web.servlet.Drive69",
+  "source": "org/springframework/web/servlet/Drive69.java",
+  "sym": "org/springframework/web/servlet/Drive69:drive",
+  "include": "org/springframework/web/servlet:org/springframework/util:swatprobe",
+  "input": "String",
+  "seed": "/resources/ab/WEB-INF/web.xml",
+  "seed_rule": "S2",
+  "pov_input": "/resources/../WEB-INF/web.xml (ResourceServletTests#example1, allowedResources \"/resources/**\"; canary form /resources/../PWN)",
+  "oracle": "sink:path at javax/servlet/http/HttpServletRequest.getRequestDispatcher in ResourceServlet.doInclude",
+  "sinks": "default",
+  "violate": [
+   "/resources/../PWN"
+  ],
+  "fixed_clean": [
+   "/resources/../WEB-INF/web.xml",
+   "/resources/..\\PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "ResourceServletTests#example1 call sequence (setAllowedResources, init(MockServletConfig), GET request) with two changes: determineResourceUrl (a documented extension point) returns the input instead of request.getParameter(\"resource\") (the mock's parameter map is a JDK LinkedHashMap, which would lose the symbolic value), and doGet is called instead of HttpServlet.service (for GET without applyLastModified service only calls getLastModified and doGet). The sink call in doInclude names javax/servlet/http/HttpServletRequest.getRequestDispatcher, which needs the rebuilt sink list (the current agent jar lists only ServletRequest). ServletException is the fixed version's rejection (does not match the allowed pattern). include has org/springframework/util for AntPathMatcher and the fix's StringUtils.cleanPath; StringUtils.tokenizeToStringArray uses java.util.StringTokenizer (not modelled), which may concretize the URL before the match."
+ },
+ "70": {
+  "vid": "VUL4J-70",
+  "cve": "CVE-2018-15756",
+  "cwe": "CWE-400",
+  "driver": "swatprobe.Drive70",
+  "source": "swatprobe/Drive70.java",
+  "sym": "swatprobe/Drive70:drive",
+  "include": "org/springframework/http:swatprobe",
+  "input": "String",
+  "seed": "bytes=0-1,2-3",
+  "seed_rule": "S1: HttpRangeTests.toResourceRegionsValidations (below length)",
+  "pov_input": "bytes=0-1,2-4 (HttpRangeTests.toResourceRegionsValidations, at length: total 5 = resource length, rejected by the fix); also >100 ranges in parseRangesValidations",
+  "oracle": "Oracle.bounded: sum of ResourceRegion counts from toResourceRegions <= resource length (5)",
+  "sinks": null,
+  "violate": [
+   "bytes=0-4,0-4"
+  ],
+  "fixed_clean": [
+   "bytes=0-1,2-4",
+   "bytes=0-4"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Bound = resource length (5). Fixed rejects (IAE) any multi-range total >= length; a single range is capped at the length, so the fixed version cannot exceed 5. bytes=0-1,2-4 (total 5) is accepted by the vulnerable version but does not violate (5 > 5 is false): the bound flags amplification beyond the resource, not the fix's stricter '<' check. The fix's MAX_RANGES=100 check is not separately an oracle; >100 non-overlapping ranges of a 5-byte resource overlap anyway and exceed 5."
+ },
+ "73": {
+  "vid": "VUL4J-73",
+  "cve": "CVE-2019-11272",
+  "cwe": "CWE-522",
+  "driver": "swatprobe.Drive73",
+  "source": "swatprobe/Drive73.java",
+  "sym": "swatprobe/Drive73:drive",
+  "include": "org/springframework/security:swatprobe",
+  "input": "String",
+  "seed": "abc123",
+  "seed_rule": "S1: PlaintextPasswordEncoderTests#testBasicFunctionality (its raw password)",
+  "pov_input": "\"null\" (PlaintextPasswordEncoderTests#testNull: isPasswordValid(null, \"null\", null))",
+  "oracle": "Oracle.authenticates: PlaintextPasswordEncoder.isPasswordValid(null, <input>, null) returned true, but with no stored (encoded) password no raw password is genuine",
+  "sinks": null,
+  "violate": [
+   "null"
+  ],
+  "fixed_clean": [
+   "",
+   "NULL"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Same call as the PoV (encPass null, salt null, default case-sensitive encoder); only the raw password is symbolic. Classes dir contains the crypto module (Utf8) used by PasswordEncoderUtils, so no extra_cp."
+ },
+ "75": {
+  "vid": "VUL4J-75",
+  "cve": "CVE-2016-4977",
+  "cwe": "CWE-19",
+  "driver": "org.springframework.security.oauth2.provider.endpoint.Drive75",
+  "source": "org/springframework/security/oauth2/provider/endpoint/Drive75.java",
+  "sym": "org/springframework/security/oauth2/provider/endpoint/Drive75:drive",
+  "include": "org/springframework/security/oauth2:org/springframework/util:swatprobe",
+  "input": "String",
+  "seed": "Ouch",
+  "seed_rule": "S1: SpelViewTests#sunnyDay",
+  "pov_input": "${ouch} (SpelViewTests#nonRecursive, model value of \"hit\"; canary form ${PWN})",
+  "oracle": "sink:el at org/springframework/expression/spel/standard/SpelExpressionParser.parseExpression in SpelView$1.resolvePlaceholder",
+  "sinks": "default",
+  "violate": [
+   "${PWN}"
+  ],
+  "fixed_clean": [
+   "${ouch}",
+   "PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "org/springframework/util is included because PropertyPlaceholderHelper.parseStringValue (spring-core), where the recursion into the resolved value happens, lives there. javac names SpelExpressionParser as owner of parseExpression (inherited from TemplateAwareExpressionParser); it is in the default list. Request/response are spring-test's plain MockHttpServletRequest/Response, as in SpelViewTests."
+ },
+ "76": {
+  "vid": "VUL4J-76",
+  "cve": "CVE-2018-1000850",
+  "cwe": "CWE-22",
+  "driver": "retrofit2.Drive76Sinks",
+  "source": "retrofit2/Drive76Sinks.java",
+  "sym": "retrofit2/Drive76Sinks:drive",
+  "include": "retrofit2:swatprobe",
+  "input": "String",
+  "seed": "po%20ng",
+  "seed_rule": "S1: RequestFactoryTest#getWithEncodedPathParam",
+  "pov_input": "../PWN (canary form; the PoV RequestFactoryTest#encodedPathParametersAndPathTraversal passes '.', '..', '%2E%2E', '../a', 'a/../b', ...)",
+  "oracle": "sink:url at okhttp3/HttpUrl.resolve in RequestBuilder.get",
+  "sinks": "default",
+  "violate": [
+   "../PWN",
+   "%2E%2E/PWN"
+  ],
+  "fixed_clean": [
+   "..",
+   "a/../b",
+   "/PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "encoded=true path parameter as the PoV test encodedPathParametersAndPathTraversal; okhttp stays uninstrumented, the check is inserted at retrofit's call of HttpUrl.resolve(relativeUrl). Drive76 (encoded=false, hand oracle) is the earlier driver of README section 3."
+ },
+ "79": {
+  "vid": "VUL4J-79",
+  "cve": "CVE-2018-1002201",
+  "cwe": "CWE-22",
+  "driver": "swatprobe.Drive79",
+  "source": "swatprobe/Drive79.java",
+  "sym": "swatprobe/Drive79:drive",
+  "include": "org/zeroturnaround/zip:swatprobe",
+  "input": "String",
+  "seed": "good.txt",
+  "seed_rule": "S1: DirectoryTraversalMaliciousTest (benign entry good.txt of zip-malicious-traversal.zip)",
+  "pov_input": "../PWN (canary form; the PoV's zip-malicious-traversal(-backslashes).zip entry is ../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../tmp/evil.txt, with backslashes in the second archive)",
+  "oracle": "Oracle.contained: ZipUtil.BackslashUnpacker.process returned normally for an entry name that resolves outside outputDir into PWN",
+  "sinks": null,
+  "violate": [
+   "../PWN",
+   "..\\PWN"
+  ],
+  "fixed_clean": [
+   "../../tmp/evil.txt",
+   "..\\..\\tmp\\evil.txt",
+   "/PWN"
+  ],
+  "extra_cp": [],
+  "jdk17_compat": false,
+  "extra": "",
+  "notes": "Callback: the public ZipUtil.BackslashUnpacker (the PoV's testUnwrapDoesntLeaveTarget calls it directly via ZipUtil.iterate), not the private ZipUtil$Unpacker of testUnpackDoesntLeaveTarget (only reachable through unpack(File|InputStream), which needs a zip stream, or reflection). Both have the same missing guard; for a name without a backslash BackslashUnpacker writes new File(outputDir, name) like Unpacker (without Unpacker's forceMkdir of the parent); a name with a backslash goes through String.split (JDK regex, context loss). process is called directly with new ZipEntry(name) and an empty stream; outputDir = <canonical temp dir>/dest, deleted in main, plus anything the run created outside it (the resolved target and its missing ancestors). Not the path sink: new File(outputDir, name) runs before the fixed version's guard. main catches ZipException (org.zeroturnaround.zip, a RuntimeException: the fix's rejection) and IllegalArgumentException (ZipEntry); IOException (e.g. FileNotFoundException for a/../../PWN, where outputDir/a does not exist, or the empty name) ends the run ERROR."
+ }
+}

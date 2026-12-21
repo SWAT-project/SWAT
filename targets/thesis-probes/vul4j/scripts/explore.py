@@ -3,7 +3,7 @@
 usage: explore.py VID ver driverClass symPattern include port tag [--sa graph.json] [--rank] [--cls DIR]
                   [--time T] [--iters N] [--junit Class#method...] [--marker M] [--extra '-Dk=v ...']
                   [--rlimit R] [--solver-timeout S] [--jdk17-compat] [--sa-path DIR] [--sa-entry Class#method]
-                  [--sinks LIST] [--seed ARG]
+                  [--sinks LIST] [--seed ARG] [--extra-cp CP]
 
 Runs SymbolicExplorer.py -m annotation (TargetDriver) on the driver class with a PARAMETER window on
 symPattern. Style 1: the compiled driver in $PROBE_DIR/explore/cls/<DIR> (drivers/), oracle = the
@@ -47,10 +47,11 @@ ap.add_argument('--sa-path', default=None, help='a cfg-extraction checkout for T
 ap.add_argument('--sa-entry', default=None, help="TargetDriver's --sa-entry (default: the PARAMETER window)")
 ap.add_argument('--sinks', default=None, help="TargetDriver's --sinks (with --prepare-classes, which SA needs then)")
 ap.add_argument('--seed', default=None, help="style 1: the driver's argument (main's args[0]) instead of its benign default")
+ap.add_argument('--extra-cp', default='', help='more classpath entries (colon-separated) after the build\'s cp.txt')
 a = ap.parse_args()
 n = a.vid.split('-')[1]
 d = f'{W}/builds/{a.vid}/{a.ver}'
-cp = ([f'{W}/runner/classes', f'{W}/m2repo/junit/junit/4.13.2/junit-4.13.2.jar', f'{W}/m2repo/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar', f'{d}/test-classes'] if a.junit else [f'{W}/explore/cls/' + (a.cls or n)]) + [f'{d}/classes'] + [e for e in open(f'{d}/cp.txt').read().strip().split(':') if e]
+cp = ([f'{W}/runner/classes', f'{W}/m2repo/junit/junit/4.13.2/junit-4.13.2.jar', f'{W}/m2repo/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar', f'{d}/test-classes'] if a.junit else [f'{W}/explore/cls/' + (a.cls or n)]) + [f'{d}/classes'] + [e for e in open(f'{d}/cp.txt').read().strip().split(':') if e] + [e for e in a.extra_cp.split(':') if e]
 out = f'{W}/explore/runs/{a.vid}-{a.ver}-{a.tag}'
 os.makedirs(out, exist_ok=True)
 # This branch takes TargetDriver's settings as options, not as the probe's SWAT_* variables
