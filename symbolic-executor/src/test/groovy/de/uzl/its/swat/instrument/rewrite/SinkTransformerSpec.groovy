@@ -118,7 +118,7 @@ SinkSample$Db.query(JLjava/lang/String;D)Ljava/lang/String;  sql  1
         where:
         method       | attack       | kind   | sink
         'file'       | '/PWN'       | 'path' | 'java/io/File.<init>(Ljava/lang/String;)V in SinkSample.file line '
-        'child'      | '../PWN'     | 'path' | 'java/io/File.<init>(Ljava/io/File;Ljava/lang/String;)V in SinkSample.child line '
+        'child'      | '../PWN'     | 'subpath' | 'java/io/File.<init>(Ljava/io/File;Ljava/lang/String;)V in SinkSample.child line '
         'paths'      | '../PWN'     | 'path' | 'java/nio/file/Paths.get(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path; in SinkSample.paths line '
         'resolve'    | '../PWN'     | 'path' | 'java/nio/file/Path.resolve(Ljava/lang/String;)Ljava/nio/file/Path; in SinkSample.resolve line '
         'wide'       | 'x OR PWN'   | 'sql'  | 'SinkSample$Db.query(JLjava/lang/String;D)Ljava/lang/String; in SinkSample.wide line '

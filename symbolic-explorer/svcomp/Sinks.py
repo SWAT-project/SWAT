@@ -1,8 +1,8 @@
 """
 Sink checks (--sinks): calls to listed sinks are checked for attacks.
 
-The list (a file in cfg-extraction's SinkList format, or ``default``: command, SQL and path
-injection) goes to three places:
+The list (a file in cfg-extraction's SinkList format, or ``default``: command, SQL, path, URL,
+HTML, header and expression-language injection) goes to three places:
 
 - the executor (``-Dsinks``): its sink rewrite (instrument/rewrite/SinkTransformer) inserts a call
   to the oracle ``de.uzl.its.sinkcheck.SinkChecks`` before each listed call; on an attack (the

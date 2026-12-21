@@ -64,6 +64,116 @@ class SinkChecksSpec extends Specification {
         "SELECT * FROM t WHERE name = 'x'"              || false
     }
 
+    def "subpath: only climbing out of the parent counts, an absolute child is joined to it"() {
+        expect:
+        SinkChecks.climbsTo(path, 'PWN') == expected
+
+        where:
+        path              || expected
+        '/PWN'            || false
+        'PWN'             || false
+        '../PWN'          || true
+        '//../PWN'        || true
+        'a\\..\\PWN'      || true
+        'a/b/../PWN'      || true
+        'a../PWN'         || false
+    }
+
+    def "url: the canary in the scheme or the authority, as a parameter, on a new line, or after a .. segment of a relative reference"() {
+        expect:
+        SinkChecks.urlEscapes(url, 'PWN') == expected
+
+        where:
+        url                                                    || expected
+        'http://somehost/PWN'                                  || false
+        'http://somehostPWN'                                   || true
+        'http://somehostPWN/a'                                 || true
+        'http://a@PWN/'                                        || true
+        '//PWN/x'                                              || true
+        'http:\\\\PWN'                                         || true
+        'PWN:alert(1)'                                         || true
+        ' PWN:x'                                               || true
+        'mailto:PWN@example.org'                               || false
+        'http://h/a/../PWN'                                    || false
+        '/foo/bar/../PWN/'                                     || true
+        '/foo/%2e%2E/PWN'                                      || true
+        'a/.%2e/PWN'                                           || true
+        '../PWN'                                               || true
+        'a/..PWN'                                              || false
+        '/a/./PWN'                                             || false
+        '/..x/PWN'                                             || false
+        'http://h/v?ticket=PWN&service=s'                      || false
+        'http://h/v?ticket=x&PWN=1&service=s'                  || true
+        'http://h/v?PWN=1'                                     || true
+        'http://h/v?ticket=x%26PWN%3D1'                        || false
+        'http://h/v#a&PWN=1'                                   || false
+        'http://h/v?a=b#?PWN'                                  || false
+        'http://h/a\r\nPWN: x'                                 || true
+        'http://h/search?q=a+PWN'                              || false
+    }
+
+    def "html: the canary runs as script in a script element, an event handler or a javascript: URL"() {
+        expect:
+        SinkChecks.scriptRuns(html, 'PWN') == expected
+
+        where:
+        html                                                   || expected
+        '<p>PWN</p>'                                           || false
+        '&lt;script&gt;PWN&lt;/script&gt;'                     || false
+        '<script>PWN</script>'                                 || true
+        '<SCRIPT type="text/javascript">x=1;PWN</SCRIPT>'      || true
+        '<script>x</script>PWN'                                || false
+        '<script src="a.js"></script><p>PWN</p>'               || false
+        '<img src=x onerror=PWN>'                              || true
+        '<img src="x" ONERROR="PWN">'                          || true
+        '<img src="x" alt="onerror=PWN">'                      || false
+        '<img src="x" alt=\'a" onerror=PWN\'>'                 || false
+        '<a href="javascript:PWN">x</a>'                       || true
+        '<a href=" JaVaScRiPt:PWN">x</a>'                      || true
+        '<a href="java\tscript:PWN">x</a>'                     || true
+        '<a href="&#106;avascript:PWN">x</a>'                  || true
+        '<a href="&#x6A;avascript&colon;PWN">x</a>'            || true
+        '<a href="&#0000106avascript:PWN">x</a>'               || true
+        '<a href="http://h/?javascript:PWN">x</a>'             || false
+        '<a title="javascript:PWN">x</a>'                      || false
+        '<a href="javascript:void(0)" title="PWN">x</a>'       || false
+        '<!-- <script>PWN</script> -->'                        || false
+        '<textarea><script>PWN</script></textarea>'            || false
+        '<textarea></textarea><script>PWN</script>'            || true
+        '<p title="<script>PWN</script>">x</p>'                || false
+        '<img src=x onerror=PWN'                               || true
+        '<div><svg onload="PWN"></svg></div>'                  || true
+    }
+
+    def "header: the canary right after a line break"() {
+        expect:
+        SinkChecks.startsLine(value, 'PWN') == expected
+
+        where:
+        value                 || expected
+        'text/html'           || false
+        'a PWN'               || false
+        'a\r\nPWN: 1'         || true
+        'a\nPWN'              || true
+        'a\rPWN'              || true
+        'a\r\n PWN'           || false
+    }
+
+    def "el: the canary outside the expression's string literals"() {
+        expect:
+        SinkChecks.outsideElLiterals(expr, 'PWN') == expected
+
+        where:
+        expr                              || expected
+        "'PWN'"                           || false
+        'PWN'                             || true
+        "name == 'a' or PWN()"            || true
+        "T(java.lang.Runtime).PWN"        || true
+        "'it''s PWN'"                     || false
+        '"PWN"'                           || false
+        'description'                     || false
+    }
+
     def "argv: a shell's script is checked, else the program"() {
         expect:
         violates { SinkChecks.commandArray(argv as String[], 'PWN', 'sink') } == expected

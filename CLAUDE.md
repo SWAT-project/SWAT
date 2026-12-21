@@ -390,8 +390,12 @@ no-injection.prp` (sv-comp mode only) implies `--sinks default` unless `--sinks`
 
 - **The list** is cfg-extraction's `SinkList` (bundled in the loops jar; format, default list and
   what is left for later in cfg-extraction's CLAUDE.md "Sinks"): command (`Runtime.exec`,
-  `ProcessBuilder`), path (`File`, file streams, `Paths.get`, `Path.resolve`), SQL (JDBC). Matching
-  is by the owner, name and descriptor the call instruction names, on both sides.
+  `ProcessBuilder`), path (`File`, file streams, `Paths.get`, `Path.resolve`, servlet dispatchers;
+  `subpath` for the child of `File(parent, child)`), SQL (JDBC), URL (`URL`, `URI`, okhttp,
+  httpclient, `sendRedirect`), HTML (response writers, `sendError`), header (response headers,
+  cookies), expression language (SpEL, OGNL, EL parsers). Matching is by the owner, name and
+  descriptor the call instruction names, on both sides (so subinterfaces and wrappers are listed
+  too: `HttpServletRequest.getRequestDispatcher` besides `ServletRequest`'s).
 - **The rewrite** `instrument/rewrite/SinkTransformer`: after UserFacts, before NoCache (it must
   see the original calls); stores the call's arguments in fresh locals, calls
   `de.uzl.its.sinkcheck.SinkChecks.<check>(arg, canary, sinkId)` per checked argument, reloads
@@ -406,7 +410,14 @@ no-injection.prp` (sv-comp mode only) implies `--sinks default` unless `--sinks`
   Command: the shell would run `PWN` as a command (start of the script, after an unquoted `; | & (`,
   newline or backtick, or `` ` ``/`$(` inside double quotes); an argv is a script only as
   `sh|bash|... -c` or `cmd /c`, else its program must not contain the canary. SQL: the canary
-  outside quoted literals. `canary`: anywhere (OWASP's mocks). A violation prints
+  outside quoted literals. `subpath`: `../PWN` only (an absolute child stays under the parent).
+  URL: the canary in the scheme or the authority, starting a query parameter (`?PWN`, `&PWN`),
+  after a line break, or (relative references only, which resolve against a base the application
+  chose) right after a `..` segment, also `%2e`-encoded. HTML: the canary would run as script (a
+  small HTML5-style tokenizer: `<script>` content, an `on...` attribute, a `javascript:` URL
+  attribute after character references and ignored blanks; starts in the data state, so a piece of
+  a page written alone is text). Header: the canary right after CR or LF. EL: the canary outside
+  the expression's `'...'`/`"..."` literals. `canary`: anywhere (OWASP's mocks). A violation prints
   `SWAT sink violation: <kind> at <sinkId>: <value>` and throws an AssertionError with that message
   (not `[SWAT]`, which is an internal error); `SVCompDriver`/`TargetDriver` take the line as a
   violation also when the program caught the error. Constants never contain the canary, so no

@@ -1544,6 +1544,29 @@ identical).
 Not done: the taint report (whether the failing argument depends on input; SWAT's CLAUDE.md "Sink
 checks", "Not done"); TargetDriver has no no-injection mode.
 
+### More sink kinds (`url`, `html`, `header`, `el`, `subpath`), 2026-12-21
+
+**Change (both repos, Vul4J README section 10).** Five more checks in `SinkChecks` and the default
+list (SWAT's CLAUDE.md "Sink checks"): URL (scheme, authority, own query parameter, line break; `..`
+segments only in relative references), HTML (the canary run as script: `<script>`, `on...`,
+`javascript:` URLs; response writers), header (after CR/LF; response headers, cookies), EL (outside
+the expression's string literals; SpEL, OGNL, EL parsers) and `subpath` for the child of
+`File(parent, child)` (only `../PWN`: an absolute child is joined to the parent). `path` gained the
+servlet dispatchers and resource lookups. New tasks `url_false/true`, `html_false/true`,
+`el_false/true`, `header_false`, `subpath_false` (servlet `Cookie` and OGNL as stand-ins in
+`lib-stubs/`).
+
+Harness (300 s, 12 workers, `--suite sinks`), base `niklas/sa-sets` vs change:
+
+| property | base | change | old tasks | new tasks |
+|---|---|---|---|---|
+| valid-assert | `run_20261221_192205` | `run_20261221_194656` | unchanged | 7 of 8 right (4 VIOLATION, 3 SAFE); `html_false` UNKNOWN |
+| no-injection | `run_20261221_192638` | `run_20261221_195131` | unchanged | same |
+
+No false SAFE, no false VIOLATION. `html_false` (a comment echoed into a page): the solver gives up
+on the tokenizer's queries over the symbolic string (context loss in the page's `StringWriter`
+round trip too). Without `--sinks` nothing changes (the list is read only with `--sinks`).
+
 ## Static pre-analysis cost, 2026-12-20
 
 **Why.** The thesis probes found SA costing more than the search it saves: 16-36 s of extraction
