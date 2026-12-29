@@ -47,6 +47,11 @@ public final class UserFacts {
         irrelevant.put(iid, fact);
     }
 
+    /** Forgets the registrations of a class's instructions (see GlobalStateForInstrumentation.forgetClass). */
+    public static void forgetClass(long cid) {
+        irrelevant.keySet().removeIf(iid -> GlobalStateForInstrumentation.extractCid(iid) == cid);
+    }
+
     /** The irrelevance fact covering the branch instruction of {@code iid}, or null. */
     public static String irrelevantFact(long iid) {
         return irrelevant.get(GlobalStateForInstrumentation.baseIid(iid));

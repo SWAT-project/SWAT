@@ -200,9 +200,19 @@ public class Config {
     @Getter private CoverageType coverageType;
     @Getter private boolean constraintsOnly;
 
-    /** Determines whether an unrecoverable error halts the JVM or rethrows the cause. */
+    /**
+     * Whether an error in SWAT halts the JVM. Otherwise the error is rethrown during
+     * instrumentation and preparation, and stops symbolic tracking at run time (see
+     * ErrorHandler.handleRuntimeError).
+     */
     @Getter private boolean exitOnError;
     private static final boolean DEFAULT_EXIT_ON_ERROR = true;
+
+    /**
+     * Test hook: every instruction of the methods with this name fails inside SWAT, as an internal
+     * error would (see ErrorIsolationAgentSpec). Off (null) by default.
+     */
+    @Getter private String debugFailInMethod;
 
     @Getter private boolean useAbortTimer;
     private static final boolean DEFAULT_USE_ABORT_TIMER = false;
@@ -246,6 +256,12 @@ public class Config {
      */
     @Getter private boolean userFacts;
     private static final boolean DEFAULT_USER_FACTS = false;
+    /**
+     * Sink checks (instrument/rewrite/SinkTransformer): a sink list file, or {@code default}
+     * (cfg-extraction's SinkList.DEFAULT_TEXT); empty for none (the default). A check before each
+     * listed call throws an AssertionError ("SWAT sink violation") when its argument is an attack.
+     */
+    @Getter private String sinks;
     /**
      * The loop facts file the static analysis wrote (cfg-extraction's loop_facts.json), or empty:
      * the loop heads and summaries of the methods it has; the others are computed when their
@@ -447,6 +463,7 @@ public class Config {
         coverageOnly = readBoolean("coverageOnly", false);
         constraintsOnly = readBoolean("constraintsOnly", false);
         exitOnError = readBoolean("exitOnError", DEFAULT_EXIT_ON_ERROR);
+        debugFailInMethod = readString("debug.failInMethod", null);
         useAbortTimer = readBoolean("useAbortTimer", DEFAULT_USE_ABORT_TIMER);
         abortTimerValInMS = readInt("abortTimerValInMS", DEFAULT_ABORT_TIMER_VAL_IN_MS);
 
@@ -472,6 +489,7 @@ public class Config {
         loopStateMatching = readBoolean("loopStateMatching", DEFAULT_LOOP_STATE_MATCHING);
         loopSummaries = readBoolean("loopSummaries", DEFAULT_LOOP_SUMMARIES);
         userFacts = readBoolean("userFacts", DEFAULT_USER_FACTS);
+        sinks = readString("sinks", "");
         loopFacts = readString("loopFacts", "");
         deadlockWatchdog = readBoolean("deadlockWatchdog", DEFAULT_DEADLOCK_WATCHDOG);
         stringProxy = readString("stringProxy", DEFAULT_STRING_PROXY);

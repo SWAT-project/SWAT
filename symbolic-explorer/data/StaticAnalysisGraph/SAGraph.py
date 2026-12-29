@@ -6,8 +6,8 @@ the execution tree.
 Terms used here, in dfs and in Relevance:
 
 * **target point**: a node whose execution may violate the property being checked: an assertion
-  point under valid-assert, a site that may raise a RuntimeException under no-runtime-exception
-  (later also shell calls, SQL statements). `SANode.isTarget`.
+  point under valid-assert, a site that may raise a RuntimeException under no-runtime-exception,
+  a sink call or check under no-injection (svcomp/Sinks.py). `SANode.isTarget`.
 * **interesting**: a target point is reachable from a node, given the walk's call stack
   (`is_interesting`). dfs prunes the sides of branches that are not interesting.
 * **call stack** (`CallStack`): the call sites the walk entered to get where it is.
@@ -19,7 +19,7 @@ Terms used here, in dfs and in Relevance:
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final, Literal, Optional, Tuple, TypedDict, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Final, Iterable, Literal, Optional, Tuple, TypedDict, Union, cast
 from collections import deque
 from enum import Enum
 import json
@@ -41,7 +41,42 @@ ExceptionChain = Tuple[str, ...]
 # exception in flight), or `*`, which stands for every location.
 Location = str
 # What a statement does to locations: those it may write, and those it reads to compute them.
+# From dataflowFacts version 2 on, either list may also hold references `@<name>` to the graph's
+# location sets (see expand_locations).
 Effect = Tuple[Tuple[Location, ...], Tuple[Location, ...]]
+# The graph's location sets (metadata locationSets, dataflowFacts version 2, cfg-extraction
+# LocationSets), by name: each a list of global locations and references to other sets.
+LocationSets = Dict[str, Tuple[Location, ...]]
+LOCATION_SET_REF: Final = "@"
+# The versions of the extractor's data-flow facts (metadata dataflowFacts) this reads: 2 adds
+# location sets.
+DATAFLOW_FACTS_VERSIONS: Final = (1, 2)
+
+
+def is_location_set(location: Location) -> bool:
+    """Whether `location` is a reference `@<name>` to a location set."""
+    return location.startswith(LOCATION_SET_REF)
+
+
+def expand_locations(locations: Iterable[Location], sets: LocationSets) -> tuple[Location, ...]:
+    """
+    The locations a list of the data-flow facts stands for: its own and, for each reference
+    `@<name>`, those its set stands for. A set (order means nothing), here in the order the
+    locations first occur. For a graph of dataflowFacts version 2, these are exactly the locations
+    of the list of version 1 (cfg-extraction LocationSets).
+    """
+    out: dict[Location, None] = {}
+
+    def add(locs: Iterable[Location], depth: int) -> None:
+        if depth > len(sets):
+            raise ValueError("location sets refer to each other in a cycle")
+        for loc in locs:
+            if is_location_set(loc):
+                add(sets[loc[len(LOCATION_SET_REF):]], depth + 1)
+            else:
+                out.setdefault(loc, None)
+    add(locations, 0)
+    return tuple(out)
 
 
 class CallFacts(TypedDict, total=False):
@@ -264,19 +299,36 @@ def unwind_pseudo(pseudo_type: str, stack: CallStack) -> list[tuple[SANode, Call
 
 # --- keys: checking the walk against the trace, and finding the graph again --------------------
 
+# Per target list: the metadata fields that say a callback (library code calling application code)
+# may reach one of its targets (GraphIndex.callbacks_reach_assert). Runtime exceptions need none.
+CALLBACK_FLAGS: Final = {
+    "assertionPointIds": ("callbacksReachingAssert", "sinkMethodRefs"),
+    "sinkPointIds": ("callbacksReachingSink", "sinkMethodRefs"),
+}
+
+
 @dataclass(eq=False)
 class GraphIndex:
     """The nodes of a graph by key (branches and call sites; see check_branch), and main's method."""
     keys: dict[str, SANode]
     root_method: str | None
-    # Application code that library code may call back can reach an assert (the extractor's
-    # callbacksReachingAssert). Such a callback may also run once main's frame is gone (a shutdown
+    # Application code that library code may call back can reach a target (the extractor's
+    # callbacksReachingAssert, or callbacksReachingSink for sinkPointIds; see CALLBACK_FLAGS).
+    # Such a callback may also run once main's frame is gone (a shutdown
     # hook, a finalizer, a thread still running), so leaving main is then interesting too.
     callbacks_reach_assert: bool = False
+    # The entry method has a caller the graph does not show (TargetDriver's PARAMETER window, or
+    # another entry than the program's main): code after the entry returns or throws may decide
+    # the property (an assert in the caller, an oracle on its output), so leaving the entry's frame
+    # is interesting, and Relevance takes its return value, the state it leaves behind and the
+    # exceptions it lets escape as read by a target.
+    open_entry: bool = False
     # Hand-written irrelevance facts (user facts): those the relevance analysis refuted, which dfs
     # ignores where the executor applied them, and those it used.
     refuted_facts: frozenset[str] = frozenset()
     user_facts: frozenset[str] = frozenset()
+    # The graph's location sets (see LocationSets), which the nodes' data-flow facts refer to.
+    location_sets: LocationSets = field(default_factory=dict)
 
 
 # The trace stack: the executor's view of the call stack at a branch, as the walk tracks it from the
@@ -425,10 +477,11 @@ def is_interesting(node: SANode, stack: CallStack) -> bool:
         seen.add(key)
         if current.reachesTargetSameLevel:
             return True
-        if current_stack is None: # in main's frame: nothing to return into
+        if current_stack is None: # in the entry's frame: nothing to return into that the graph shows
             index = current.graph_index
-            if index is not None and index.callbacks_reach_assert and (current.canReturn or current.escapes):
-                return True # a callback may still run after main (see GraphIndex)
+            if (index is not None and (index.callbacks_reach_assert or index.open_entry)
+                    and (current.canReturn or current.escapes)):
+                return True # a callback may still run after main, or the unknown caller decide (see GraphIndex)
             continue
         frame, below = pop(current_stack)
         if current.canReturn:
@@ -586,6 +639,42 @@ def is_async_entry(declaring_class: str, return_type: str, name: str, params: st
     return declaring_class == "java.lang.ref.Cleaner" and name == "register"
 
 
+# --- callbacks the graph ruled out ----------------------------------------------------------------
+
+# The executor reports each callback from library code into application code (TraceDTO.callbacks) as
+# "<owner.name(desc)> <call site key or ->"; this one stands for more than it lists.
+CALLBACKS_OVERFLOWED = "* *"
+
+_PRIMITIVE_DESCRIPTORS = {"boolean": "Z", "byte": "B", "char": "C", "short": "S", "int": "I", "long": "J",
+                          "float": "F", "double": "D", "void": "V"}
+# `<declaring class: return type name(parameters)>`, constructors and initializers included
+_SIGNATURE = re.compile(r"<([^:<>]+): (\S+) (<?[^ (<>]+>?)\(([^)]*)\)>")
+
+
+def jvm_descriptor(soot_type: str) -> str:
+    """A SootUp type name (`int`, `java.lang.String[]`) as a JVM descriptor."""
+    dims = 0
+    while soot_type.endswith("[]"):
+        soot_type, dims = soot_type[:-2], dims + 1
+    return "[" * dims + (_PRIMITIVE_DESCRIPTORS.get(soot_type) or "L" + soot_type.replace(".", "/") + ";")
+
+
+def _name_and_descriptor(match: re.Match[str]) -> tuple[str, str]:
+    declaring, ret, name, params = match.groups()
+    desc = "(" + "".join(jvm_descriptor(p.strip()) for p in params.split(",") if p.strip()) + ")" + jvm_descriptor(ret)
+    return declaring.replace(".", "/"), name + desc
+
+
+def method_key(signature: str | None) -> str | None:
+    """A SootUp method signature (`<pkg.C: int m(java.lang.String)>`) as the executor names the
+    method (`pkg/C.m(Ljava/lang/String;)I`, the first part of a key); None if it is none."""
+    match = _SIGNATURE.fullmatch(signature or "")
+    if match is None:
+        return None
+    owner, name_desc = _name_and_descriptor(match)
+    return f"{owner}.{name_desc}"
+
+
 # --- loading -----------------------------------------------------------------------------------
 
 # Edge types that continue within the method along the one fall-through slot. THROW is an explicit
@@ -605,6 +694,13 @@ class SAGraph:
         self.entry_node: SANode | None = None
         # The relevance analysis' statistics, None if it did not run (see load_json_graph).
         self.relevance_stats: RelevanceStats | None = None
+        # The callbacks the graph rules out (see refuted_by_callbacks): the keys of the library call
+        # sites the extractor's no-callback model cleared (noCallback nodes), as (method, call kind)
+        # for those without an exact key, and the methods its callback RTA dropped.
+        self.no_callback_keys: set[str] = set()
+        self.no_callback_open_keys: list[str] = []
+        self.no_callback_sites: set[tuple[str, str]] = set()
+        self.rta_dropped: set[str] = set()
 
     def assumed_facts(self) -> list[str]:
         """
@@ -620,7 +716,10 @@ class SAGraph:
         """
         The library call sites (as `node id: method`) that may run application code outside main's
         call tree, see ASYNC_ENTRY_METHODS. The walk only follows main's call tree, so a target
-        point reached from such code is on no path it knows of.
+        point reached from such code is on no path it knows of. Also the classpath library classes
+        that may (as `library class: name`): with the executor's instrumentation scope, the
+        extractor does not expand them, and lists them in metadata libraryAsyncEntries (the same
+        methods, cfg-extraction ApplicationScope; change both together).
         """
         expanded = {e["source"] for e in self.json_graph.get("edges", []) if e["type"] == "CALL"}
         sites = []
@@ -630,22 +729,72 @@ class SAGraph:
             match = INVOKED_METHOD.search(json_node.get("statement") or "")
             if match is not None and is_async_entry(*match.groups()):
                 sites.append(f'{json_node["id"]}: {match.group(1)}.{match.group(3)}')
+        for name in (self.json_graph.get("metadata") or {}).get("libraryAsyncEntries") or []:
+            sites.append(f'library class: {name}')
         return sites
 
-    def load_json_graph(self, path: str, targets: str = "assertionPointIds", slicing: bool = True) -> None:
+    def refuted_by_callbacks(self, callbacks: Any) -> list[str]:
+        """
+        What the executions' callbacks (Tree.callbacks, as the executor reports them) refute of
+        the graph: a callback from a library call the extractor's no-callback model cleared (a
+        noCallback node: it is no assertion point even when a callback may reach an assert,
+        cfg-extraction NoCallbackModel), or into a method its callback RTA dropped because the
+        program never creates an object library code could call it on (`callbacksDroppedByRta`,
+        InstantiatedTypes). Either way the graph may have pruned the path to a violation, so SAFE
+        is ruled out. Only explored paths can show it: a check of the analysis, not a proof.
+
+        A call site without an exact key matches by method and call kind (any line); a key with an
+        open ordinal by keys_match. Both err towards refuting.
+        """
+        refuted: list[str] = []
+        anything = bool(self.no_callback_keys or self.no_callback_open_keys or self.no_callback_sites
+                        or self.rta_dropped)
+        if not anything:
+            return refuted
+        for entry in sorted(callbacks):
+            if entry == CALLBACKS_OVERFLOWED:
+                refuted.append("an execution made more callbacks than it reports, so they cannot be checked")
+                continue
+            method, _, key = entry.partition(" ")
+            if method in self.rta_dropped:
+                refuted.append(f"callback RTA: {method} was called back (from {key}), but no object for it was found")
+            if key and key != "-" and self._no_callback_site(key):
+                refuted.append(f"no-callback model: the library call {key} called back into {method}")
+        return refuted
+
+    def _no_callback_site(self, key: str) -> bool:
+        if key in self.no_callback_keys or any(keys_match(k, key) for k in self.no_callback_open_keys):
+            return True
+        parts = key.split("|")
+        return len(parts) >= 3 and (parts[0], parts[2]) in self.no_callback_sites
+
+    def load_json_graph(self, path: str, targets: str = "assertionPointIds", slicing: bool = True,
+                        open_entry: bool | Callable[[str | None], bool] = False) -> None:
         """
         Loads the extractor's graph. `targets` names the metadata field with the target points of
-        the property being checked: assertionPointIds (valid-assert) or runtimeExceptionPointIds
-        (no-runtime-exception). A graph without it cannot be used for that property (KeyError).
+        the property being checked: assertionPointIds (valid-assert), runtimeExceptionPointIds
+        (no-runtime-exception) or sinkPointIds (no-injection, a graph built with sinks). A graph
+        without it cannot be used for that property (KeyError).
 
         With `slicing`, and if the graph carries data-flow facts, also computes which branches are
         irrelevant to those targets (see Relevance).
+
+        `open_entry`, or `open_entry(the entry's method signature)`: whether the entry method has a
+        caller the graph does not show, whose code may still decide the property (see GraphIndex).
         """
         with open(path, "r") as f:
             self.json_graph = json.load(f)
         metadata = self.json_graph["metadata"]
         if targets not in metadata:
             raise KeyError(f"the graph has no {targets}: it was made by an extractor that does not know this property")
+        location_sets: LocationSets = {name: tuple(locs) for name, locs in (metadata.get("locationSets") or {}).items()}
+        for name, locs in location_sets.items():
+            for loc in locs:
+                if is_location_set(loc):
+                    if loc[len(LOCATION_SET_REF):] not in location_sets:
+                        raise ValueError(f"location set {name} refers to an unknown set {loc}")
+                elif loc.startswith("l:") or loc.startswith("p:") or loc == "ret":
+                    raise ValueError(f"location set {name} holds the local location {loc}")
 
         for json_node in self.json_graph["nodes"]:
             chain = json_node.get("exceptionTypeChain")
@@ -716,12 +865,30 @@ class SAGraph:
         for k in duplicates: # cannot tell which one is meant
             del keys[k]
 
+        for json_node in self.json_graph["nodes"]:
+            if json_node.get("noCallback") is not True:
+                continue
+            key = json_node.get("key")
+            if key is not None and "|*" not in key:
+                self.no_callback_keys.add(key)
+            elif key is not None:
+                self.no_callback_open_keys.append(key)
+            else:
+                match = _SIGNATURE.search(json_node.get("statement") or "")
+                method = method_key(self.nodes[json_node["id"]].method)
+                if match is not None and method is not None:
+                    self.no_callback_sites.add((method, "call:" + _name_and_descriptor(match)[1]))
+        self.rta_dropped = {m for m in map(method_key, metadata.get("callbacksDroppedByRta") or ()) if m is not None}
+
         self.entry_node = self.nodes[self.json_graph["entryNodeId"]]
-        # Callbacks are only an extra concern for asserts: for runtime exceptions, every library call
-        # that may call back into the application is a target point itself (see the extractor).
+        # Callbacks are only an extra concern for asserts and sinks: for runtime exceptions, every
+        # library call that may call back into the application is a target point itself (see the
+        # extractor). A method reference to a sink (sinkMethodRefs) is one more such callback.
+        if callable(open_entry):
+            open_entry = open_entry(self.entry_node.method)
         graph_index = GraphIndex(keys, self.entry_node.method,
-                                 callbacks_reach_assert=targets == "assertionPointIds"
-                                 and bool(metadata.get("callbacksReachingAssert")))
+                                 callbacks_reach_assert=any(metadata.get(flag) for flag in CALLBACK_FLAGS.get(targets, ())),
+                                 open_entry=bool(open_entry), location_sets=location_sets)
         for n in self.nodes.values():
             n.graph_index = graph_index
 
@@ -734,9 +901,12 @@ class SAGraph:
                 node.isTarget = True
 
         compute_summaries(list(self.nodes.values()))
-        if slicing and metadata.get("dataflowFacts"):
+        # A version of the facts this does not know may mean something else (version 2 added
+        # location sets, which version 1's reader would take for locations): no slicing then.
+        if slicing and metadata.get("dataflowFacts") in DATAFLOW_FACTS_VERSIONS:
             from data.StaticAnalysisGraph.Relevance import Relevance
-            relevance = Relevance(self.nodes.values())
+            relevance = Relevance(self.nodes.values(), open_entry=self.entry_node if open_entry else None,
+                                  location_sets=location_sets)
             self.relevance_stats = relevance.compute()
             graph_index.refuted_facts = frozenset(getattr(relevance, "refuted_facts", ()))
             graph_index.user_facts = frozenset(getattr(relevance, "user_facts", ()))

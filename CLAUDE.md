@@ -72,7 +72,7 @@ harness comparison (steps 3-5), not only the unit tests.
    ./scripts/svcomp test run ... --categories no-runtime-exception.prp                 # if it can matter
    ```
    swat-benchmarks includes the soundness suites (`sa-soundness`, `relevance-soundness`,
-   `loop-summary-soundness`); for a quick first check run just those with `--suite <name>`.
+   `loop-summary-soundness`, `untracked-soundness`); for a quick first check run just those with `--suite <name>`.
    **Waiting for a run:** a run you started with `run_in_background` notifies you when it exits:
    don't add a watcher. Otherwise wait on its results file (`runs/run_*/results/results_<prp>_*.json`)
    or its PID. Never `pgrep -f '<pattern>'` from a shell whose own command line contains the pattern
@@ -142,6 +142,10 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   interesting. When one actually happens, the executor records an `UNMODELLED_EXCEPTION` marker,
   which `Tree.structural` keeps as `Node.unmodelled_exception` on the next node; the walk is lost
   there until it resyncs.
+- **Untracked methods** (too large once instrumented, see "Untracked methods" below): the
+  executor records an `UNTRACKED_CODE` marker when one is entered (not for a `<clinit>`, which is
+  masked anyway); `Tree.structural` treats it like `UNMODELLED_EXCEPTION`, so the walk is lost at
+  the next node instead of pairing the caller's next branch with one inside the method.
 - **Guards that cannot raise:** a phantom guard the extractor marks `cannotRaise` (the property
   pre-check proves its implicit exception cannot happen, cfg-extraction `RaiseSites`) gets a dead
   node as its exception side in `SAGraph.load_json_graph`, so that side is never interesting.
@@ -157,6 +161,8 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   valid-assert; under no-runtime-exception the sites that may raise a RuntimeException plus the
   `uncaught[T]` nodes of RuntimeException types (`runtimeExceptionPointIds`, from the property
   pre-check's value analysis, cfg-extraction `RaiseSites`). Incomplete nodes are target points too.
+  With `--sinks` the sink calls are in `assertionPointIds` too; under no-injection the targets are
+  `sinkPointIds` (see "Sink checks").
   - **No-runtime-exception is opt-in in the harness** (`svcomp test run --sa-no-runtime-exception`;
     the explorer prunes whenever it gets `--sa-path`). On the 736 tasks (300 s, 2026-10-24) it is
     sound (no false SAFE) and cuts queries on the solved SAFE tasks by a third, but solves nothing
@@ -164,9 +170,41 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
 - **Library callbacks that may reach an assert** make the extractor count every library call as
   an assertion point; `--sa-no-callback-targets` (and `svcomp test run --sa-no-callback-targets`)
   turns that off, which is unsound. The extractor gets the target's classpath without Z3's jar
-  (`StaticPreAnalysis._is_swat_library`): its classes would count as application code.
+  (`StaticPreAnalysis._is_swat_library`): its classes would count as application code. Only
+  callbacks into classes the program may create count (cfg-extraction `InstantiatedTypes`, from a
+  `main` entry, or from the roots `--callback-rta-roots` names: TargetDriver passes main of
+  `--target` for any other entry, none for a `-jar` target or a JUnit/TestNG runner, which keeps
+  every callback; the rest are in graph metadata `callbacksDroppedByRta`).
+- **Run-time check of those assumptions** (`SAGraph.refuted_by_callbacks`): the executor reports
+  each callback from library code once per library frame and method (`TraceDTO.callbacks`,
+  `"<owner.name(desc)> <key of the library call>"`, also one run in unknown space, at most 1000,
+  then `"* *"`). A callback under a call site the extractor's no-callback model cleared
+  (`noCallback` node; without an exact key by method and call kind) or into a method in
+  `callbacksDroppedByRta` refutes the graph: SAFE (and `NO_SYMBOLIC_VARS`; not a pre-check proof,
+  which needs no graph) becomes UNKNOWN
+  (SVCompDriver, TargetDriver, HTTPDriver; `stats.json` `static_analysis.refuted_by_callbacks`,
+  `callbacks`). Only explored paths show it: a check, not a proof.
 - **Code outside main's call tree** (threads, shutdown hooks, executors: `SAGraph.async_entry_sites`)
-  makes the graph unusable: it is rejected and the run explores unpruned.
+  makes the graph unusable: it is rejected and the run explores unpruned. So does a classpath
+  library class that may run such code (graph metadata `libraryAsyncEntries`, below).
+- **Instrumentation scope** (2026-12, `svcomp/InstrumentationScope.py`): the extractor expands only
+  what the executor instruments (`instrumentation.includePackages`/`excludePackages`, `Util.inScope`,
+  whose prefix table cfg-extraction's `ApplicationScopeSpec` shares: change both together); the
+  rest of the classpath is library code, except what it pulls back in to stay sound (cfg-extraction
+  "Instrumentation scope"). The drivers never reimplement the lists: `Prepare`'s JSON carries them
+  (`instrumentation`, read tolerantly, kept even if the prepared classpath is unusable), else the
+  helper main `prepare/InstrumentationScope` prints them for the executor JVM's configuration
+  (sv-comp: `--config`; TargetDriver: plus the `-D` options of `--jvm-args`; http: `--config` and
+  `--jvm-args`, which should name the server's). They go to the extractor as
+  `--instrumented-include=`/`--instrumented-exclude=` (the `=` form, so an older extractor ignores
+  them); without them (helper failed, `--sa-whole-classpath`) the whole classpath is expanded, as
+  before, which is sound. **Never under no-runtime-exception** (`StaticPreAnalysis._run_extractor`):
+  a class outside the scope is a library leaf, and the pre-check's site facts (`cannotRaise`) take
+  the whole classpath as application code and leave its RuntimeExceptions to the callee, so they
+  were no targets at all (a false SAFE, `sa-soundness/scope-lib-throws_false`). On sv-benchmarks the only classpath classes outside the SV-COMP scope are
+  the harness' (`org/sosy_lab`, kept expanded by name), so graphs stay the same; in swat-benchmarks
+  `loop-state/excluded-package_false` and the `sa-soundness/scope-*` tasks have library classes.
+  `stats.json`: `static_analysis.scope` (`prepare`, `helper` or null) and `scope_reason`.
 - **SA runs before exploring by default:** in sv-comp mode exploration waits for
   `svcomp/StaticPreAnalysis.py`, so the graph is used from round 0 and runs are deterministic.
   `--parallel-sa` instead runs the extractor in a thread while exploration starts unpruned;
@@ -175,6 +213,8 @@ and walked in `strategy/DFS.py`; the module comments of both define the terms be
   too late, and makes results depend on load. In parallel runs the `static_pre_analysis` timing
   stage is 0 and its duration is `static_pre_analysis_wall`; `run_info.json` in the run dir records
   the SA mode.
+  `stats.json` `static_analysis` has the parts of `duration_s`: `extractor_s` (the extractor
+  process) and `load_s` (parsing the graph and the relevance analysis).
 
 **Relevance (slicing)** (needs cfg-extraction `v0.2.0` or later for the data-flow facts): a branch
 whose region (up to its immediate post-dominator) cannot affect whether a target is reached, nor
@@ -198,6 +238,16 @@ data-flow facts; off with `--no-sa-slicing` (explorer and harness). Results and 
 - **Queries:** a sliced query's full query is solved first; the sliced one only decides where the
   full one is UNSAT. A run of a sliced solution may reach its branch on another path with the
   same relevant decisions: `check_projected_divergence` checks that after the next walk.
+- **Cost:** a library call that may call back writes and reads every location the callbacks may
+  touch (thousands on large classpaths), so a data dependency `(written, read)` with
+  `|written| * |read| > HUB_PAIR_SIZE` goes through a hub pseudo-location (written -> hub -> read)
+  instead of the product; same result, hubs are left out of `relevant_locations`
+  (`test_relevance`, `*WithHubsTest`). Since cfg-extraction's `dataflowFacts` 2 the extractor
+  writes such sets once (`metadata.locationSets`, referred to as `@<name>`; a list is a set, order
+  means nothing; see `SAGraph.expand_locations`), and `Relevance` keeps each set as two hubs instead of expanding it:
+  reading it reads its locations, and each location depends on the set's write hub, which every
+  pair writing the set makes depend on its reads (a set holding `*` also writes `*`). Same result
+  as expanded (`*WithSetsTest`, `LocationSetsTest`).
 - **Known limitations** (fixes sketched in RESULTS.md, relevance "Open"): all library state is
   one location `g:lib` (fix: type families, then allocation sites with an escape check), and the
   slice is context-insensitive (fix: a "return value relevant / not" variant per method, chosen
@@ -241,6 +291,18 @@ so that the static analysis and the executor see the same code.
   `i` is copied to `<logdir>/prepared/<i>`, with every class the chain changes replaced by its
   rewritten version; jars stay as they are. At load time, `RewriteTransformer` runs the same chain
   on every class that is not prepared (jars, classes generated at run time, other classpaths).
+- **JSR/RET** (2026-12): the first step, `JsrInlineTransformer`, inlines the subroutines of class
+  files of version < 51 (old `finally` code) with ASM's `JSRInlinerAdapter`, because every later
+  step writes with `COMPUTE_FRAMES`, which ASM cannot do for JSR/RET. Other classes are left
+  byte-identical. SootUp inlines the same way, so the graph has the same code (FORMAT_VERSION 5).
+- **Order:** JsrInline, UserFacts (`userFacts`), Sinks (`sinks`), NoCache, RefEquality, SVComp.
+  The extractor's branch keys read the class file itself: on an unprepared JSR class (TargetDriver)
+  keys on subroutine lines are unchecked (`*`), not desynced, until its `readEvents` inlines too.
+- **Too large:** a rewrite step whose output has a method over 64 KB still fails (halt, or with
+  `exitOnError=false` the class runs without the rewrites and `RewriteTransformer` stops tracking,
+  as for any failed or refused load-time rewrite; `RewriteFailureSpec`); the steps add a few bytes per method,
+  so only a method already at the limit can hit this. The instrumentation's own blow-up is handled
+  per method ("Untracked methods" below).
 - **Marker:** a prepared class carries an invisible class annotation `Lde/uzl/its/swat/Prepared;`
   with `version` (`Rewrites.FORMAT_VERSION`) and `config` (`Rewrites.configHash()`: transformer
   type, include/exclude packages, `useStringInterning`). The agent passes a matching class on
@@ -258,6 +320,10 @@ so that the static analysis and the executor see the same code.
 - **Fallback:** if preparation fails or times out, the run uses the original classpath, as
   before; `stats.json` has `class_preparation` (status, counts, duration). Off with
   `--no-prepare-classes` (explorer and harness).
+- **TargetDriver** (annotation and args mode): opt-in, `--prepare-classes`, with the `-D` options
+  of `--jvm-args` (the transformer and scope are in the config hash, so the agent would refuse
+  classes prepared without them; `-DexitOnError` is left out). The runs and the extractor get the
+  prepared classpath; a `-jar` target is not prepared.
 
 **Hand-written facts** (user facts, since 2026-11-12; `annotations/` module, executor `facts/`):
 facts a person (or an LLM) writes into the program's source, for real applications whose loops
@@ -289,9 +355,9 @@ its `.yml` (harness `--no-user-facts` overrides). Never for SV-COMP, which measu
     directory, one library method per line (`java.util.HashMap.get(java.lang.Object) reads=HashMap`;
     `reads=`/`writes=` families of library state, `nocallback`, `pure`, `arrays`; format in
     cfg-extraction's `facts/LibraryFacts`).
-- **Where:** `UserFactsTransformer` is the first of SWAT's rewrites (`Rewrites.steps`), so prepared
-  classes have it; the config hash covers `userFacts`. The extractor reads the facts itself
-  (`--user-facts`, cfg-extraction `facts/UserFacts`, also on unprepared classes), and so does the
+- **Where:** `UserFactsTransformer` is the first of SWAT's semantic rewrites (`Rewrites.steps`,
+  after the JSR inlining), so prepared classes have it; the config hash covers `userFacts`. The
+  extractor reads the facts itself (`--user-facts`, cfg-extraction `facts/UserFacts`, also on unprepared classes), and so does the
   property pre-check for `@Target` (a reachable `@Target` method is not assertion-free). So both
   run on the original classes too, and a failed preparation no longer switches anything off.
 - **What the graph does with them** (since 2026-11-13; cfg-extraction "Hand-written facts"):
@@ -318,6 +384,86 @@ its `.yml` (harness `--no-user-facts` overrides). Never for SV-COMP, which measu
 - **Results:** swat-benchmarks `user-facts` and `extractor-facts` (RESULTS.md, "Hand-written
   facts", "Hand-written facts in the extractor"); agent test `UserFactsAgentSpec`; explorer
   `tests.test_relevance` (`UserFactsTest`).
+
+**Sink checks** (2026-12, `--sinks <file|default>`; Vul4J README 4.3, OWASP README section 5):
+calls to listed library methods are checked for an attack on their argument, under valid-assert
+or SWAT's own property `no-injection.prp`. Off unless asked for: executor `-Dsinks=<file|default>`
+(config `sinks`), explorer `--sinks` (sv-comp, annotation and args mode), harness task option
+`swat-sinks: default` or a list file relative to the task (`svcomp/Sinks.py`); `-prp
+no-injection.prp` (sv-comp mode only) implies `--sinks default` unless `--sinks` names a list.
+
+- **The list** is cfg-extraction's `SinkList` (bundled in the loops jar; format, default list and
+  what is left for later in cfg-extraction's CLAUDE.md "Sinks"): command (`Runtime.exec`,
+  `ProcessBuilder`), path (`File`, file streams, `Paths.get`, `Path.resolve`, servlet dispatchers;
+  `subpath` for the child of `File(parent, child)`), SQL (JDBC), URL (`URL`, `URI`, okhttp,
+  httpclient, `sendRedirect`), HTML (response writers, `sendError`), header (response headers,
+  cookies), expression language (SpEL, OGNL, EL parsers). Matching is by the owner, name and
+  descriptor the call instruction names, on both sides (so subinterfaces and wrappers are listed
+  too: `HttpServletRequest.getRequestDispatcher` besides `ServletRequest`'s).
+- **The rewrite** `instrument/rewrite/SinkTransformer`: after UserFacts, before NoCache (it must
+  see the original calls); stores the call's arguments in fresh locals, calls
+  `de.uzl.its.sinkcheck.SinkChecks.<check>(arg, canary, sinkId)` per checked argument, reloads
+  them; the sink call stays and runs if the check passes. Canary and id are LDC constants (the id
+  is `owner.name(desc) in Class.method line n`). A lambda/method reference whose implementation is
+  a sink (`File::new`, `base::resolve`) is redirected to a bridge `swat$sink$<n>` (private static
+  synthetic) that checks and calls. No format bump: `;sinks=<digest>` is appended to the config
+  hash only when sinks are on, so default hashes are unchanged.
+- **The oracle** `de.uzl.its.sinkcheck.SinkChecks` (outside `de/uzl/its/swat/`: not a masked
+  helper; instrumented by a `Util.shouldInstrument` special case): the canary (default `PWN`)
+  escaping the argument's syntax. Path: `../PWN` after a segment start or `/PWN` at the start.
+  Command: the shell would run `PWN` as a command (start of the script, after an unquoted `; | & (`,
+  newline or backtick, or `` ` ``/`$(` inside double quotes); an argv is a script only as
+  `sh|bash|... -c` or `cmd /c`, else its program must not contain the canary. SQL: the canary
+  outside quoted literals. `subpath`: `../PWN` only (an absolute child stays under the parent).
+  URL: the canary in the scheme or the authority, starting a query parameter (`?PWN`, `&PWN`),
+  after a line break, or (relative references only, which resolve against a base the application
+  chose) right after a `..` segment, also `%2e`-encoded. HTML: the canary would run as script (a
+  small HTML5-style tokenizer: `<script>` content, an `on...` attribute, a `javascript:` URL
+  attribute after character references and ignored blanks; starts in the data state, so a piece of
+  a page written alone is text). Header: the canary right after CR or LF. EL: the canary outside
+  the expression's `'...'`/`"..."` literals. `canary`: anywhere (OWASP's mocks). A violation prints
+  `SWAT sink violation: <kind> at <sinkId>: <value>` and throws an AssertionError with that message
+  (not `[SWAT]`, which is an internal error); `SVCompDriver`/`TargetDriver` take the line as a
+  violation also when the program caught the error. Constants never contain the canary, so no
+  false VIOLATION from a constant argument.
+- **Preparation:** `Prepare` writes the rewritten oracle to `<out>/sinks` and reports it as
+  `extraClasspath`; `ClassPreparation` appends it after its length check. The extractor
+  (`--sinks`) then expands it as application code (its AssertionError is an ordinary assertion
+  point, its branches are paired and get distances) and marks the raw sink calls too (jars, the
+  unprepared fallback). Without preparation sv-comp mode turns SA off (`disabled_reason`);
+  TargetDriver uses SA with `--sinks` only with `--prepare-classes` (or `--sa-file`).
+- **Soundness:** the property pre-check (original classes, no checks) is off with sinks. SAFE needs
+  an adopted graph built with sinks whose `unlistedSinkOverrides` is empty (`Sinks.safe_refusal`):
+  the executor does not check a call naming an unlisted owner (a subclass inheriting a sink, a JDBC
+  driver class), and without the graph that check is missing, so `--no-sa` gives no SAFE with
+  sinks. A class whose rewrite fails runs unchecked: Prepare's failures (`ClassPreparation.failed`)
+  refuse SAFE too, and a failed load-time rewrite (any step, `exitOnError=false`) stops tracking
+  in `RewriteTransformer` (context loss). Out of scope: sinks called from uninstrumented library code; a sink run by reflection is a
+  context loss (UNKNOWN). Real sinks have no models: a symbolic argument reaching one is a context
+  loss, so SAFE needs the attack-free paths to pass constants (or a task-local stub sink); the loop
+  of the command and SQL checks over a symbolic string never exhausts. Callbacks (toString, lambdas
+  run by library code) are not tracked symbolically, so a sink there ends UNKNOWN, never SAFE.
+- **Two properties.** valid-assert with `--sinks`: a sink violation is one more failing assert
+  (targets `assertionPointIds`, the program's asserts and the checks). `no-injection.prp`
+  (swat-benchmarks `properties/`, harness category `no-injection.prp`, SA on as for valid-assert):
+  only the oracle's line is a violation; the program's own AssertionError and any other uncaught
+  throwable end their path (`record_uncaught_exception`, `mark_last_leaf_abnormal`: no SAFE once
+  one ran, as under valid-assert). Targets `sinkPointIds` (cfg-extraction "Sinks": the sink calls,
+  the oracle's AssertionErrors, clinit triggers and, if a callback may reach a sink, every library
+  call, all for sinks alone); the callback flag is `callbacksReachingSink` or `sinkMethodRefs`
+  (`SAGraph.CALLBACK_FLAGS`; `sinkMethodRefs` counts under valid-assert too). Not in
+  `PropertyPreCheck.PROVES`. A branch that only decides the program's own assert is pruned there.
+  `check_args` rejects `--sinks` with any other sv-comp property (`Sinks.PROPERTIES`): a failed
+  check's AssertionError would end its path before, e.g., the RuntimeException behind it.
+- **Not done:** a taint report (whether the failing argument depends on input; design: the
+  executor records the symbolic variables of the checked value at `SinkChecks.violation`, e.g. by
+  the dead `Intrinsics.checkSink`/`InternalInvocation.checkSink` stub, in a trace field the explorer
+  writes to `stats.json`; a call from the oracle into SWAT's classes would be a library call the
+  extractor and the callback RTA must model, cfg-extraction `NoCallbackModel`/`InstantiatedTypes`).
+  TargetDriver has no no-injection mode (its `--sinks` graph uses `assertionPointIds`).
+- **Results:** swat-benchmarks `sinks` (RESULTS.md, "Sink checks", "no-injection"); `SinkTransformerSpec`,
+  `SinkChecksSpec`, explorer `tests.test_sinks`, `tests.test_no_injection`; `scripts/check-prepare.py
+  --sinks default`.
 
 **Loop summaries** (applied by executor `symbolic/summary`): diamonds (an int `if` whose sides are
 straight-line int arithmetic on locals, also nested, also `/`/`%` by constants, also with `&&`/`||`
@@ -445,10 +591,122 @@ cfg-extraction (see loop facts above).
 - **Hangs**: the executor's `DeadlockWatchdog` (config `deadlockWatchdog`) ends a run whose
   application threads all wait forever, and `ResourceBudget` has a wall-clock deadline (default:
   the CPU limit), so a hang ends UNKNOWN instead of being killed by the harness.
+- **Internal errors** (executor `ErrorHandler`, `TrackingGuard`): with `exitOnError=true` (the
+  default, all sv-comp configs) an error in SWAT halts the JVM. With `exitOnError=false` (probes,
+  agent specs) an error where control returns to the target (the instruction processor,
+  `Intrinsics`, `Verifier`, the reflection helpers, `ConstraintRequest`) goes through
+  `handleRuntimeError`: tracking stops for the rest of the JVM (`TrackingGuard.internalError`,
+  dummy processor), nothing is rethrown into the target, and every later trace is context loss
+  with `internalError`/`abortReason` set. `handleException` still rethrows: instrumentation and
+  `Prepare` rely on it. The handler around the reflection helpers (`Utils.addTryCatchBlock`)
+  exits only with `exitOnError`; otherwise it stops tracking and rethrows (only JVM errors get
+  there). `Method.invoke` with a null receiver stops tracking, the target gets its NPE. Errors are
+  logged rate-limited (10 stack traces, then one line per distinct
+  message, then a count). Agent specs with `exitOnError=false` assert `!trace.internalError`; the
+  test hook `-Ddebug.failInMethod=<name>` makes every instruction of a method fail
+  (`ErrorIsolationAgentSpec`).
+- **SWAT's own reflection** (`Util.untracked`, Vul4J 1, 4): the class layouts (`ClassDepot`) are
+  read with the thread context disabled, and it is enabled again however the call ends. Before, a
+  `ClassNotFoundException`/`NoClassDefFoundError` left it disabled, and `terminate` dropped the
+  trace (`ThreadAlreadyDisabledException`, a WARN). A class the context class loader cannot see
+  (a library's own loader: fastjson's generated deserializers) is looked up among the loaded
+  classes (`Transformer.findLoadedClasses`, unique name only); a class whose field types are
+  missing (`getDeclaredFields` throws) has its fields read from its class file. What still fails
+  stops tracking (`internalError`). `terminate` and the shutdown hook send the trace of a context
+  left disabled anyway, as an internal error. `ReflectionLoadAgentSpec`, `UtilReflectionSpec`.
+- **Shadow divergence** (`SymbolicInstructionVisitor.resyncReference`, Vul4J 4, 11, 25, 54): code
+  SWAT does not track (another thread, the JDK, reflection) can replace a reference, so
+  `GETVALUE_Object` finds another object (or null) in the shadow than in the JVM, or a
+  StringBuilder/StringBuffer with other chars. The executor then takes a shadow of the concrete
+  object (from the heap, else a fresh one), writes it back to the field, static field or local
+  the reference was read from, and records symbolic context loss with the pseudo invocation
+  `shadow-divergence`. Before, this was the assertion "Addresses must match" (halt, or with
+  `exitOnError=false` stop tracking). `ShadowDivergenceAgentSpec`.
+- **Shadow heap identity** (`symbolic/shadow/JVMHeap`): shadows are found by the object's identity
+  hash, but each is stored with a weak reference to its object and returned only for that very
+  object; objects sharing a hash keep their own shadows, a collected object's shadow is dropped.
+  `putToHeap`/`getFromHeap` take the object; a shadow stored without it (null) matches by class
+  and is bound to the first match. Before, any object with the same hash got the shadow (wrong
+  fields, chars or type). `JVMHeapSpec`, `HeapIdentityAgentSpec` (`-XX:hashCode=2`: all hashes
+  equal).
+- **Reflective calls with an untracked argument array** (Vul4J 18, 78): `UNPACK_INVOKE_PARAMETER`
+  gets the concrete `Object[]` of `Method.invoke`/`Constructor.newInstance` from the
+  instrumentation. If the array's shadow is no `ObjectArrayValue` (made by the JDK or untracked
+  code, or null), each parameter is taken from the concrete element (an object's shadow from the
+  heap, a primitive from its box's shadow or value), and a call with parameters records context
+  loss. The Method's shadow is dropped at `UNPACK_INVOKE_PARAMETER`, and the callee's frame is
+  marked reflective: its end pushes Method.invoke's result (null for void, a box for a
+  primitive). `ReflectionUnpackAgentSpec`.
+- **Array allocation** (Vul4J 13): `MULTIANEWARRAY` and `ANEWARRAY` with a negative dimension
+  record the dimension branches and throw (`enforceException`), as `NEWARRAY` does; nothing is
+  allocated. A `MULTIANEWARRAY` with fewer dimensions than its type (`new float[2][3][]`) or with
+  object leaves other than String (`new Object[2][3]`) builds nested `ObjectArrayValue`s (as
+  `ANEWARRAY` makes each level) with null leaves; full primitive and String arrays stay
+  `ArrayArrayValue`s. No context loss: these are modelled. A fresh primitive array
+  (`NEWARRAY`, the rows of a `MULTIANEWARRAY`) is one constant array of Java's default
+  (`initArray(int)`, `amgr.makeArray(type, default)`), not a store per element over a base symbol:
+  `new float[3][160000]` took minutes and gave constraints as long. `MultiArrayAgentSpec`.
+- **Untracked methods** (2026-12, Vul4J 1, 14, 20, 44): the instrumentation adds about five to
+  ten times the code, so a method of more than about 6-10 KB can exceed the JVM's 64 KB limit
+  (ASM `MethodTooLargeException`). `InstructionTransformer` then instruments the class again with
+  that method left as it is but for an entry probe (`UntrackedMethodAdapter`: `SPECIAL 0`,
+  `SPECIAL 422`; a `<clinit>` keeps its `CLINIT`/`INVOKECLINIT_END` bracket), once per method, with
+  the same cid (`GlobalStateForInstrumentation.forgetClass` drops the first attempt's ids, keys,
+  facts, loop and summary registrations). At run time the probe records symbolic context loss and
+  the method as a context-loss invocation as soon as it runs (`SymbolicInstructionProcessor.SPECIAL`:
+  the processor is one instruction behind, and in a too-large entry method, an SV-COMP `main` or a
+  PARAMETER window, no instrumented instruction follows before `terminate` sends the trace). Once
+  processed, it marks its frame untracked and skips everything (unknown space) until that frame's
+  own end: a same-named overload or recursive call does not end it. An
+  exception out of it is an `UNMODELLED_EXCEPTION`. A violation is still concrete (asserts and
+  rewrites are in the bytes). If not even the probe fits, or the constant pool overflows, the
+  class runs uninstrumented and tracking stops (`TrackingGuard.stop`), as for any instrumentation
+  error let pass by `exitOnError=false`. An entry method too large only once wrapped
+  (`SymbolicWrapperTransformer`) halts, or stops tracking. The agent logs `[UNTRACKED]` per method
+  and lists them at shutdown. Tests: `UntrackedMethodSpec`, `UntrackedMethodAgentSpec`,
+  swat-benchmarks `untracked-soundness` (no task may come out SAFE).
 
 Tests for the walk are under "Build and test" at the top. `dfs` only descends into real
 `data.BinaryExecutionTree.Node` instances. In tests, build them with `Node.__new__(Node)` and set
 the fields directly (the per-node flags have class defaults).
+
+## Parameter windows
+
+PARAMETER (`instrumentation.parameter.symbolicPattern`) and SPRING_ENDPOINT make the parameters
+of a method symbolic in a prologue (`AbstractMethodAdapter.handleMethodParameters`; ANNOTATION and
+SV_COMP do not use it). Specs: `ParameterTypesAgentSpec`, `ParameterAssignmentAgentSpec`.
+
+- **Only the outermost window lifts.** A window entered from a running one (recursion, an overload
+  the pattern also matches; `Intrinsics.init` counts it in `nestedEndpoints`) skips the prologue
+  (`Intrinsics.isNestedEndpoint`) and is a plain call: its parameters keep the caller's values.
+  Lifting again would rename a value the caller still uses and inject a solution meant for the
+  outer window.
+- **The prologue is inlined SWAT code** (`Intrinsics.enter/leaveInlinedSwatCode`): its branches
+  are reported like a helper's (masked in the walk), and, emitted before the first line number,
+  keyed on line -1.
+
+- **Objects** are lifted field by field: `UtilInstrumented.liftClass` reflectively calls the
+  method `ClassVariablesClassAdapter` adds to the parameter's class (and, recursively, to the
+  classes of its object fields). A null object, an interface or annotation (no method is added:
+  below class version 52 it would be a ClassFormatError), a non-public class and an array field
+  stay concrete.
+- **Arrays:** the 1-D primitive arrays are lifted whole (symbolic length). A `String[]` is lifted
+  element by element (`Utils.liftStringArrayElements`, at most 99): element i is the String input
+  `java/lang/String_<base+i>` from a block of uids the parameter reserves (no `<uid>NN` names: the
+  explorer keys inputs by number and drops leading zeros); its length stays concrete. Other arrays
+  (`T[]`, boxed, multi-dimensional) stay concrete: their shadow is a plain `ObjectValue`, which a
+  trace cannot encode as an input.
+- **`unliftedParameters`** (TraceDTO, `Intrinsics.unliftedParameter`): the parameters that stay
+  concrete because SWAT cannot lift them (`#<position> <descriptor>`). A diagnostic, not a loss:
+  a verdict holds for the symbolic parameters with these fixed.
+- **Constructors** (Vul4J 11, `MultipartStream.<init>`): the window's try block
+  (`SurroundingTryCatchMethodAdapter`) is split around the call that initializes `this` (the
+  first `INVOKESPECIAL <init>` not paired with a `NEW`); one handler spanning it fails
+  verification. The call itself is covered by neither: an exception from the superclass's
+  constructor leaves the execution to the shutdown hook. The window has no shadow of `this`
+  before that call (a `PlaceHolder`, `ShadowContext.newStackFrame` lets it through for `<init>`);
+  an uninstrumented superclass constructor on it is not modelled (symbolic arguments: context
+  loss), and `this` gets its shadow from the concrete object at its first use.
 
 ## Decoding executor iids
 
@@ -494,7 +752,8 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   (deterministic, unlike a timeout; slow queries run at about 2.5M units/s, so 25000000 is about
   10 s). A branch that runs out is retried later with 5x the limit, after the cheaper queries; a
   lone retry runs unlimited. Off by default. Each query's time and rlimit use are in the
-  `[SOLVER]` debug lines of `explorer.log`.
+  `[SOLVER]` debug lines of `explorer.log`. Annotation and args mode have the same escalation
+  (`strategy/SolverEscalation.py`; SVCompDriver still has its own copy of the loop).
 - **Property pre-check:** before round 0, `svcomp/PropertyPreCheck.py` runs cfg-extraction's
   `cfg-extractor-precheck.jar` (`de.uzl.its.cfg.staticcheck.ExceptionFreedomCheck`, an ASM pass,
   about 0.2 s). A proof of no-runtime-exception or valid-assert gives SAFE without exploring
@@ -562,6 +821,30 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
     true; not reported upstream yet.
 - **Verdicts:** false SAFE (`violation -> safe`) is the outcome that matters most, and a pruning
   bug causes exactly that. Check any new one before trusting a run.
+- **Annotation and args mode** (`driver/TargetDriver.py`, the thesis probes' driver): one JVM per
+  run. SAFE needs an exhausted search, no loss flag or desync, and every branch side a solution
+  was taken for reached by some run (or covered on a path with the same relevant decisions): a
+  run that misses it is re-solved without the failed solutions (`--divergence-retries`), as in
+  sv-comp mode's `check_divergence`.
+  Pre-analysis: `--sa-file`, or the extractor (`--sa-path`/`--sa-jar`) run into `<logdir>/sa/`
+  (on the prepared classes with `--prepare-classes`, see "Class preparation") from `--sa-entry`, by default the PARAMETER window when its pattern names one method (the
+  executor starts tracing there), else `main`. An entry other than `main` of `--target` has a
+  caller the graph does not show, which may still decide the property (an assert on the result, a
+  marker printed later): the graph is loaded with `open_entry` (`GraphIndex`), so leaving the
+  entry is interesting and its result, the non-local state written and the exceptions it lets
+  escape are relevant. `--sa-assert-oracle` (the oracle is an `AssertionError` thrown in the
+  entry's call tree, with any `--violation-marker` line) closes it; without it, `--violation-marker`
+  turns the pre-analysis off (the marker is no target point). `--no-sa-slicing` and `--no-loop-state-matching`
+  apply; the `Relevance:` log line has the slicing counts; a graph with async entries is rejected.
+  Solver: `--solver-rlimit` escalates as in sv-comp mode (a limited query has no timeout, else
+  Z3 cannot report LIMIT); a query without an rlimit gets `--solver-timeout` (60 s). Past
+  `--time-limit`, the query in progress is interrupted, and again every second (a sliced query
+  runs two checks); an interrupted query is given up on.
+  `--jdk17-compat` (opt-in, this mode only, rejected in sv-comp mode: it removes JDK 17
+  exceptions): `@driver/jdk17-compat.args` (22 `--add-opens`, the Vul4J probe's union) before
+  `--jvm-args`, and JAXB 2.3 (`./gradlew :symbolic-executor:copyJdk17CompatJars` into
+  `symbolic-executor/lib/jdk17-compat/`) last on the runs' and the extractor's classpath. For an
+  HTTP-mode server, put the @argfile on its java line.
 - **String inputs:** the explorer passes solved Strings as `-Dswat.input...` escaped by
   `escape_java_string` (`driver/SVCompDriver.py`), and the executor's `Verifier.nondetString`
   undoes it (`unescape`). The `-Dswat.assignment...` values of the other drivers (TargetDriver,
@@ -569,6 +852,11 @@ cd targets/sv-comp && ./scripts/svcomp test run --mode parallel --no-witness --c
   as its code in both. Change all of them together. Solved Strings are read from Z3 by code point
   (`SolverHandler.encode_value`); `as_string()` output is ambiguous.
 - **Soundness flags that downgrade SAFE to UNKNOWN:** symbolic context loss is also recorded when
-  instrumented code runs untracked ("unknown space", e.g. a callback from library code), and
+  instrumented code runs untracked ("unknown space", e.g. a callback from library code), a method
+  left uninstrumented (too large) runs, a
+  symbolic value is stored into an untracked primitive array (the store is dropped), or the shadow
+  of a reference diverged from the JVM (`shadow-divergence`, above), and
   precision loss when an object array or an untracked array is indexed symbolically (both only
-  track the concrete element).
+  track the concrete element). Context loss also rules out SAFE for a run without symbolic
+  variables (SVCompDriver `NO_SYMBOLIC_VARS` becomes UNKNOWN): untracked code may have drawn the
+  nondet values (an untracked `main`, unknown space), so that none became symbolic.

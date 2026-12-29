@@ -721,7 +721,7 @@ public final class NopDispatcher {
      * @param iid The unique instruction ID set during instrumentation.
      */
     @SuppressWarnings("unused")
-    public static void UNPACK_INVOKE_PARAMETER(long iid) {}
+    public static void UNPACK_INVOKE_PARAMETER(Object[] args, long iid) {}
 
 
     @SuppressWarnings("unused")

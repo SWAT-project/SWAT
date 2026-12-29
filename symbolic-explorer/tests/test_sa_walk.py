@@ -81,7 +81,7 @@ class GraphBuilder:
             self.edge(exit, return_site, 'RETURN')
         return self
 
-    def load(self) -> SAGraph:
+    def load(self, open_entry=False) -> SAGraph:
         graph = {'nodes': self.nodes, 'edges': self.edges, 'entryNodeId': self.entry,
                  'exitNodeIds': self.exits,
                  'metadata': {'assertionPointIds': self.asserts,
@@ -92,7 +92,7 @@ class GraphBuilder:
             path = f.name
         try:
             g = SAGraph()
-            g.load_json_graph(path)
+            g.load_json_graph(path, open_entry=open_entry)
             return g
         finally:
             os.unlink(path)

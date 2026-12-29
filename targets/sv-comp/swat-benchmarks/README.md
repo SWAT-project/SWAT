@@ -5,8 +5,9 @@ whether it stays sound. Results and findings: [RESULTS.md](RESULTS.md).
 
 Layout is the same as `sv-benchmarks/java/`: `java/<suite>/<task>/Main.java` with
 `java/<suite>/<task>.yml` next to it, `common/` (Verifier, ObjectFactory) and `properties/` copied
-from the main suite. Only `valid-assert.prp` is used. `_true` tasks are SAFE, `_false` tasks are
-VIOLATION.
+from the main suite. Only `valid-assert.prp` is used, and in `sinks` also SWAT's own
+`no-injection.prp` (only a sink check's violation counts). `_true` tasks are SAFE, `_false` tasks
+are VIOLATION (under valid-assert; `sinks/own-assert_false` is SAFE under no-injection).
 
 ## Suites
 
@@ -35,7 +36,15 @@ across frames, static initializers, String/enum switch, try/finally, object `==`
 streams, reflection, recursion, default methods, anonymous/inner classes, `synchronized`), plus
 narrowing tasks added after the first runs (`*-noarg`, `library-throw-catch`, `cce-catch-up1`,
 `explicit-throw-generic-catch`, `clinit-unconditional`), executor reproducers (`exec-*`) and
-explorer reproducers (`explore-*`), and variables in reused local slots (`*-reused-slot`). In
+explorer reproducers (`explore-*`), variables in reused local slots (`*-reused-slot`), and calls
+whose named class only inherits the target (`inherited-static`, `super-grandparent`,
+`super-default`), the built-in no-callback model and its traps (`*-callback`,
+`lambda-iface-clinit`, `methodref-clinit-callback`, `methodref-virtual-callback`), the callback
+RTA (`callback-*`: the object that calls back is created where the extractor's analysis has to
+find it, or by reflection or a JDK service reached through an inherited static, which make it give
+up), and SWAT's instrumentation scope in the
+extractor (`scope-*`, helpers in `com/google/swatscope`, which `sv-comp.cfg` does not instrument;
+they only test the scope once SWAT passes it to the extractor). In
 every pair the assert is `if (x > 1000 && x < HI) assert false;` with HI = 100000 (VIOLATION) or
 1001 (SAFE), and it is only reached after flipping an input-dependent branch that the risky
 construct sits on. Each task's comment says what it tests.
@@ -48,6 +57,15 @@ reachable path. `regex-*` (2026-11-17): `Pattern.compile(c).matcher(s).matches()
 translate, flags, `find()` and a matcher reused with `reset` are not (`regex-untranslatable`,
 `regex-flags`, `regex-find`, `regex-reset*`: the SAFE variant must stay UNKNOWN, the VIOLATION
 variant must not be SAFE).
+
+`untracked-soundness` (`scripts/untracked.py`, 2026-12): SAFE/VIOLATION pairs where the assert
+depends on a method SWAT leaves uninstrumented because it is too large once instrumented (2000
+`if (x == -i) y += i;` statements): its result, a static it writes or reads, an exception it
+throws, a static initializer, and instrumented code it calls (including an overload of its own
+name); `big-main` (the entry method itself is too large) and `nondet-inside` (the only nondet
+value is drawn inside the method) have no symbolic variable at all. Entering such a method is a symbolic context loss, so no task may come out SAFE; the
+`_false` tasks whose violation does not need a decision inside the method (`static-flag`,
+`clinit-table`) should still be found.
 
 `relevance` and `relevance-soundness` (`scripts/relevance.py`): tasks for the relevance analysis
 (slicing). `relevance` has the design example verbatim (`example`, `example-long`) and families over
@@ -124,6 +142,22 @@ for `--user-facts`, `build.sh` copies the module's sources into `common/`). SAFE
 relevance analysis cannot see (the assert reads library state); `summary` (a hand-written summary of
 a quadratic sum, which SWAT's affine summaries cannot merge); `target` (`@Target` on a shell sink in
 a program without assertions). Compare with `--no-user-facts`.
+
+`sinks` (2026-12, hand-written, no generator): SWAT's sink checks (the tasks' `.yml` ask for
+`--sinks` with `swat-sinks: default` or a list file next to them, `db-sinks.txt`,
+`canary-sinks.txt`; SWAT's CLAUDE.md "Sink checks"). Every task is labelled for valid-assert and
+for `no-injection.prp`, with the same verdict: none of the programs asserts, a violation is an
+attack reaching a listed sink; except `own-assert_false`, whose own assert fails (VIOLATION of
+valid-assert, SAFE under no-injection, where its sink gets a constant). SAFE/VIOLATION pairs for path (`path`, `paths-get`), command
+(`shell`, `shell-quoted` with escaping), SQL through a task-local `Db.query` (`sql`,
+`sql-numeric`) and the OWASP-style canary (`canary`). Soundness traps, all `_false` (UNKNOWN is
+acceptable, SAFE a bug): the sink in a static initializer (`clinit`), in a callback
+(`callback`, `toString` from concatenation), in a lambda run by `forEach` (`lambda`), as a
+constructor reference (`method-ref`), by reflection (`reflection`), in a jar
+(`jar`, `jar-sinklib/` is built into `sinklib.jar` by `build.sh`), under `catch (Throwable)`
+(`caught`), and a listed sink called through a subclass that inherits it (`override`). The `_true`
+tasks that pass input to a real sink (`shell-quoted`) or loop over it in the check (`sql`) can only
+be UNKNOWN (context loss at the sink, a check loop over a symbolic string).
 
 `model-soundness`, `hash-*`, `hashset-*`, `emptymap-*` and `list-equals*`
 (`scripts/model_soundness_hash.py`): SAFE/VIOLATION pairs for the executor's exact model of hash

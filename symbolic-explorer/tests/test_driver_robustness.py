@@ -152,7 +152,7 @@ class NoTraceTest(unittest.TestCase):
         driver.args = SimpleNamespace(parallel_sa=True)
         driver.state = svcomp.State()
         driver.state.branch_to_explore = SimpleNamespace(id=7, branched=None, parent=None)
-        driver.sa = SimpleNamespace(start=lambda: None)
+        driver.sa = SimpleNamespace(start=lambda: None, enabled=False)
         driver.precheck = not_proven()
         driver.preparation = SimpleNamespace(run=lambda: None, stats=lambda: {})
         driver.symbolicStorage = SimpleNamespace(input_type=None)

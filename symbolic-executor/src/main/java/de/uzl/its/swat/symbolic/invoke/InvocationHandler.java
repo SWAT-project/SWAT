@@ -64,7 +64,7 @@ public class InvocationHandler {
      * {@code Method.invoke} or of any other varargs method. The array's own formula does not show
      * that: its elements are stored as fields.
      */
-    private static boolean hasSymbolicElement(Value<?, ?> v) throws NotImplementedException {
+    public static boolean hasSymbolicElement(Value<?, ?> v) throws NotImplementedException {
         if (!(v instanceof ObjectArrayValue) || ((ObjectArrayValue) v).getFields() == null) {
             return false;
         }

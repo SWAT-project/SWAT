@@ -10,7 +10,10 @@ For every distinct task classpath (the ``input_files`` of each task's ``.yml``):
 4. ``Prepare`` (marked) again, and the agent loads the prepared classpath: it must rewrite nothing
    (a prepared class is never rewritten twice).
 
-Usage (from SWAT/): scripts/check-prepare.py [--workers N] [--limit N] <benchmark dir>...
+With --sinks <list|default>, both run the sink rewrite too, and Prepare's extra entry (the prepared
+sink oracle) counts as part of the prepared classpath.
+
+Usage (from SWAT/): scripts/check-prepare.py [--workers N] [--limit N] [--sinks LIST] <benchmark dir>...
 Needs symbolic-executor/lib/symbolic-executor.jar (./gradlew :symbolic-executor:copyJar).
 """
 import argparse
@@ -70,14 +73,18 @@ def run(cmd):
     return r.stdout
 
 
+# -D options of both runs (--sinks)
+DEFINES = []
+
+
 def prepare(out, cp, mark=True):
-    return run(['java', f'-Dconfig.path={CONFIG}', '-cp', JAR, 'de.uzl.its.swat.prepare.Prepare',
+    return run(['java', f'-Dconfig.path={CONFIG}', *DEFINES, '-cp', JAR, 'de.uzl.its.swat.prepare.Prepare',
                 *([] if mark else ['--no-mark']), out, *cp])
 
 
 def load(cp, dump):
     return run(['java', f'-javaagent:{JAR}', f'-Djava.library.path={NATIVE}', f'-Dconfig.path={CONFIG}',
-                f'-Dswat.dumpRewritten={dump}', '-cp', ':'.join(cp),
+                *DEFINES, f'-Dswat.dumpRewritten={dump}', '-cp', ':'.join(cp),
                 'de.uzl.its.swat.prepare.LoadClasses', *cp])
 
 
@@ -87,7 +94,8 @@ def check(cp):
     tmp = tempfile.mkdtemp(prefix='check-prepare-')
     try:
         a, b, c, d = (os.path.join(tmp, x) for x in 'abcd')
-        prepare(a, cp, mark=False)
+        import json
+        extra = json.loads(prepare(a, cp, mark=False).strip().splitlines()[-1]).get('extraClasspath') or []
         load(list(cp), b)
         # Prepare's output per class name (the first entry that has it), and which of them differ
         # from the original
@@ -103,6 +111,10 @@ def check(cp):
                 prepared[name] = p
                 if rel in orig and read(orig[rel]) != read(p):
                     changed.add(name)
+        for entry in extra:
+            # The prepared sink oracle: the agent rewrites the copy in its own jar, if it loads it
+            for rel, p in sorted(classes(entry).items()):
+                prepared.setdefault(rel[:-6], p)
         dumped = {rel[:-6]: p for rel, p in classes(b).items()}
         for name in sorted(set(dumped) | changed):
             if name not in dumped:
@@ -115,8 +127,8 @@ def check(cp):
                                 f'{hashlib.sha1(read(dumped[name])).hexdigest()[:8]})')
         rewritten = dumped
         # Prepared and marked: the agent must not rewrite anything again
-        import json
-        prepared_cp = json.loads(prepare(c, cp).strip().splitlines()[-1])['classpath']
+        result = json.loads(prepare(c, cp).strip().splitlines()[-1])
+        prepared_cp = result['classpath'] + (result.get('extraClasspath') or [])
         load(prepared_cp, d)
         again = sorted(classes(d))
         if again:
@@ -135,7 +147,10 @@ def main():
     ap.add_argument('bench_dirs', nargs='+')
     ap.add_argument('--workers', type=int, default=8)
     ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--sinks', default=None, help="sink list for both runs ('default' or a file)")
     args = ap.parse_args()
+    if args.sinks:
+        DEFINES.append(f'-Dsinks={args.sinks if args.sinks == "default" else os.path.abspath(args.sinks)}')
     cps = classpaths(args.bench_dirs)
     items = list(cps.items())[:args.limit or None]
     print(f'{len(items)} distinct classpaths', flush=True)

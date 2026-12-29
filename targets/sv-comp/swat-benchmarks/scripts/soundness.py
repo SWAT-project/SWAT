@@ -23,9 +23,10 @@ W = ints([1001, 7])  # a = 1001, b = 7
 TASKS = {}
 
 
-def task(name, witness=W):
+def task(name, witness=W, extra=None):
+    """extra: further sources next to Main.java, {path: text}, rendered like Main.java."""
     def register(fn):
-        TASKS[name] = (fn.__doc__, witness)
+        TASKS[name] = (fn.__doc__, witness, extra or {})
         return fn
     return register
 
@@ -792,6 +793,106 @@ AB        if (b == 7) {
             new Impl().check(a);
         } else {
             new Other().check(a);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('inherited-static')
+def _():
+    """IMPORT
+// The assert is in a static method called through a subclass that only inherits it
+// (invokestatic Main$Sub.check, declared in Main$Base). The extractor found no Main$Sub.check
+// in its view and left the call a library leaf: no CALL edge, no assertion point behind it.
+public class Main {
+    static class Base {
+        static void check(int a) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+
+    static class Sub extends Base {
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            Sub.check(a);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('super-grandparent')
+def _():
+    """IMPORT
+// The assert is in an instance method declared two classes up and called with super.check(a):
+// javac names the direct superclass (invokespecial Main$Mid.check), which does not declare it.
+public class Main {
+    static class Base {
+        void check(int a) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+
+    static class Mid extends Base {
+    }
+
+    static class Leaf extends Mid {
+        int cnt;
+
+        void check(int a) {
+            cnt++;
+        }
+
+        void run(int a) {
+            super.check(a);
+        }
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            new Leaf().run(a);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('super-default')
+def _():
+    """IMPORT
+// The assert is in an interface default method reached with super.check(a) from a subclass of
+// the implementing class: invokespecial Main$Impl.check, which resolves to Main$Checker.check.
+public class Main {
+    interface Checker {
+        default void check(int a) {
+            if (@HIT(a)@) assert false;
+        }
+    }
+
+    static class Impl implements Checker {
+    }
+
+    static class Sub extends Impl {
+        int cnt;
+
+        public void check(int a) {
+            cnt++;
+        }
+
+        void run(int a) {
+            super.check(a);
+        }
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            new Sub().run(a);
         }
         if (a > 3) a--;
     }
@@ -1573,6 +1674,671 @@ AB        input = a;
 """
 
 
+@task('lambda-iface-clinit')
+def _():
+    """IMPORT
+// Creating a lambda initializes the superinterfaces of its functional interface that declare a
+// default method (JVMS 5.5): here Base, whose static initializer reaches the assert. The
+// invokedynamic is the only trigger of that initializer, so it has to count as one
+// (ClinitTargets); creating the lambda is not a callback (NoCallbackModel R3).
+public class Main {
+    static int input;
+
+    static class Helper {
+        static int k() {
+            if (@HIT(input)@) assert false;
+            return 1;
+        }
+    }
+
+    interface Base {
+        int K = Helper.k();
+
+        default int base() {
+            return K;
+        }
+    }
+
+    interface Fn extends Base {
+        int apply(int x);
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            Fn f = x -> x + 1;
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('print-setout-callback')
+def _():
+    """import java.io.OutputStream;
+import java.io.PrintStream;
+IMPORT
+// System.out is replaced by a PrintStream over an application OutputStream, so println calls
+// back into the application. A println on the JVM's own System.out runs only JDK code, which the
+// extractor may assume only if nothing can replace System.out (NoCallbackModel R4).
+public class Main {
+    static int input;
+
+    static class AppOut extends OutputStream {
+        public void write(int c) {
+            if (@HIT(input)@) assert false;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        System.setOut(new PrintStream(new AppOut()));
+        if (b == 7) {
+            System.out.println("x");
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('super-ctor-callback')
+def _():
+    """IMPORT
+// Throwable's constructor calls fillInStackTrace(), which an application exception overrides:
+// super(message) from its constructor calls back. A JDK exception's constructor with a message
+// runs only JDK code (NoCallbackModel R5), but only on an object created with new, not as super.
+public class Main {
+    static int input;
+
+    static class Failure extends RuntimeException {
+        Failure(String message) {
+            super(message);
+        }
+
+        public synchronized Throwable fillInStackTrace() {
+            if (@HIT(input)@) assert false;
+            return this;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            try {
+                throw new Failure("seven");
+            } catch (Failure f) {
+                a++;
+            }
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('append-object-callback')
+def _():
+    """IMPORT
+// StringBuilder.append(Object) converts its argument with toString(), which calls back for an
+// application object. Appending a String runs only JDK code (NoCallbackModel R1'), so the model
+// has to tell the argument apart by what it is, not by the declared parameter type.
+public class Main {
+    static int input;
+
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        StringBuilder sb = new StringBuilder();
+        Object text = "text";
+        Object item = new Item();
+        sb.append(text);
+        if (b == 7) {
+            sb.append(item);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('hash-callback')
+def _():
+    """import java.util.HashMap;
+IMPORT
+// HashMap.put calls the key's hashCode(), which calls back for an application key. Collections
+// are not in the built-in no-callback model (NoCallbackModel).
+public class Main {
+    static int input;
+
+    static class Key {
+        public int hashCode() {
+            if (@HIT(input)@) assert false;
+            return 1;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        HashMap<Object, Integer> map = new HashMap<>();
+        Key key = new Key();
+        if (b == 7) {
+            map.put(key, 1);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('methodref-clinit-callback')
+def _():
+    """import java.util.stream.IntStream;
+IMPORT
+// Library code runs the method reference Foo::m; running it initializes Foo (JVMS 5.5), whose
+// static initializer reaches the assert. Creating the method reference names no class to
+// initialize, and Foo.m reaches no assert itself, so the callback has to count through its class
+// (ClinitTargets.mayReachTarget).
+public class Main {
+    static int input;
+
+    static class Helper {
+        static int k() {
+            if (@HIT(input)@) assert false;
+            return 1;
+        }
+    }
+
+    static class Foo {
+        static int K = Helper.k();
+
+        static int m(int x) {
+            return x;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            IntStream.of(1).map(Foo::m).sum();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+# --- callbacks into the objects the program creates (cfg-extraction InstantiatedTypes) ----------
+# The extractor counts a callback only if the program may create an object library code could call
+# it on (a rapid type analysis from main). In each pair the object that calls back is created
+# where the analysis has to look for it; a class that is never created (Never) also asserts, and
+# does not count.
+
+NEVER = '''    static class Never {
+        public String toString() {
+            assert false;
+            return "never";
+        }
+    }
+'''
+
+
+@task('callback-unrelated-class')
+def _():
+    """IMPORT
+// Never.toString asserts but no Never is ever created; Item, created on one path, reaches the
+// assert through String.valueOf(Object). Only Item's callback may count (InstantiatedTypes).
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Object o = "text";
+        if (b == 7) {
+            o = new Item();
+        }
+        String s = String.valueOf(o);
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-entry-clinit')
+def _():
+    """IMPORT
+// The object that calls back is created by the entry class's static initializer, which runs
+// before main.
+public class Main {
+    static int input;
+    static Object ITEM = new Item();
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            String s = String.valueOf(ITEM);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-ctor-ref')
+def _():
+    """import java.util.Optional;
+import java.util.function.Supplier;
+IMPORT
+// The object is created by library code running a constructor reference (Item::new); no `new
+// Item` appears in the program.
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Supplier<Object> make = Item::new;
+        Object o = Optional.empty().orElseGet(make);
+        if (b == 7) {
+            String s = String.valueOf(o);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-enum-literal')
+def _():
+    """import java.util.EnumSet;
+IMPORT
+// The enum constant (an anonymous subclass) is created by the enum's static initializer, which
+// library code runs from the class literal (EnumSet.allOf); its toString reaches the assert.
+public class Main {
+    static int input;
+NEVER
+    enum Kind {
+        A {
+            public String toString() {
+                if (@HIT(input)@) assert false;
+                return "a";
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            String s = EnumSet.allOf(Kind.class).toString();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-in-callback')
+def _():
+    """IMPORT
+// The object that reaches the assert is created inside another callback (Maker.toString), which
+// only library code calls.
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    static class Maker {
+        public String toString() {
+            return String.valueOf(new Item());
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Object maker = new Maker();
+        if (b == 7) {
+            String s = String.valueOf(maker);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-nondet-object')
+def _():
+    """import org.sosy_lab.sv_benchmarks.ObjectFactory;
+IMPORT
+// The object comes from Verifier.nondetObject, which calls the factory: the factory creates it.
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    static class Factory implements ObjectFactory<Object> {
+        public Object createObject() {
+            return new Item();
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        Object o = Verifier.nondetObject(Object.class, new Factory());
+        if (b == 7) {
+            String s = String.valueOf(o);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-reflect-instantiate')
+def _():
+    """IMPORT
+// The object is created by reflection: the analysis cannot follow it and must give up (open).
+public class Main {
+    static int input;
+NEVER
+    static class Item {
+        public String toString() {
+            if (@HIT(input)@) assert false;
+            return "item";
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+AB        input = a;
+        Object o = Item.class.getDeclaredConstructor().newInstance();
+        if (b == 7) {
+            String s = String.valueOf(o);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('callback-inherited-open')
+def _():
+    """IMPORT
+// Res.getBundle names Main$Res but runs ResourceBundle.getBundle, which loads the class named by
+// a computed string and creates it: the analysis must check the code that runs, not the class
+// the call names, and give up (open). Res is never created by the program itself.
+public class Main {
+    static int input;
+
+    public static class Res extends java.util.ListResourceBundle {
+        protected Object[][] getContents() {
+            if (@HIT(input)@) assert false;
+            return new Object[][] {{"k", "v"}};
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            String n = new StringBuilder("Main").append('$').append("Res").toString();
+            Res r = (Res) Res.getBundle(n);
+            r.getString("k");
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('methodref-virtual-callback')
+def _():
+    """import java.util.ArrayList;
+import java.util.List;
+IMPORT
+// Library code runs the method reference Base::m on a Sub, which overrides m: the reference
+// dispatches on its receiver, so Sub.m is a callback too, though no library method declares m.
+public class Main {
+    static int input;
+
+    static class Base {
+        void m() {
+        }
+    }
+
+    static class Sub extends Base {
+        void m() {
+            if (@HIT(input)@) assert false;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        List<Base> list = new ArrayList<Base>();
+        list.add(new Sub());
+        if (b == 7) {
+            list.forEach(Base::m);
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+# --- SWAT's instrumentation scope (cfg-extraction ApplicationScope) ------------------------------
+# The helpers are in com/google/swatscope, which sv-comp.cfg does not instrument. With the scope
+# passed to the extractor (--instrumented-include/--instrumented-exclude) they are library code in
+# the graph, unless the extractor has to keep them; without it (today's SV-COMP runs) the graph
+# expands them like the rest of the classpath, and the walk desyncs there.
+
+SCOPE = 'com/google/swatscope/'
+
+
+@task('scope-assert-helper', extra={SCOPE + 'Checker.java': """package com.google.swatscope;
+
+public class Checker {
+    public static void fail() {
+        assert false;
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Checker;
+IMPORT
+// The assert is in a class outside the instrumentation scope. Library code reaches no assert, so
+// the extractor keeps a class that names AssertionError in the graph (ApplicationScope hazard);
+// as a library leaf, the call would be pruned.
+public class Main {
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            if (@HIT(a)@) Checker.fail();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-calls-app', extra={SCOPE + 'Relay.java': """package com.google.swatscope;
+
+public class Relay {
+    public static void run() {
+        scopeapp.Hook.check();
+    }
+}
+""", 'scopeapp/Hook.java': """package scopeapp;
+
+public class Hook {
+    public static int input;
+
+    public static void check() {
+        if (@HIT(input)@) assert false;
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Relay;
+import scopeapp.Hook;
+IMPORT
+// A class outside the instrumentation scope calls an application method directly (not an override
+// of a library method, so not a callback the extractor would look for). Library code knows no
+// application code, so the extractor keeps a class that names an application class
+// (ApplicationScope closure).
+public class Main {
+    public static void main(String[] args) {
+AB        Hook.input = a;
+        if (b == 7) {
+            Relay.run();
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-lib-field', extra={SCOPE + 'Counter.java': """package com.google.swatscope;
+
+public class Counter {
+    public static int count;
+
+    public static void bump(int k) {
+        count += k;
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Counter;
+IMPORT
+// A library method writes a field of its class; the application reads it at the assert. The call is
+// a library leaf that writes library state (g:lib), so the read has to be library state too
+// (FieldLocations), or the branch around the call is irrelevant and never flipped.
+public class Main {
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            Counter.bump(1);
+        }
+        if (@HIT(a)@) {
+            if (Counter.count == 1) assert false;
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-override-callback', extra={SCOPE + 'Base.java': """package com.google.swatscope;
+
+public class Base {
+    public void hook() {
+    }
+
+    public static void runHook(Base base) {
+        base.hook();
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Base;
+IMPORT
+// An application class overrides a method of a class outside the instrumentation scope, which
+// calls it back: a callback like one from the JDK (CallbackTargets), now from a classpath library.
+public class Main {
+    static int input;
+
+    static class Mine extends Base {
+        public void hook() {
+            if (@HIT(input)@) assert false;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        input = a;
+        if (b == 7) {
+            Base.runHook(new Mine());
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
+@task('scope-thread', extra={SCOPE + 'Spawner.java': """package com.google.swatscope;
+
+public class Spawner {
+    public static void spawn(Runnable job) {
+        Thread t = new Thread(job);
+        t.start();
+        try {
+            t.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+"""})
+def _():
+    """import com.google.swatscope.Spawner;
+IMPORT
+// A class outside the instrumentation scope runs application code on a thread of its own. The
+// graph cannot show that code (it is outside main's call tree), so the extractor lists the class
+// (libraryAsyncEntries) and SWAT must not use the graph; the job's write must also reach the
+// assert's condition as a callback effect.
+public class Main {
+    static boolean done;
+
+    static class Job implements Runnable {
+        public void run() {
+            done = true;
+        }
+    }
+
+    public static void main(String[] args) {
+AB        if (b == 7) {
+            Spawner.spawn(new Job());
+        }
+        if (@HIT(a)@) {
+            if (done) assert false;
+        }
+        if (a > 3) a--;
+    }
+}
+"""
+
+
 @task('exec-loop-iid-wrap', witness=ints([1001, 66]))
 def _():
     """IMPORT
@@ -1700,13 +2466,14 @@ AB        {
 
 
 def render(src: str, safe: bool) -> str:
-    src = src.replace('IMPORT\n', IMPORT).replace('CLINIT\n', CLINIT)
+    src = src.replace('IMPORT\n', IMPORT).replace('CLINIT\n', CLINIT).replace('NEVER\n', NEVER)
     src = re.sub(r'^AB', AB, src, flags=re.M)
     hi = '1001' if safe else '100000'
     return re.sub(r'@HIT\((.*?)\)@', lambda m: f'{m.group(1)} > 1000 && {m.group(1)} < {hi}', src)
 
 
 def all_soundness_tasks():
-    for name, (src, witness) in TASKS.items():
+    for name, (src, witness, extra) in TASKS.items():
         for safe in (True, False):
-            yield Task('sa-soundness', name, safe, render(src, safe), witness, SAFE_REASON)
+            yield Task('sa-soundness', name, safe, render(src, safe), witness, SAFE_REASON,
+                       extra_files={path: render(text, safe) for path, text in extra.items()} or None)

@@ -712,7 +712,7 @@ public final class CollectionInvocation {
         }
         if (expected.getAddress() == ObjectValue.ADDRESS_UNKNOWN) {
             expected.setAddress(address);
-            stack.putToHeap(address, expected);
+            stack.putToHeap(address, expected, concrete);
         }
         return expected;
     }
@@ -1021,7 +1021,7 @@ public final class CollectionInvocation {
                 if (unmatched && ph.contents.isSymbolic(new HashSet<>())) {
                     recordContextLoss(ph.call, symbolicTraceHandler);
                 }
-                stack.putToHeap(address, array);
+                stack.putToHeap(address, array, concrete);
                 return array;
             }
             default -> { }
@@ -1043,12 +1043,12 @@ public final class CollectionInvocation {
 
     /** What {@code GETVALUE_Object} does for the result of an unmodelled call. */
     private static Value<?, ?> recover(Object concrete, int address, ShadowContext stack) throws Exception {
-        Value<?, ?> heap = stack.getFromHeap(address);
+        Value<?, ?> heap = stack.getFromHeap(address, concrete);
         if (heap != null) {
             return heap;
         }
         Value<?, ?> created = ValueFactory.createObjectValue(concrete, address);
-        stack.putToHeap(address, created);
+        stack.putToHeap(address, created, concrete);
         return created;
     }
 

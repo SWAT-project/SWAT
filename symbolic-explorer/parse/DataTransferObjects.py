@@ -111,6 +111,10 @@ class ConstraintRequest(BaseModel):
     stackOverflow: bool = False
     # The hand-written facts the execution relied on (user facts, executor facts/UserFacts).
     userFacts: List[str] = []
+    # The callbacks from library code into application code: "<owner.name(desc)> <call site key or ->",
+    # "* *" if there were too many (executor SymbolicTraceHandler.recordCallback; see
+    # SAGraph.refuted_by_callbacks)
+    callbacks: List[str] = []
 
 
 class CoverageRequest(BaseModel):

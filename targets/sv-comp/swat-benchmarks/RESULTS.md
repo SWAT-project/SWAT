@@ -1294,6 +1294,431 @@ No SA desync in any of them (divergences and resync retries as in the base runs)
 0 contradictions (432 no-runtime-exception and 3 valid-assert proofs; the precheck jar does not
 contain the changed classes).
 
+## Static and special calls resolved like the JVM, 2026-12-17
+
+**Bug (false SAFE, SA only).** The extractor looked the target of an `invokestatic` or
+`invokespecial` up in the class the bytecode names. javac names the class the call is written
+against: an inherited static called unqualified or through a subclass (`invokestatic Sub.check`,
+declared in `Base`), and `super.m()` names the direct superclass even when `m` is declared further
+up or is an interface default. The view has the method only in its declaring class, so the call
+became a library leaf: no CALL edge, not incomplete, and static methods are never callback
+targets. An assert behind such a call was missing from the graph and DFS pruned the side leading
+to it. Found through the Vul4J probe (entry 44: `invokestatic PercentCodec.containsCharacter`, a
+static of `Codec`, gave the only SA desync of the probe).
+
+New `sa-soundness` pairs: `inherited-static` (`Sub.check(a)`, `check` static in `Base`),
+`super-grandparent` (`super.check(a)` with `check` two classes up) and `super-default`
+(`super.check(a)` resolving to an interface default). Fix: cfg-extraction `b0d2b8e`
+(`ReceiverTypeResolver.resolveNamed`: invokestatic up the superclass chain, JVMS 5.4.3.3, no
+default methods; invokespecial up the chain, then the most specific default method; a chain that
+leaves the view stays a library leaf, unless an application default could run; a chain without
+the method makes the call incomplete; metadata `callsResolvedThroughSupertype`).
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base (v0.3.4) | new | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261217_151838`: 3 false SAFE | `run_20261217_153012`: 0 | the three new `_false` tasks: SAFE -> VIOLATION |
+| relevance-soundness | `run_20261217_153448`: 0 false SAFE | `run_20261217_153219`: 0 | none |
+| virtual-dispatch | `run_20261217_153538`: 30/30 | `run_20261217_153327`: 30/30 | none |
+| exception-dispatch | `run_20261217_153610`: 20/20 | `run_20261217_153359`: 20/20 | none |
+
+No SA desync in any of them; the new `_true` tasks are SAFE with a verified walk into the callee.
+Sweep over the 636 sv-benchmarks graphs: no call there is resolved through a supertype, and the
+graphs are identical up to the order of edges and sets (which varies between runs of one jar).
+sv-benchmarks harness runs: not done here.
+
+## Built-in no-callback model; lambda and method-reference initialization, 2026-12-17
+
+**Change.** Once a callback may reach an assert, every library call site is an assertion point,
+except those the extractor proves run only JDK code. That list was a few pure calls; cfg-extraction
+`90dac27` adds `NoCallbackModel` (B3 Part 1 of the Vul4J action items): final value classes with
+value arguments, `append(Object)`/`String.valueOf(Object)`/concatenation of a provable String or
+box, `equals` of String and the boxes, `getClass()`, lambda creation, `print`/`println` on
+`System.out`/`err` if nothing on the classpath names `setOut`/`setErr`, and JDK exception
+constructors on a new object. The Vul4J driver graphs had 68/137/20 assertion points with the rule
+vs. 3/1/1 without (entries 17/42/44). Review fixes in `ec244ae` (concatenation decided by the
+operands' definitions, not the inferred local types; an array base visited twice).
+
+**Bugs (false SAFE, SA only), fixed with it.**
+- N2 (`90dac27`): creating a lambda initializes its functional interface's superinterfaces with
+  default methods (JVMS 5.5); the `invokedynamic` was no static-initializer trigger.
+  `lambda-iface-clinit_false`: SAFE with the old jar.
+- N5 (`f7f9445`): a method reference `Foo::m`/`Foo::new` initializes `Foo` when it runs; run by
+  library code (`IntStream.map(Foo::m)`), the callback check looked only at `Foo.m`'s body.
+  `methodref-clinit-callback_false`: SAFE with `90dac27` (`run_20261217_202042`).
+
+New `sa-soundness` pairs: the traps of the model (`append-object-callback`, `hash-callback`,
+`print-setout-callback`, `super-ctor-callback`: the call must stay a site), `lambda-iface-clinit`,
+`methodref-clinit-callback`.
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base | new (`f7f9445`) | changes |
+|---|---|---|---|
+| sa-soundness | v0.3.4 `run_20261217_155057`: 1 false SAFE (`lambda-iface-clinit_false`); `90dac27` `run_20261217_202042`: 1 (`methodref-clinit-callback_false`) | `run_20261217_202224`: 0 | those two: SAFE -> VIOLATION; `methodref-clinit-callback_true` SAFE -> UNKNOWN |
+| relevance-soundness | v0.3.4 `run_20261217_155206` | `run_20261217_202421` | none |
+
+The four trap pairs are UNKNOWN with both jars (the callback stays a site, so nothing is pruned).
+Sweep over the 636 sv-benchmarks graphs (original and prepared classes), v0.3.4 vs `f7f9445`:
+nodes and edges identical (up to set order); 109 graphs (securibench and others whose callbacks
+reach an assert) lose 267 assertion points, all library call sites the model clears
+(`String.contains("<bad/>")`, `StringBuffer.append(char)`, `println(String)`, `AssertionError()`);
+no `new AssertionError` point is lost and neither N2 nor N5 adds a point there. SAGraph loads all.
+
+## Instrumentation scope in the extractor (extractor side), 2026-12-17
+
+**Change (cfg-extraction, B2 of the Vul4J action items, extractor side only).** With
+`--instrumented-include/-exclude` (the executor's effective scope), classpath classes outside the
+scope become library code in the graph, as the executor does not instrument them (the Vul4J and
+OWASP desyncs in third-party jars, e.g. commons-codec). The extractor keeps a class that names
+`AssertionError`, makes a reflective call or an unusual `invokedynamic`, or names an application
+class (transitively); fields and static initializers of the other classpath classes are library
+state (`g:lib`); classes that may start threads are listed in `libraryAsyncEntries`, and SWAT
+must then not use the graph. SWAT does not pass the options yet, so nothing changes for SWAT runs.
+
+New `sa-soundness` pairs, `scope-*` (helpers in `com/google/swatscope`): `assert-helper` (the assert
+in an out-of-scope class: pulled in), `calls-app` (an out-of-scope class calls an application
+static: pulled in), `lib-field` (a library method writes a field the assert reads: `g:lib`; without
+the mapping the `b == 7` branch is irrelevant, checked on the graph), `override-callback` (an
+application override of an out-of-scope method, called back), `thread` (an out-of-scope class
+starts a thread: `libraryAsyncEntries`). They only test the scope once SWAT passes it; with the
+whole classpath expanded (today) `run_20261217_203753` gives no false SAFE (assert-helper,
+lib-field, thread: both right; calls-app, override-callback: UNKNOWN), and sa-soundness and
+relevance-soundness (`run_20261217_203953`) are otherwise unchanged.
+
+Sweep over the 636 sv-benchmarks graphs: without the options identical to the previous jar; with
+`sv-comp.cfg`'s lists identical too, original and prepared classes (no sv-benchmarks class is out
+of scope except the harness, a carve-out), up to the new `scope` metadata.
+
+## Callback RTA, 2026-12-17
+
+**Change (cfg-extraction `b8187bb`, B3 Part 2 of the Vul4J action items).** A callback counts only
+if the program may create an object library code could call it on: `InstantiatedTypes`, a rapid
+type analysis from a `main` entry (on by default, `--no-callback-rta`; open, i.e. every callback
+counts as before, on reflection, deserialization, the JDK's by-name services, calls into code
+not in the view, and similar; see cfg-extraction `CLAUDE.md`). Dropped callbacks are listed in
+graph metadata `callbacksDroppedByRta` (nothing in SWAT reads it yet). Also in the commit: a
+class with a supertype missing from the view has all its methods as callback candidates (gap
+(a)), and a method reference `Base::m` may run the overrides of `m`.
+
+**Bug (false SAFE, SA only), fixed with it.** `list.forEach(Base::m)` on a `Sub` whose override
+asserts: only `Base.m` counted as the lambda target. `methodref-virtual-callback_false`: SAFE with
+`b29161b` (`run_20261217_210440`).
+
+**Found, not SA:** an assert in a shutdown hook (`Runtime.addShutdownHook`, the hook reads a
+static set from an input) was SAFE with SA off as well: the graph is rejected
+(`async_entry_sites`) and the executor does not see the input's value as symbolic in the hook
+thread, so the branch is never flipped. Not added as a task (it is an executor issue).
+
+New `sa-soundness` pairs, `callback-*`: the object that calls back is created by the entry
+class's initializer (`entry-clinit`), by library code from `Item::new` (`ctor-ref`), as an enum
+constant reached by a class literal (`enum-literal`), inside another callback (`in-callback`), by
+the factory of `Verifier.nondetObject` (`nondet-object`), by reflection (`reflect-instantiate`:
+the analysis opens), and next to a class never created (`unrelated-class`); plus
+`methodref-virtual-callback`. With `--sa-no-callback-targets` (`run_20261217_211028`) every
+`_false` of them but `ctor-ref` is SAFE, so each one catches a callback dropped wrongly.
+
+Runs (300 s, 16 workers, coverage, valid-assert):
+
+| suite | base (`b29161b`) | new (`b8187bb`) | changes |
+|---|---|---|---|
+| sa-soundness | `run_20261217_210440`: 2 false SAFE (`methodref-virtual-callback_false`, `callback-shutdown-hook_false`, the latter since removed) | `run_20261217_212022`: 0 | `methodref-virtual-callback` SAFE -> UNKNOWN (both) |
+| relevance-soundness | `run_20261217_203953` | `run_20261217_212143` | none |
+
+The `callback-*` pairs are UNKNOWN with both jars, like the no-callback traps (the callback
+stays). Sweep over the 636 sv-benchmarks graphs vs `b29161b`, original and prepared classes: nodes,
+edges and `runtimeExceptionPointIds` identical; the analysis is closed on 631 (prepared: 624),
+open on 5 (12: missing classes, `Class.forName`, `Class` reflection); 7 securibench graphs that
+never call `getWriter()` (Basic19/20/21/24, Pred1, Sanitizers3/5) lose their 23 library-call
+points, as the PrintWriter mock is never created; no `new AssertionError` point is lost.
+
+**Bug (false SAFE, SA only), found in review, fixed in cfg-extraction `9b95606`.** The analysis
+opened on a call only by the class the call names. `Res.getBundle(n)` with `Res extends
+ListResourceBundle` names `Main$Res` and runs `ResourceBundle.getBundle`, which creates `Res` by a
+computed name and calls back into `getContents`: the analysis stayed closed, dropped the callback,
+and the path was pruned (reviewer's run `run_20261218_035217`: violation -> safe). Now a call is
+checked by the code it may run (the superclass chain from the first library class, so a subclass
+of an open class is open). New pair `callback-inherited-open`. Runs (same settings):
+sa-soundness `run_20261218_040924` vs `run_20261217_212022` and relevance-soundness
+`run_20261218_041102` vs `run_20261217_212143`: no change but the new pair (both UNKNOWN), no false
+SAFE. Sweep vs `b8187bb`, original and prepared classes: identical graphs and RTA states.
+
+## Instrumentation scope and callback checks in SWAT, 2026-12-18
+
+**Change (SWAT, B2 SWAT side and B3 part 4 of the Vul4J action items).** SWAT's drivers pass the
+executor's instrumentation scope to the extractor (`svcomp/InstrumentationScope.py`: from
+`Prepare`'s JSON, else the helper main `prepare/InstrumentationScope`; `--sa-whole-classpath`
+for the old behaviour), and reject a graph with `libraryAsyncEntries`. The executor reports each
+callback from library code with the library call it ran under (`TraceDTO.callbacks`); one under a
+`noCallback` call site or into a method in `callbacksDroppedByRta` rules out SAFE
+(`SAGraph.refuted_by_callbacks`). TargetDriver passes `--callback-rta-roots` (main of `--target`)
+for a window entry, and has opt-in class preparation (`--prepare-classes`).
+
+Checks (by hand, `SymbolicExplorer.py`, sv-comp.cfg, SA on, `--cpu-limit 200`, not the harness):
+
+- Extractor on the prepared classes of 212 of the 636 sv-benchmarks tasks (every third), with and
+  without the scope SWAT passes for sv-comp.cfg: identical graphs, up to the order of edges and of
+  the callback metadata lists.
+- `scope-*`, scope / whole classpath: `assert-helper`, `lib-field`, `thread` right in both
+  (`thread`'s graph rejected with the scope: `com/google/swatscope/Spawner`); `calls-app`,
+  `override-callback` UNKNOWN in both (context loss from the callback). `loop-state/
+  excluded-package_false`: VIOLATION in both (15 nodes instead of 19).
+- sa-soundness (176) vs `run_20261218_040924`: no false SAFE, no refutation; one change,
+  `callback-enum-literal_false` UNKNOWN -> VIOLATION. relevance-soundness (56) vs
+  `run_20261218_041102`: no change. 38 sa-soundness tasks report callbacks (1 or 2 each).
+- `library-callback-assert_true` (SAFE) with its `read()` call site flagged `noCallback`, or
+  `Main$Chars.read()` added to `callbacksDroppedByRta` (`--sa-file`): UNKNOWN, refutation logged.
+
+Harness pairs (both properties) still to run.
+
+## Sink checks (`sinks`), 2026-12-18
+
+**Change (both repos, C phase 1 of the Vul4J action items).** `--sinks <list|default>`: a check
+before each call to a listed sink (SWAT's `SinkTransformer`, oracle `de.uzl.its.sinkcheck.
+SinkChecks`, the canary escaping the argument's syntax), the sink calls as target points in the
+graph (cfg-extraction `SinkCalls`), the property pre-check off, SAFE only with a graph that finds no
+call through an unlisted owner. SWAT's CLAUDE.md "Sink checks".
+
+Checks (by hand, `SymbolicExplorer.py` per task, sv-comp.cfg, `--cpu-limit 300`, not the harness),
+`sinks` suite (19 tasks), with SA / without SA:
+
+| task | expected | SA | no SA | why |
+|---|---|---|---|---|
+| `path`, `paths-get`, `shell`, `sql`, `sql-numeric` `_false` | VIOLATION | VIOLATION | VIOLATION | 3 to 9 s |
+| `caught_false` (catch Throwable), `clinit_false`, `jar_false` | VIOLATION | VIOLATION | VIOLATION | the oracle's line; the clinit trigger is a target; the jar is rewritten at load time |
+| `path_true`, `shell_true`, `canary_true` | SAFE | SAFE | UNKNOWN | no SAFE without the graph's check of unlisted owners |
+| `shell-quoted_true`, `sql_true` | SAFE | UNKNOWN | UNKNOWN | context loss at the real sink; the check's loop over a symbolic string does not exhaust |
+| `callback_false`, `lambda_false`, `method-ref_false` | VIOLATION | UNKNOWN | UNKNOWN | code that library code calls back is not tracked symbolically (context loss); the bridge of the method reference is in the graph |
+| `reflection_false` | VIOLATION | UNKNOWN | UNKNOWN | context loss at `Constructor.newInstance` |
+| `override_false` | VIOLATION | UNKNOWN | UNKNOWN | `AuditDb.query` is not checked; `unlistedSinkOverrides` refuses SAFE |
+| `canary_false` | VIOLATION | UNKNOWN | UNKNOWN | `replace("PWN", "")` bypass (`PPWNWN`) not found in 300 s (replace is approximate) |
+
+No false SAFE, no false VIOLATION. Both runs were repeated after the shell check gained its
+loop-free precondition (`mayRunAt`), with the same verdicts.
+
+Without `--sinks` nothing changes: cfg-extraction's `regression_sweep.py` over the 636
+sv-benchmarks tasks (original and prepared classes), old extractor vs new, all recorded fields
+identical, and every graph and `loop_facts.json` equal as JSON up to the order of keys and lists
+(1908 files each; the extractor's order varies from run to run: the old jar twice gave 59 of 65
+graphs in a different order); with the new agent jar `Prepare` writes the same 18845 class files,
+byte for byte, as the old one (the config hash of a run without sinks is the old one; the report
+`prepared.json` gains `extraClasspath: []` and the instrumentation scope); `check-prepare.py` on
+sv-benchmarks/java: 1228/1228 classpaths; the pre-check jar's classes are unchanged. `check-prepare.py --sinks
+default` on the suite: 19/19 (prepared oracle equals the agent's load-time rewrite).
+
+Vul4J 42 (plexus-utils command injection, `Drive42Sinks`: `Commandline.execute()` instead of the
+hand-written tokenizer, `--sinks default --prepare-classes`, the check is the one inserted before
+`Runtime.exec` inside plexus; Vul4J README, section 3.5): the oracle catches the PoV-like input in
+run 1, but the vulnerable version is no longer found from the benign seed in 600 s (no SA, SA,
+SA + rank-distance; the canary must become a command word, and most of the time goes into Z3
+string queries); the fixed version is exhausted after one run (its `execute()` runs no shell), not
+SAFE only because of context loss in `Vector.copyInto`.
+
+Harness pairs (valid-assert, base vs change) still to run.
+
+### The `no-injection` property, 2026-12-20
+
+**Change (both repos, C phase 2).** `-prp no-injection.prp` (implies `--sinks default`): only the
+oracle's line is a violation; the program's own AssertionError ends its path like any uncaught
+exception. The graph's targets are `sinkPointIds` (sink calls, the oracle's AssertionErrors,
+clinit triggers and callback library calls for sinks alone; cfg-extraction `ClinitTargets.forSinks`),
+callback flag `callbacksReachingSink`. Every `sinks` task is labelled for both properties; new task
+`own-assert_false` (its own assert fails, its sink gets a constant).
+
+Checks (by hand, `SymbolicExplorer.py` per task, sv-comp.cfg, `--cpu-limit 300`), no-injection:
+
+| task | expected | SA | no SA |
+|---|---|---|---|
+| the 19 tasks above | as under valid-assert | same verdict as under valid-assert (table above) | same |
+| `own-assert_false` | SAFE | SAFE (the assert's side is pruned: no sink after it) | UNKNOWN (the failing run's uncaught AssertionError rules out SAFE) |
+
+`own-assert_false` under valid-assert: VIOLATION with and without SA. No false SAFE, no false
+VIOLATION. The graphs separate the targets: `own-assert_false` has 3 assertion points and 2 sink
+points (the program's `new AssertionError` is not one); `path_false` has the sink call and the
+oracle's AssertionError as sink points (were the latter missing, the failing side of the check's
+branch would be pruned: a false SAFE). Without `--sinks` the extractor is unchanged
+(`regression_sweep.py`, old jar vs new, original and prepared classes, all recorded fields
+identical).
+
+Not done: the taint report (whether the failing argument depends on input; SWAT's CLAUDE.md "Sink
+checks", "Not done"); TargetDriver has no no-injection mode.
+
+### More sink kinds (`url`, `html`, `header`, `el`, `subpath`), 2026-12-21
+
+**Change (both repos, Vul4J README section 10).** Five more checks in `SinkChecks` and the default
+list (SWAT's CLAUDE.md "Sink checks"): URL (scheme, authority, own query parameter, line break; `..`
+segments only in relative references), HTML (the canary run as script: `<script>`, `on...`,
+`javascript:` URLs; response writers), header (after CR/LF; response headers, cookies), EL (outside
+the expression's string literals; SpEL, OGNL, EL parsers) and `subpath` for the child of
+`File(parent, child)` (only `../PWN`: an absolute child is joined to the parent). `path` gained the
+servlet dispatchers and resource lookups. New tasks `url_false/true`, `html_false/true`,
+`el_false/true`, `header_false`, `subpath_false` (servlet `Cookie` and OGNL as stand-ins in
+`lib-stubs/`).
+
+Harness (300 s, 12 workers, `--suite sinks`), base `niklas/sa-sets` vs change:
+
+| property | base | change | old tasks | new tasks |
+|---|---|---|---|---|
+| valid-assert | `run_20261221_192205` | `run_20261221_194656` | unchanged | 7 of 8 right (4 VIOLATION, 3 SAFE); `html_false` UNKNOWN |
+| no-injection | `run_20261221_192638` | `run_20261221_195131` | unchanged | same |
+
+No false SAFE, no false VIOLATION. `html_false` (a comment echoed into a page): the solver gives up
+on the tokenizer's queries over the symbolic string (context loss in the page's `StringWriter`
+round trip too). Without `--sinks` nothing changes (the list is read only with `--sinks`).
+
+## Static pre-analysis cost, 2026-12-20
+
+**Why.** The thesis probes found SA costing more than the search it saves: 16-36 s of extraction
+per Defects4J bug, 12-116 s on commons-lang3, 7-33 s per OWASP task, Vul4J 44 92 s plus 77 s to
+load its 40 MB graph, Vul4J 38 and 76 not done in 600 s. On sv-benchmarks it was 4.5 s per task
+(median), more than half the task's time in 741 of 974 tasks.
+
+**Where the time went** (JFR, cProfile):
+
+- Every task: SootUp's `view.getClasses()` and `ViewTypeHierarchy` convert all ~27,000 JDK classes
+  (method code included) to filter the application classes and build the type hierarchy: 2.75 of
+  3.5 s and 1.3 GB on a small task.
+- Large classpaths: `DataflowFacts.transitiveEffects` walked the whole callback closure again for
+  every unresolved call site and static initializer; `ClinitTargets.possibleCallees` asked
+  `getClass` of every subtype of the named class (for `Object`, the whole JDK) at every invoke.
+- Loading: `Relevance._compute` recorded a data dependency as the product of its written and read
+  locations; a library call that may call back writes and reads every location the callbacks may
+  touch (12,000-37,000 on the Vul4J classpaths): 90 s of `set.update` for Vul4J 44's graph. JSON
+  parsing itself is 0.1-2 s.
+
+**Changes** (none changes a graph or a relevance result): cfg-extraction `ExtractorView` (the
+hierarchy from JDK class headers, kept per JDK by `JdkHeaders`; JDK classes converted on demand),
+cached walk steps and callees in `DataflowFacts`/`ClinitTargets`, an overloaded entry name resolved
+in class-file order (it followed identity hashes); SWAT `Relevance` hubs for large dependencies,
+`stats.json` `static_analysis.extractor_s`/`load_s`.
+
+**Equivalence.** `regression_sweep.py --compare-graphs` (new: every graph, metadata and loop facts
+file up to key and list order and method numbering) over sv-benchmarks, prepared and scoped: 1908
+of 1908 files identical. Same on commons-lang3 (2 tasks), Defects4J (4 bugs), and the Vul4J graphs below (14
+vuln/fixed, 17, 38, 44, 76; up to 500 MB). Old and new `Relevance` on the same 636 sweep graphs (both properties, and with an
+open entry) and on commons-lang3 and Vul4J graphs: same per-branch results and relevant locations.
+
+**Harness** (300 s, 32 workers, coverage order; base runs in the `-2` worktree at 47cbf1e /
+9758874):
+
+| run | base | new | points | verdict changes | SA per task, median (sum) |
+|---|---|---|---|---|---|
+| sv-benchmarks valid-assert | `run_20261220_104105` | `run_20261220_153435` | 1116 / 1116 | none | 4.54 s -> 0.97 s (4479 s -> 1025 s) |
+| swat-benchmarks valid-assert | `run_20261220_105652` | `run_20261220_174637` | 1061 / 1061 | none | 5.06 s -> 0.97 s (4721 s -> 1161 s) |
+| sv-benchmarks no-runtime-exception | `run_20261220_110622` | `run_20261220_175428` | 1302 / 1302 | none | (SA off by default) |
+
+No false SAFE; SA desyncs (0, 2, 0) and context-loss signatures (31, 38, 23) as in the base runs.
+Of the new SA time, loading the graphs is 3.5 s and 2.9 s per run; the rest is the extractor. SA
+is more than half of a task's time in 67 tasks (was 741) and 27 (was 659). A first swat-benchmarks
+run (`run_20261220_165927`) lost the 12 `sinks` tasks: their classes were not compiled in that
+worktree (`scripts/build.sh sinks`), not a regression.
+
+**Outside the harness** (extractor alone, one at a time, old -> new):
+
+| target | old | new |
+|---|---|---|
+| sv-benchmarks sweep, 636 tasks (16 in parallel) | median 4.61 s, sum 2968 s | median 0.85 s, sum 701 s |
+| small task (BellmanFord), RSS | 3.5-4.0 s, 2.0 GB | 0.85 s, 0.27 GB |
+| commons-lang3 escapehtml / lang22 / lang19 (no scope) | 50 s / 14 s / 55 s | 5 s / 5 s / 5 s (same graphs) |
+| Defects4J Cli-32, Gson-15, JacksonCore-5, Lang-51 | 4.9-13.1 s | 2.3-6.6 s |
+| Vul4J full classpath, the explorations' scope: 14 vuln/fixed, 17, 44 fixed, 38, 76 (driver entry) | 16.5/17.0, 27.5, 59.5, 272, 543 s | 3.5/3.6, 7.2, 19.5, 33, 32 s |
+| Vul4J full classpath without scope (the probe's "full" graphs): 14, 44 fixed, 38, 76 | 116, 235 s; 38 and 76 killed at 600 s | 3.2, 22.7, 60 s; 76 not measured |
+| loading Vul4J 44's graph (Python) | 90 s | 1.2 s |
+
+**Open.**
+
+- The scope keeps large parts of a full classpath as application code (Vul4J 76: 5,860 classes
+  pulled in, mostly test dependencies), and every library call that may call back carries the
+  callbacks' locations: 85-525 MB graphs for Vul4J 38/76 (both rejected anyway: asynchronous library
+  code). Done: "Shared location sets, 2026-12-20" (500 MB -> 18 MB).
+- Whole-program passes still scale with the classpath: on Vul4J 38 (35 s) loop facts 3 s, site
+  facts 7 s, building every application body 10 s, the callback check 13 s.
+- Not done: a graph cache per classpath hash (a hit must still annotate the prepared classes with
+  loop facts; extraction now costs 1-30 s), and JVM options for the extractor:
+  `-XX:TieredStopAtLevel=1` cuts its CPU on small tasks 3x at the same wall time, but made Vul4J 38
+  37 s -> 58 s.
+
+## Shared location sets, 2026-12-20
+
+**Why.** On large classpaths every library call that may call back carries the callbacks' whole
+location set in its data-flow facts (cfg-extraction `DataflowFacts.callbackEffects`, up to 12,000
+locations with the explorations' scope, more without), at every such call site: Vul4J 38 and 76
+graphs of 85 and 500 MB with the scope, 784 MB for 38 without; data flow was 88% of the bytes.
+
+**Change** (branch `niklas/sa-sets`, both repos, from `niklas/sa-time`). cfg-extraction
+`LocationSets` writes the sets `DataflowFacts` computes once and adds to many lists (callbacks,
+transitive walks of unresolved calls, static initializers; field locations resolved as on the
+nodes) once, in `metadata.locationSets`, and a dataflow list refers to those it holds whole as
+`@<name>` (`dataflowFacts` 2). A list is a set: its own locations and those of the sets it refers
+to, in no order; expanded, it holds exactly the locations of the list of version 1 (`-ea` checks
+every list; `-Dcfg.locationSets=off` writes version 1). Nothing read the order of a list: SWAT's
+`Relevance` makes sets of them, `--compare-graphs` sorts them. The sets referred to are factored by
+what they share: the two sharing the most get their intersection as a set of their own (or one
+becomes the other's parent), until no two share 16 locations. The walks that include the callbacks
+share most of their locations: 76's 24 sets of ~12,000 have a common core of 10,419, now written
+once. SWAT's `SAGraph` loads and checks the sets (`expand_locations` for plain lists); `Relevance`
+keeps each set as two hubs instead of expanding it: reading the set reads its locations, each
+location depends on the set's write hub, and every pair writing the set makes that hub depend on
+what it reads (a set holding `*` also writes `*`). An unknown `dataflowFacts` version now slices
+nothing: a version-1 reader would take `@s0` for a location and miss the set's writes, so SWAT and
+the extractor must be updated together.
+
+A first version kept the order (a list expanded to the version-1 list in order, first occurrence
+kept) and could therefore not share between sets holding the same locations in different orders:
+38/76 came to 15.5/18.4 MB, 14.7 MB of 76 being set definitions. Its harness runs are below too.
+
+**Size and time** (explorations' scope, old jar -> new, one at a time on a loaded machine; loading
+as `StaticPreAnalysis` does, valid-assert, best of 3, base `28cce10` -> new):
+
+| Vul4J graph | sets (locations) | graph | extractor | JSON write | load (parse) |
+|---|---|---|---|---|---|
+| 38 vuln | 9 (12,136) | 85.5 -> 2.2 MB | 33.2 -> 32.9 s | 0.28 -> 0.03 s + 0.22 s sharing | 0.96 (0.31) -> 0.03 (0.01) s |
+| 76 vuln | 8 (13,567) | 499.5 -> 3.6 MB | 35.1 -> 32.7 s | 1.36 -> 0.06 s + 0.57 s sharing | 6.4 (1.6) -> 0.07 (0.01) s |
+| 44 fixed | 3 (7,742) | 27.1 -> 1.3 MB | 20.7 -> 22.2 s | 0.13 -> 0.04 s + 0.07 s | 0.33 (0.10) -> 0.01 (0.00) s |
+| 17 vuln | 3 (2,538) | 38.7 -> 0.6 MB | 9.0 -> 6.6 s | 0.17 -> 0.03 s + 0.06 s | 0.43 (0.14) -> 0.01 (0.00) s |
+| 38 vuln, no scope | 17 (20,978) | 784 -> 3.1 MB | 61 s (new) | 0.05 s + 1.2 s sharing | 11.2 (2.7) -> 0.05 (0.01) s |
+
+The old write times are those of the new serializer writing version 1 (the old one built the whole
+string first). The extractor times vary by a few seconds between runs either way. With an open
+entry (TargetDriver) 76 loads in 7.3 -> 0.07 s; on version-1 graphs the new code is as fast as the
+base (6.45 vs 6.37 s). In these graphs every branch is relevant anyway (`all_relevant`: a library
+call that may call back writes and reads `*`), so the relevance analysis itself is fast either way.
+On sv-benchmarks 68 of 636 sweep graphs use sets (50.0 -> 49.4 MB in total).
+
+**Equivalence.** `regression_sweep.py --compare-graphs` expands the sets (and sorts lists): the
+sv-benchmarks sweep (prepared, scoped) 1908 of 1908 files identical to `v7`, no status or load
+changes; the Vul4J graphs above (38, 76, 44 fixed, 17; and 38 without a scope) identical to the
+reference graphs of the old jar and to a rerun of it. `relevance_equiv.py` (old `Relevance` on the
+expanded facts, new on the references and on the expanded facts): same per-branch results, stats
+and relevant locations on the 636 sweep graphs and the four Vul4J graphs, and (old against new) on
+the version-1 Vul4J graphs, both properties, with and without an open entry. `test_relevance`
+reruns its relevance, open-entry, user-fact and hub tests with every global location packed into
+nested sets (`*WithSetsTest`); mutants that ignore a set's reads, writes or `*` fail them.
+`LocationSetsSpec`: lists in any order, sets with equal contents, factoring, random lists.
+
+**Harness** (300 s, 32 workers, coverage order; base runs from "Static pre-analysis cost"):
+
+| run | base | ordered sets | unordered sets | points | verdict changes | SA per task, median (sum) |
+|---|---|---|---|---|---|---|
+| sv-benchmarks valid-assert | `run_20261220_153435` | `run_20261220_192648` | `run_20261220_203220` | 1116 / 1116 / 1116 | none / none | 0.97 s -> 1.02 s / 1.02 s (1025 s -> 1075 s / 1051 s) |
+| swat-benchmarks valid-assert | `run_20261220_174637` | `run_20261220_194217` | `run_20261220_204733` | 1061 / 1061 / 1061 | none / none | 0.97 s -> 1.02 s / 0.97 s (1161 s -> 1202 s / 1175 s) |
+| sv-benchmarks no-runtime-exception | `run_20261220_175428` | `run_20261220_195017` | `run_20261220_205534` | 1302 / 1302 / 1302 | none / none | (SA off by default) |
+
+No false SAFE (the one `safe -> violation` of the no-runtime-exception runs is in the base run
+too). Per task (978, 849 and 736 tasks), in both versions: same verdicts, SA status and relevance
+statistics as the base; the last walk's counts differ in 33/34, 5/4 and 12/11 tasks, all ending on
+a time or resource limit or with the same verdict (how far the search got: such tasks differ
+between runs of the same code too). The SA time is the extractor's (sharing costs milliseconds on
+these graphs); the machine was at load 170 on 128 cores during the new runs.
+
+**Open.**
+
+- The SV-COMP archive pins the extractor by tag (`cfg-extraction.ref`); the next tag carries
+  version 2 and must go with a SWAT that reads it.
+- A set referred to by one list only still costs a definition and a reference; not worth avoiding
+  at these sizes.
+
 ## Timeline of design changes
 
 When each part of the current design arrived, with the section above that has the measurements.
@@ -1316,3 +1741,12 @@ How the parts work now is in the workspace and repo `CLAUDE.md` files.
 | 2026-11-27 | Merged values may leave their method: `TaintCheck` only rejects library calls, `Merger` undoes a summary where an ignored call drops its value; a diamond is flagged at its join | `niklas/dev` (both repos) | "Merged values that leave their method, 2026-11-27" |
 | 2026-12-04 | Reused local slots: the extractor splits locals and infers their types without changing statements; a call with several callees is a branch on its receiver in the relevance analysis | `niklas/dev` (both repos) | "Reused local slots, 2026-12-03" |
 | 2026-12-04 | Field locations by declaring class, resolved like the JVM | `niklas/dev` (both repos) | "Field locations by declaring class, 2026-12-04" |
+| 2026-12-17 | Static and special calls resolved like the JVM (inherited statics, `super` calls above the direct superclass or to defaults) | `niklas/vul4j-action-items` (cfg-extraction) | "Static and special calls resolved like the JVM, 2026-12-17" |
+| 2026-12-17 | Built-in no-callback model; lambda creation and method references initialize their classes | `niklas/vul4j-action-items` (cfg-extraction) | "Built-in no-callback model; lambda and method-reference initialization, 2026-12-17" |
+| 2026-12-17 | The extractor takes SWAT's instrumentation scope (`--instrumented-include/-exclude`; SWAT side not wired) | `niklas/vul4j-action-items` (cfg-extraction) | "Instrumentation scope in the extractor (extractor side), 2026-12-17" |
+| 2026-12-17 | Callback RTA: only callbacks into objects a `main` entry may create count; missing supertypes make all methods candidates; `Base::m` runs overrides | `niklas/vul4j-action-items` (cfg-extraction) | "Callback RTA, 2026-12-17" |
+| 2026-12-18 | SWAT passes the instrumentation scope to the extractor; runs check the graph's callback assumptions (noCallback sites, RTA-dropped callbacks); TargetDriver class preparation and RTA roots | `niklas/vul4j-action-items-2` (SWAT) | "Instrumentation scope and callback checks in SWAT, 2026-12-18" |
+| 2026-12-18 | Sink checks (`--sinks`): a rewrite checks the arguments of listed sink calls (command, SQL, path), the extractor makes the calls target points | `niklas/vul4j-action-items-2` (both repos) | "Sink checks (`sinks`), 2026-12-18" |
+| 2026-12-20 | `no-injection.prp`: only sink violations count, targets `sinkPointIds` (sinks alone) | `niklas/vul4j-action-items-2` (both repos) | "The `no-injection` property, 2026-12-20" |
+| 2026-12-20 | SA cost: the extractor reads JDK class headers instead of converting the JDK and shares its data-flow walks; large data dependencies go through hubs in the relevance analysis (sv-benchmarks SA 4.5 s -> 1 s per task, same graphs and verdicts) | `niklas/sa-time` (both repos) | "Static pre-analysis cost, 2026-12-20" |
+| 2026-12-20 | Shared location sets: large data-flow sets written once, unordered and factored by what they share (`dataflowFacts` 2), kept as hubs by `Relevance` (Vul4J 76 graph 500 -> 3.6 MB, load 6.4 -> 0.07 s; same graphs after expansion and same verdicts) | `niklas/sa-sets` (both repos) | "Shared location sets, 2026-12-20" |

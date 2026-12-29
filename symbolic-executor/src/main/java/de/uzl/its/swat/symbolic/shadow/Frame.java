@@ -48,6 +48,37 @@ public class Frame {
     }
 
     /**
+     * The method library code last called back into in this library frame (as the class depot
+     * names it), so that each callback is reported once per frame and method
+     * (SymbolicTraceHandler.recordCallback), not once per instruction.
+     */
+    @Getter @lombok.Setter
+    private String callbackMethod;
+
+    /**
+     * Whether code runs in this frame that SWAT does not track: a method left uninstrumented
+     * because it is too large once instrumented (see UntrackedMethodAdapter). The instruction
+     * processor skips everything until the frame's own end (see SymbolicInstructionProcessor).
+     */
+    @Getter
+    private boolean untracked = false;
+
+    public void markUntracked() {
+        untracked = true;
+    }
+
+    /**
+     * Whether this frame was entered through Method.invoke: its return value stands for
+     * Method.invoke's, an Object (null for a void method, a box for a primitive).
+     */
+    @Getter
+    private boolean reflective = false;
+
+    public void markReflective() {
+        reflective = true;
+    }
+
+    /**
      * The last call this frame made through a call site with loop facts (see LoopStateMatcher):
      * the site, the iid of its INVOKE and the values of the locals live after it, or null. Only
      * meaningful while the frame above this one was pushed by that INVOKE.

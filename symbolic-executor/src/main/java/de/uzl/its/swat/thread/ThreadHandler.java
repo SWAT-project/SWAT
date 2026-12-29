@@ -1,6 +1,7 @@
 package de.uzl.its.swat.thread;
 
 import de.uzl.its.swat.common.Profile;
+import de.uzl.its.swat.common.TrackingGuard;
 import ch.qos.logback.classic.Logger;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import de.uzl.its.swat.common.exceptions.*;
@@ -106,6 +107,34 @@ public final class ThreadHandler {
         } else {
             throw new NoThreadContextException(id);
         }
+    }
+
+    /**
+     * Whether the thread runs an endpoint entered while its symbolic execution was already running
+     * (see {@link #enterNestedEndpoint}).
+     *
+     * @param id the thread id
+     */
+    public static boolean inNestedEndpoint(long id) {
+        ThreadContext context = threadContextHashMap.get(id);
+        return context != null && context.getNestedEndpoints() > 0;
+    }
+
+    /**
+     * Records a parameter of the thread's window that stays concrete (TraceDTO unliftedParameters).
+     * Does nothing without a running execution.
+     */
+    public static void addUnliftedParameter(long id, String label) {
+        ThreadContext context = threadContextHashMap.get(id);
+        if (context != null) {
+            context.getUnliftedParameters().add(label);
+        }
+    }
+
+    /** The parameters of the thread's window that stay concrete, see {@link #addUnliftedParameter}. */
+    public static java.util.List<String> getUnliftedParameters(long id) {
+        ThreadContext context = threadContextHashMap.get(id);
+        return context == null ? java.util.List.of() : java.util.List.copyOf(context.getUnliftedParameters());
     }
 
     /**
@@ -259,7 +288,10 @@ public final class ThreadHandler {
     public static InstructionProcessor getProcessor(long id) {
         ThreadContext context = threadContextHashMap.get(id);
         if (context != null) {
-            return context.isDisabled()
+            // Once an internal error has stopped tracking (TrackingGuard), no instruction is
+            // processed any more. A field read, no call: after a stack overflow the processor
+            // itself returns early, and this runs on an exhausted stack.
+            return context.isDisabled() || TrackingGuard.internalError
                     ? DUMMY_INSTRUCTION_PROCESSOR
                     : SYMBOLIC_INSTRUCTION_PROCESSOR;
         } else {

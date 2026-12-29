@@ -8,6 +8,12 @@ CLINIT_END = 'de.uzl.its.swat.symbolic.instruction.INVOKECLINIT_END'
 # (SymbolicInstructionVisitor.UNMODELLED_EXCEPTION). Unlike the other elements, it is only in the
 # trace of a run that throws, so two traces with the same branches can differ by it.
 UNMODELLED_EXCEPTION = 'UNMODELLED_EXCEPTION'
+# The executor's marker for a method it left uninstrumented (too large once instrumented,
+# SymbolicInstructionVisitor.UNTRACKED_CODE): its branches are not in the trace. Handled like
+# UNMODELLED_EXCEPTION: no level of its own, the walk is lost at the next node.
+UNTRACKED_CODE = 'UNTRACKED_CODE'
+# The markers after which the SA walk cannot say where the execution went (Tree.structural).
+WALK_LOST_MARKERS = (UNMODELLED_EXCEPTION, UNTRACKED_CODE)
 
 
 def short_inst(inst: Optional[str]) -> str:

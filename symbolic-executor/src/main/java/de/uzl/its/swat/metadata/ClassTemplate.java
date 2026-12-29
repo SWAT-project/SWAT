@@ -5,8 +5,6 @@ import de.uzl.its.swat.common.exceptions.SWATAssert;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.*;
 
 /**
@@ -195,16 +193,10 @@ public class ClassTemplate {
      *   Reflection-based addition
      * ------------------------------------------------ */
 
-    /**
-     * Adds fields from an array of reflected Field objects.
-     * (Assuming we gather private/protected as well via getDeclaredFields.)
-     */
-    public void addFields(Field[] fields) {
-        for (Field field : fields) {
-            // "declaringClass#fieldName"
-            String declClass = Util.formatClassName(field.getDeclaringClass().getName());
-            String fieldIdentifier = Util.formatFieldName(declClass, field.getName());
-            addField(fieldIdentifier, Modifier.isStatic(field.getModifiers()));
+    /** Adds the fields a class declares (Util.getDeclaredFields). */
+    public void addFields(List<Util.DeclaredField> fields) {
+        for (Util.DeclaredField field : fields) {
+            addField(field.identifier(), field.isStatic());
         }
     }
 

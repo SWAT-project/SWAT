@@ -9,12 +9,16 @@ The graph is built in a private ``SAGraph`` and only handed out once it is fully
 explorer never sees a half-loaded graph. ``cancel()`` kills the extractor and joins the thread, so
 no Java process outlives the explorer when exploration finishes first.
 
-The graph names the target points of two properties: asserts (``new AssertionError`` sites) for
-valid-assert, and the sites that may raise a RuntimeException for no-runtime-exception (found with
-the property pre-check's value analysis, see cfg-extraction's RaiseSites). Under any other property
+The graph names the target points of three properties: asserts (``new AssertionError`` sites) for
+valid-assert, the sites that may raise a RuntimeException for no-runtime-exception (found with
+the property pre-check's value analysis, see cfg-extraction's RaiseSites), and the sink calls and
+checks for no-injection (built with sinks, see svcomp/Sinks.py). Under any other property
 the pre-analysis is not run at all. A graph whose program may run application code outside main's
 call tree (another thread, a shutdown hook, an uncaught-exception handler) is not used either, see
 ``SAGraph.async_entry_sites``.
+
+The extractor gets the executor's instrumentation scope (``scope``, set by the driver; see
+svcomp/InstrumentationScope.py), so that it expands exactly the classes the executor instruments.
 """
 
 import argparse
@@ -27,7 +31,9 @@ from enum import Enum
 from typing import Any
 
 from data.StaticAnalysisGraph.SAGraph import SAGraph
+from svcomp.InstrumentationScope import Scope, extractor_args
 from svcomp.ResourceBudget import SA_MIN_HEAP_MIB
+from svcomp import Sinks
 
 import log
 logger = log.get_logger()
@@ -44,6 +50,7 @@ SVCOMP_MAIN_CLASS = "Main"
 SA_TARGETS = {
     "valid-assert.prp": "assertionPointIds",
     "no-runtime-exception.prp": "runtimeExceptionPointIds",
+    Sinks.NO_INJECTION: "sinkPointIds",
 }
 
 
@@ -65,6 +72,11 @@ class StaticPreAnalysis:
         # Directories whose class files the extractor writes the loop facts into (the prepared
         # copies, never the task's own classes): the executor reads them from there
         self.annotate_dirs: list[str] = []
+        # The executor's instrumentation scope, passed to the extractor (set by the driver, see
+        # svcomp/InstrumentationScope.py); None: the whole classpath is expanded, for the reason
+        # in scope_reason
+        self.scope: Scope | None = None
+        self.scope_reason: str | None = None
         # Set when the driver turns the pre-analysis off for this run (e.g. user facts without
         # prepared classes: the graph would lack the @Target assertion points)
         self.disabled_reason: str | None = None
@@ -75,6 +87,9 @@ class StaticPreAnalysis:
         self._sa_disabled_by_budget: bool = False
         self.status = SAStatus.NOT_STARTED if self.enabled else SAStatus.DISABLED
         self.duration: float | None = None  # wall time from start until done or cancelled
+        # Its parts: the extractor process, and loading the graph (parsing, relevance); None if not reached
+        self.extractor_duration: float | None = None
+        self.load_duration: float | None = None
         self.rejected_reason: str | None = None
         self._graph: SAGraph | None = None
         self._start: float | None = None
@@ -211,14 +226,22 @@ class StaticPreAnalysis:
         try:
             if self.args.sa_file:
                 logger.info(f'[EXPLORER] Loading static pre-analysis graph from provided file...')
+                load_start = time.perf_counter()
                 graph.load_json_graph(self.args.sa_file, targets, slicing=self.slicing)
+                self.load_duration = time.perf_counter() - load_start
                 logger.info(f'[EXPLORER] Loaded static pre-analysis graph from provided file.')
             else:
                 logger.info(f'[EXPLORER] Running static pre-analysis...')
-                if not self._run_extractor():
-                    return
+                extractor_start = time.perf_counter()
+                try:
+                    if not self._run_extractor():
+                        return
+                finally:
+                    self.extractor_duration = time.perf_counter() - extractor_start
                 logger.info(f'[EXPLORER] Loading static pre-analysis graph...')
+                load_start = time.perf_counter()
                 graph.load_json_graph(self.graph_file, targets, slicing=self.slicing)
+                self.load_duration = time.perf_counter() - load_start
                 logger.info(f'[EXPLORER] Loaded static pre-analysis graph.')
             async_sites = graph.async_entry_sites()
             if self._cancelled.is_set():
@@ -245,7 +268,10 @@ class StaticPreAnalysis:
         finally:
             # Record on every path: a timed-out, failed or cancelled pre-analysis still costs wall time.
             self.duration = self._elapsed()
-            logger.info(f'[EXPLORER] Static pre-analysis finished with status {self.status.value} after {self.duration:.2f}s.')
+            parts = ', '.join(f'{name} {d:.2f}s' for name, d in (('extractor', self.extractor_duration),
+                                                                  ('loading', self.load_duration)) if d is not None)
+            logger.info(f'[EXPLORER] Static pre-analysis finished with status {self.status.value} after {self.duration:.2f}s'
+                        + (f' ({parts}).' if parts else '.'))
             self._done.set()
 
     @staticmethod
@@ -259,6 +285,12 @@ class StaticPreAnalysis:
 
     def _run_extractor(self) -> bool:
         """Runs the extractor; False if it was cancelled or timed out."""
+        if self.scope is not None and self.targets == "runtimeExceptionPointIds":
+            # Not under no-runtime-exception: a classpath class outside the scope becomes a library
+            # leaf, so the RuntimeExceptions raised inside it are no targets, while the pre-check's
+            # site facts (cannotRaise) take the whole classpath as application code and leave them
+            # to the callee. Together that lost the target: a false SAFE.
+            self.scope, self.scope_reason = None, "the scope is not used under no-runtime-exception"
         cmd = ["java",
                # Explicit heap: the extractor scans the JDK/JRT (~1.5 GiB), and the JVM's container
                # default (~25% of the cgroup) is far too little under a tight limit and OOMs. Sized
@@ -269,7 +301,14 @@ class StaticPreAnalysis:
                self.args.logdir, *self.entry, "inter"] \
               + (["--no-callback-targets"] if getattr(self.args, "sa_no_callback_targets", False) else []) \
               + (["--annotate-loop-facts", ':'.join(self.annotate_dirs)] if self.annotate_dirs else []) \
-              + (["--user-facts"] if getattr(self.args, "user_facts", False) else [])
+              + (["--user-facts"] if getattr(self.args, "user_facts", False) else []) \
+              + Sinks.extractor_args(self.args) \
+              + (extractor_args(self.scope) if self.scope is not None else [])
+        if self.scope is not None:
+            logger.info(f'[EXPLORER] Instrumentation scope ({self.scope.source}): include {list(self.scope.include)}, '
+                        f'exclude {list(self.scope.exclude)}')
+        else:
+            logger.info(f'[EXPLORER] The static pre-analysis expands the whole classpath ({self.scope_reason})')
         with self._lock:
             if self._cancelled.is_set():
                 self.status = SAStatus.CANCELLED
@@ -298,6 +337,9 @@ class StaticPreAnalysis:
             'property_supported': self.property_supported,
             'mode': 'parallel' if getattr(self.args, "parallel_sa", False) else 'sequential',
             'callback_targets': not getattr(self.args, "sa_no_callback_targets", False),
+            # The instrumentation scope the extractor got (None: the whole classpath, see scope_reason)
+            'scope': self.scope.source if self.scope is not None else None,
+            'scope_reason': self.scope_reason if self.scope is None else None,
             'slicing': self.slicing,
             'relevance': self.relevance_stats,
             'status': self.status.value,
@@ -307,6 +349,9 @@ class StaticPreAnalysis:
             'rejected_reason': self.rejected_reason,
             'disabled_reason': self.disabled_reason,
             'duration_s': self.duration,
+            # Its parts: the extractor process and loading the graph (parsing, relevance)
+            'extractor_s': self.extractor_duration,
+            'load_s': self.load_duration,
             # Round whose branch selection first used the graph; None if it never was.
             'adopted_at_round': adopted_at_round,
         }

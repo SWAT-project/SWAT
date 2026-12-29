@@ -1,0 +1,30 @@
+# JDK 17 compatibility: the packages old reflection-heavy libraries (PowerMock, XStream, cglib,
+# Mockito 1/2, Spring 4) need opened to the unnamed module. A java @argfile:
+#   java @<this file> ...           (any JVM: an HTTP-mode server, the Vul4J probe's PROBE_JVM)
+#   SymbolicExplorer.py --jdk17-compat   (annotation and args mode; also adds JAXB 2.3 to -cp)
+# The deduplicated union of every --add-opens the thesis probes used: Vul4J cfg/opens2.txt (22,
+# which contains cfg/opens.txt, the Spring jobs' 4 and the Defects4J sweep's 1). With it and JAXB,
+# Vul4J 3, 15, 21, 23, 24, 25, 52, 54, 56, 58 and 78 reproduce on JDK 17 (vul4j README, blocker 3).
+# Never minimized per project. Never for sv-comp: it removes exceptions JDK 17 throws.
+--add-opens=java.base/java.lang=ALL-UNNAMED
+--add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+--add-opens=java.base/java.lang.reflect=ALL-UNNAMED
+--add-opens=java.base/java.util=ALL-UNNAMED
+--add-opens=java.base/java.util.concurrent=ALL-UNNAMED
+--add-opens=java.base/java.util.regex=ALL-UNNAMED
+--add-opens=java.base/java.text=ALL-UNNAMED
+--add-opens=java.base/java.io=ALL-UNNAMED
+--add-opens=java.base/java.net=ALL-UNNAMED
+--add-opens=java.base/java.math=ALL-UNNAMED
+--add-opens=java.base/java.time=ALL-UNNAMED
+--add-opens=java.base/java.security=ALL-UNNAMED
+--add-opens=java.base/java.nio.charset=ALL-UNNAMED
+--add-opens=java.base/sun.nio.ch=ALL-UNNAMED
+--add-opens=java.base/sun.nio.cs=ALL-UNNAMED
+--add-opens=java.desktop/java.beans=ALL-UNNAMED
+--add-opens=java.desktop/java.awt=ALL-UNNAMED
+--add-opens=java.desktop/java.awt.font=ALL-UNNAMED
+--add-opens=java.desktop/javax.swing=ALL-UNNAMED
+--add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED
+--add-opens=java.desktop/sun.swing=ALL-UNNAMED
+--add-opens=java.sql/java.sql=ALL-UNNAMED

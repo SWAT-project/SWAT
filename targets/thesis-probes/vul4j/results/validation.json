@@ -1,0 +1,1844 @@
+{
+ "11": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "1",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION resource: reads = 1001 > 1000",
+    "secs": 6.5
+   },
+   {
+    "ver": "vuln",
+    "input": "14",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION resource: reads = 1001 > 1000",
+    "secs": 14.9
+   },
+   {
+    "ver": "vuln",
+    "input": "15",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.0
+   },
+   {
+    "ver": "fixed",
+    "input": "1",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "14",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "15",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "15",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "4096",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   }
+  ]
+ },
+ "14": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "//../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: subpath at java/io/File.<init>(Ljava/lang/String;Ljava/lang/String;)V in swatprobe.Drive14Sinks.drive line 18: //../PWN",
+    "secs": 2.0
+   },
+   {
+    "ver": "vuln",
+    "input": "//server/a/b.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.4
+   },
+   {
+    "ver": "vuln",
+    "input": "\\\\..\\PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: subpath at java/io/File.<init>(Ljava/lang/String;Ljava/lang/String;)V in swatprobe.Drive14Sinks.drive line 18: //../PWN",
+    "secs": 2.0
+   },
+   {
+    "ver": "fixed",
+    "input": "../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.0
+   },
+   {
+    "ver": "fixed",
+    "input": "//../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.0
+   },
+   {
+    "ver": "fixed",
+    "input": "//../foo",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "//server/a/b.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "\\\\..\\PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   }
+  ]
+ },
+ "17": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "/path",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "vuln",
+    "input": "@PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at java/net/URI.<init>(Ljava/lang/String;)V in org.apache.http.client.utils.URIBuilder.build line 118: http://somehost@PWN",
+    "secs": 2.0
+   },
+   {
+    "ver": "vuln",
+    "input": "@PWN/mypath",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at java/net/URI.<init>(Ljava/lang/String;)V in org.apache.http.client.utils.URIBuilder.build line 118: http://somehost@PWN/mypath",
+    "secs": 2.2
+   },
+   {
+    "ver": "vuln",
+    "input": "PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at java/net/URI.<init>(Ljava/lang/String;)V in org.apache.http.client.utils.URIBuilder.build line 118: http://somehostPWN",
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "/../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "fixed",
+    "input": "//PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "/path",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "fixed",
+    "input": "@PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "fixed",
+    "input": "@PWN/mypath",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "fixed",
+    "input": "@notexample.com/mypath",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   }
+  ]
+ },
+ "18": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "/../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: path at javax/servlet/http/HttpServletRequest.getRequestDispatcher(Ljava/lang/String;)Ljavax/servlet/RequestDispatcher; in swatprobe.Drive18.drive line 30: //../PWN?page=..%2FPWN&",
+    "secs": 2.2
+   },
+   {
+    "ver": "vuln",
+    "input": "/Wiki.jsp",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "/../../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "/../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   },
+   {
+    "ver": "fixed",
+    "input": "/Edit.jsp",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "/Wiki.jsp",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   }
+  ]
+ },
+ "31": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "${#foo='PWN',#foo}",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION validation: accepted ${#foo='PWN',#foo}",
+    "secs": 1.7
+   },
+   {
+    "ver": "vuln",
+    "input": "${PWN}",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION validation: accepted ${PWN}",
+    "secs": 1.7
+   },
+   {
+    "ver": "vuln",
+    "input": "action",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   },
+   {
+    "ver": "fixed",
+    "input": "${#foo='PWN',#foo}",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   },
+   {
+    "ver": "fixed",
+    "input": "${PWN}",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   },
+   {
+    "ver": "fixed",
+    "input": "${action}",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   },
+   {
+    "ver": "fixed",
+    "input": "PWN.x!y",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   },
+   {
+    "ver": "fixed",
+    "input": "action",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   }
+  ]
+ },
+ "34": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "da_DK",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "vuln",
+    "input": "da_DK_\" onmouseover=PWN x=\"",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: html at java/io/PrintWriter.print(Ljava/lang/String;)V in com.opensymphony.xwork2.interceptor.Drive34.drive line 17: <html lang=\"da_DK_\" onmouseover=PWN x=\"\">",
+    "secs": 2.6
+   },
+   {
+    "ver": "vuln",
+    "input": "da_DK_\"><script>PWN</script>",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: html at java/io/PrintWriter.print(Ljava/lang/String;)V in com.opensymphony.xwork2.interceptor.Drive34.drive line 17: <html lang=\"da_DK_\"><script>PWN</script>\">",
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "DK",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "da_DK",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "da_DK_\" onmouseover=PWN x=\"",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.6
+   },
+   {
+    "ver": "fixed",
+    "input": "da_DK_\"><script>PWN</script>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.6
+   },
+   {
+    "ver": "fixed",
+    "input": "xx_YY_PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   }
+  ]
+ },
+ "38": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "ST-1-abc-cas01.example.org",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "vuln",
+    "input": "x&PWN=1",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at java/net/URL.<init>(Ljava/lang/String;)V in org.jasig.cas.client.validation.AbstractUrlBasedTicketValidator.validate line 199: https://cas.example.org/cas/validate?ticket=x&PWN=1&service=foobar",
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "ST-1-abc-cas01.example.org",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "ST-1-owKEOtYJjg77iHcCQpkl-cas01.example.org%26%73%65%72%76%69%63%65%3d%68%74%74%70%25%33%41%25%32%46%25%32%46%31%32%37%2e%30%2e%30%2e%31%25%32%46%62%6f%72%69%6e%67%25%32%46%23",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "x%26PWN%3D1",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "x&PWN=1",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   }
+  ]
+ },
+ "41": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION containment: extracted outside the directory: ../PWN",
+    "secs": 1.5
+   },
+   {
+    "ver": "vuln",
+    "input": "a/../../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION containment: extracted outside the directory: a/../../PWN",
+    "secs": 1.5
+   },
+   {
+    "ver": "vuln",
+    "input": "good.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   },
+   {
+    "ver": "fixed",
+    "input": "../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../tmp/evil.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "../../tmp/evil.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   },
+   {
+    "ver": "fixed",
+    "input": "../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "a/../../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "good.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   }
+  ]
+ },
+ "42": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "'a';PWN;'b'",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: command at java/lang/Runtime.exec([Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/Process; in org.codehaus.plexus.util.cli.Commandline.execute line 636: /bin/echo 'a';PWN;'b'",
+    "secs": 2.4
+   },
+   {
+    "ver": "vuln",
+    "input": "hello world",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 3.0
+   },
+   {
+    "ver": "fixed",
+    "input": "$(PWN)",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "'a';PWN;'b'",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "a;PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.4
+   },
+   {
+    "ver": "fixed",
+    "input": "hello world",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   }
+  ]
+ },
+ "43": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION containment: extracted outside the directory: ../PWN",
+    "secs": 1.4
+   },
+   {
+    "ver": "vuln",
+    "input": "./../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION containment: extracted outside the directory: ./../PWN",
+    "secs": 1.4
+   },
+   {
+    "ver": "vuln",
+    "input": "helloworld.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.2
+   },
+   {
+    "ver": "fixed",
+    "input": "./../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "hello/../../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.2
+   },
+   {
+    "ver": "fixed",
+    "input": "hello/../../world.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.2
+   },
+   {
+    "ver": "fixed",
+    "input": "helloworld.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   }
+  ]
+ },
+ "44": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "%",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION encoding: immune character encoded: %25",
+    "secs": 3.1
+   },
+   {
+    "ver": "vuln",
+    "input": "-",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION encoding: immune character encoded: %2D",
+    "secs": 3.0
+   },
+   {
+    "ver": "vuln",
+    "input": "a",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.3
+   },
+   {
+    "ver": "fixed",
+    "input": "%",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.3
+   },
+   {
+    "ver": "fixed",
+    "input": "-",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.3
+   },
+   {
+    "ver": "fixed",
+    "input": "/",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.3
+   },
+   {
+    "ver": "fixed",
+    "input": "<",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.4
+   },
+   {
+    "ver": "fixed",
+    "input": "a",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.3
+   },
+   {
+    "ver": "fixed",
+    "input": "a",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.3
+   }
+  ]
+ },
+ "49": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION authentication: accepted forged credential",
+    "secs": 1.5
+   },
+   {
+    "ver": "vuln",
+    "input": "qHdut1UR4-2FSAvh7U3YdeRR5r5boVqjIGQ16Ztp894",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 61.6
+   },
+   {
+    "ver": "fixed",
+    "input": "",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.6
+   },
+   {
+    "ver": "fixed",
+    "input": "AAAA",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 61.6
+   },
+   {
+    "ver": "fixed",
+    "input": "qHdut1UR4-2FSAvh7U3YdeRR5r5boVqjIGQ16Ztp894",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 61.7
+   },
+   {
+    "ver": "fixed",
+    "input": "qHdut1UR4-2FSAvh7U3YdeRR5r5boVqjIGQ16Ztp894",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 61.6
+   }
+  ]
+ },
+ "50": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "<img src=x onerror=PWN>",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: html at java/io/PrintWriter.print(Ljava/lang/String;)V in net.bull.javamelody.Drive50.drive line 32: <div class='noPrint'>",
+    "secs": 5.5
+   },
+   {
+    "ver": "vuln",
+    "input": "<script>PWN</script>",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: html at java/io/PrintWriter.print(Ljava/lang/String;)V in net.bull.javamelody.Drive50.drive line 32: <div class='noPrint'>",
+    "secs": 5.3
+   },
+   {
+    "ver": "vuln",
+    "input": "localhost",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.4
+   },
+   {
+    "ver": "fixed",
+    "input": "\" onmouseover=PWN x=\"",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 12.2
+   },
+   {
+    "ver": "fixed",
+    "input": "<img src=x onerror=PWN>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 12.6
+   },
+   {
+    "ver": "fixed",
+    "input": "<script>PWN</script>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 12.6
+   },
+   {
+    "ver": "fixed",
+    "input": "<script>alert(document.cookie)</script>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "localhost",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   }
+  ]
+ },
+ "56": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "http://PWN/",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at java/net/URL.<init>(Ljava/lang/String;)V in swatprobe.Drive56.drive line 28: http://PWN/",
+    "secs": 1.8
+   },
+   {
+    "ver": "vuln",
+    "input": "oobxml",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "http://PWN/",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "http://PWN/oob.xml",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.8
+   },
+   {
+    "ver": "fixed",
+    "input": "http://testng.org/testng-1.0.dtd",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.0
+   },
+   {
+    "ver": "fixed",
+    "input": "oobxml",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.8
+   }
+  ]
+ },
+ "60": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "<style onload=PWN>h1 {color:red;}</style>",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: html at java/io/PrintWriter.print(Ljava/lang/String;)V in swatprobe.Drive60.drive line 29: <style onload=\"PWN\">h1 {",
+    "secs": 2.1
+   },
+   {
+    "ver": "vuln",
+    "input": "<style>b { position:absolute }</style>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 62.5
+   },
+   {
+    "ver": "fixed",
+    "input": "<b onclick=PWN>x</b>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 62.6
+   },
+   {
+    "ver": "fixed",
+    "input": "<style onload=PWN>h1 {color:red;}</style>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 62.5
+   },
+   {
+    "ver": "fixed",
+    "input": "<style onload=alert(1)>h1 {color:red;}</style>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 62.5
+   },
+   {
+    "ver": "fixed",
+    "input": "<style>b { position:absolute }</style>",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 62.5
+   }
+  ]
+ },
+ "63": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "1",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION robustness: java.lang.ArrayIndexOutOfBoundsException on 1",
+    "secs": 1.4
+   },
+   {
+    "ver": "vuln",
+    "input": "1.2.3",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "vuln",
+    "input": "1.2.x",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION robustness: java.lang.NumberFormatException on 1.2.x",
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "1",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "1.2",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "1.2.3",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "1.2.3.4",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "1.2.x",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "x.y.z",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   }
+  ]
+ },
+ "66": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "foo/bar\nPWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: header at javax/servlet/http/HttpServletResponse.setHeader(Ljava/lang/String;Ljava/lang/String;)V in swatprobe.Drive66.drive line 29: foo/bar",
+    "secs": 2.3
+   },
+   {
+    "ver": "vuln",
+    "input": "foo/barx",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.9
+   },
+   {
+    "ver": "fixed",
+    "input": "foo/bar\n",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "foo/bar\nPWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.4
+   },
+   {
+    "ver": "fixed",
+    "input": "foo/bar\r\nPWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "foo/barx",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.4
+   }
+  ]
+ },
+ "67": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "foo.bar",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 12.4
+   },
+   {
+    "ver": "vuln",
+    "input": "foo.bar.foo.bar",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION resource: path segments = 1024 > 1000",
+    "secs": 9.7
+   },
+   {
+    "ver": "fixed",
+    "input": "foo.bar",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 12.6
+   },
+   {
+    "ver": "fixed",
+    "input": "foo.bar",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 12.7
+   },
+   {
+    "ver": "fixed",
+    "input": "foo.bar.foo",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "foo.bar.foo.bar",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 24.1
+   }
+  ]
+ },
+ "68": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "/PWN().description",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION expression: evaluation invoked PWN()",
+    "secs": 2.2
+   },
+   {
+    "ver": "vuln",
+    "input": "/PWN()/description",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION expression: evaluation invoked PWN()",
+    "secs": 2.1
+   },
+   {
+    "ver": "vuln",
+    "input": "/description",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.6
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN()",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN().description",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.7
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN()/description",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.7
+   },
+   {
+    "ver": "fixed",
+    "input": "/description",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.6
+   },
+   {
+    "ver": "fixed",
+    "input": "/description",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.6
+   },
+   {
+    "ver": "fixed",
+    "input": "/somethingInvalid",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   }
+  ]
+ },
+ "69": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "/resources/../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: path at javax/servlet/http/HttpServletRequest.getRequestDispatcher(Ljava/lang/String;)Ljavax/servlet/RequestDispatcher; in org.springframework.web.servlet.ResourceServlet.doInclude line 287: /resources/../PWN",
+    "secs": 3.6
+   },
+   {
+    "ver": "vuln",
+    "input": "/resources/ab/WEB-INF/web.xml",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 3.8
+   },
+   {
+    "ver": "fixed",
+    "input": "/resources/../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.0
+   },
+   {
+    "ver": "fixed",
+    "input": "/resources/../WEB-INF/web.xml",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.0
+   },
+   {
+    "ver": "fixed",
+    "input": "/resources/..\\PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 3.9
+   },
+   {
+    "ver": "fixed",
+    "input": "/resources/ab/WEB-INF/web.xml",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 4.1
+   }
+  ]
+ },
+ "70": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "bytes=0-1,2-3",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.8
+   },
+   {
+    "ver": "vuln",
+    "input": "bytes=0-4,0-4",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION resource: bytes served for a 5-byte resource = 10 > 5",
+    "secs": 1.7
+   },
+   {
+    "ver": "fixed",
+    "input": "bytes=0-1,2-3",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.8
+   },
+   {
+    "ver": "fixed",
+    "input": "bytes=0-1,2-4",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.8
+   },
+   {
+    "ver": "fixed",
+    "input": "bytes=0-4",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 3.1
+   },
+   {
+    "ver": "fixed",
+    "input": "bytes=0-4,0-4",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.8
+   }
+  ]
+ },
+ "73": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "abc123",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "vuln",
+    "input": "null",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION authentication: accepted forged credential null",
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.SAFE",
+    "line": null,
+    "secs": 1.2
+   },
+   {
+    "ver": "fixed",
+    "input": "NULL",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.SAFE",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "abc123",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.SAFE",
+    "line": null,
+    "secs": 1.2
+   },
+   {
+    "ver": "fixed",
+    "input": "null",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.SAFE",
+    "line": null,
+    "secs": 1.3
+   }
+  ]
+ },
+ "75": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "${PWN}",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: el at org/springframework/expression/spel/standard/SpelExpressionParser.parseExpression(Ljava/lang/String;)Lorg/springframework/expression/Expression; in org.springframework.security.oauth2.provider.endpoint.SpelView$1.resolvePlaceholder line 53: PWN",
+    "secs": 2.2
+   },
+   {
+    "ver": "vuln",
+    "input": "Ouch",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "${PWN}",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "${ouch}",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "Ouch",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.4
+   },
+   {
+    "ver": "fixed",
+    "input": "PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.6
+   }
+  ]
+ },
+ "76": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "%2E%2E/PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at okhttp3/HttpUrl.resolve(Ljava/lang/String;)Lokhttp3/HttpUrl; in retrofit2.RequestBuilder.get line 197: /foo/bar/%2E%2E/PWN/",
+    "secs": 2.2
+   },
+   {
+    "ver": "vuln",
+    "input": "../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT sink violation: url at okhttp3/HttpUrl.resolve(Ljava/lang/String;)Lokhttp3/HttpUrl; in retrofit2.RequestBuilder.get line 197: /foo/bar/../PWN/",
+    "secs": 2.0
+   },
+   {
+    "ver": "vuln",
+    "input": "po%20ng",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.3
+   },
+   {
+    "ver": "fixed",
+    "input": "%2E%2E/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.5
+   },
+   {
+    "ver": "fixed",
+    "input": "..",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.9
+   },
+   {
+    "ver": "fixed",
+    "input": "../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.0
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "a/../b",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.1
+   },
+   {
+    "ver": "fixed",
+    "input": "po%20ng",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 2.2
+   }
+  ]
+ },
+ "79": {
+  "ok": true,
+  "when": "2026-12-21 19:49",
+  "runs": [
+   {
+    "ver": "vuln",
+    "input": "../PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION containment: extracted outside the directory: ../PWN",
+    "secs": 1.3
+   },
+   {
+    "ver": "vuln",
+    "input": "..\\PWN",
+    "expected_violation": true,
+    "violated": true,
+    "verdict": "Verdict.VIOLATION",
+    "line": "[EXECUTOR] --> SWAT-PROBE-VIOLATION containment: extracted outside the directory: ..\\PWN",
+    "secs": 1.3
+   },
+   {
+    "ver": "vuln",
+    "input": "good.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   },
+   {
+    "ver": "fixed",
+    "input": "../../tmp/evil.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "../PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.3
+   },
+   {
+    "ver": "fixed",
+    "input": "..\\..\\tmp\\evil.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   },
+   {
+    "ver": "fixed",
+    "input": "..\\PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.4
+   },
+   {
+    "ver": "fixed",
+    "input": "/PWN",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   },
+   {
+    "ver": "fixed",
+    "input": "good.txt",
+    "expected_violation": false,
+    "violated": false,
+    "verdict": "Verdict.UNKNOWN",
+    "line": null,
+    "secs": 1.5
+   }
+  ]
+ }
+}

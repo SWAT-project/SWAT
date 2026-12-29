@@ -109,6 +109,19 @@ public class SymbolicInstructionVisitor implements IVisitor {
      */
     public static final String UNMODELLED_EXCEPTION = "UNMODELLED_EXCEPTION";
 
+    /**
+     * Marks, in the trace, that a method SWAT left uninstrumented runs (too large once
+     * instrumented, see UntrackedMethodAdapter): its branches are not in the trace, so the
+     * explorer's walk of the graph is lost there, as after an {@link #UNMODELLED_EXCEPTION}, and
+     * finds its place again by key.
+     */
+    public static final String UNTRACKED_CODE = "UNTRACKED_CODE";
+
+    /** Records the {@link #UNTRACKED_CODE} marker at the entry probe {@code iid}. */
+    public void recordUntrackedCode(long iid) {
+        symbolicTraceHandler.addSpecialElement(determineIid(iid), UNTRACKED_CODE);
+    }
+
     /** A frame of an uninstrumented (library) method, not one of SWAT's own helpers. */
     private static boolean isLibraryFrame(Frame frame) {
         String cname = frame.getClassName();
@@ -184,6 +197,34 @@ public class SymbolicInstructionVisitor implements IVisitor {
         // Neither the bounds nor the element of an untracked array depend on the index here, so
         // with a symbolic index other indices are never tried.
         recordConcreteObjectIndex(idx);
+    }
+
+    /**
+     * A value stored into a primitive array SWAT does not track is dropped: a later load of the
+     * element is concrete (or a fresh symbol for a named array). If the value depends on an input,
+     * what the target derives from the element is lost to the trace, e.g. {@code u[i] = x; if
+     * (u[i] > 5)} would be a concrete branch: record a symbolic context loss.
+     *
+     * A null array is skipped: the store throws a NullPointerException and stores nothing.
+     *
+     * @param array The array's shadow
+     * @param val The stored value
+     * @param inst The array store instruction
+     */
+    private void recordUntrackedStore(ObjectValue<?, ?> array, Value<?, ?> val, Instruction inst) {
+        if (array.getAddress() == ObjectValue.ADDRESS_NULL) {
+            return;
+        }
+        boolean symbolic;
+        try {
+            symbolic = val != null && val.isSymbolic();
+        } catch (Throwable t) {
+            symbolic = true;
+        }
+        if (symbolic) {
+            logger.warn("[{}]: Symbolic value stored into an untracked array, causes context loss", inst);
+            symbolicTraceHandler.recordSymbolicContextLoss();
+        }
     }
 
     public boolean checkArrayBounds(Value<?, ?> ref, IntValue idx, long iid) throws NoThreadContextException {
@@ -415,7 +456,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
      */
     public void visitALOAD(ALOAD inst) throws SymbolicInstructionException {
         try {
-            stack.pushOperand(stack.getLocal(inst.var));
+            Value<?, ?> value = stack.getLocal(inst.var);
+            rememberReferenceRead(inst, null, value);
+            stack.pushOperand(value);
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
@@ -432,8 +475,13 @@ public class SymbolicInstructionVisitor implements IVisitor {
             BooleanFormula constraint = size.checkPositive();
             boolean result = size.concrete >= 0;
             symbolicTraceHandler.checkAndSetBranch(result, constraint, determineIid(inst.iid));
-            stack.pushOperand(ValueFactory.createObjectArrayValue(inst.type, size));
-            checkAndSetException(inst);
+            if (result) {
+                stack.pushOperand(ValueFactory.createObjectArrayValue(inst.type, size));
+                checkAndSetException(inst);
+            } else {
+                // NegativeArraySizeException, as for NEWARRAY
+                enforceException();
+            }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
@@ -584,6 +632,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[BASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -654,6 +703,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[CASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -781,6 +831,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[DASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -1168,6 +1219,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[FASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -1384,6 +1436,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 // Specific placeholder to attribute the concrete value in the following GETVALUE_
                 val = new PlaceHolder(PlaceHolder.ValueOrigin.GETFIELD, inst, ref);
             }
+            rememberReferenceRead(inst, ref, val);
             if (inst.desc.startsWith("D") || inst.desc.startsWith("J")) {
                 stack.pushWideOperand(val);
             } else {
@@ -1417,6 +1470,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 // Specific placeholder to attribute the concrete value in the following GETVALUE_
                 val = new PlaceHolder(PlaceHolder.ValueOrigin.GETSTATIC, inst, null);
             }
+            rememberReferenceRead(inst, null, val);
 
             if (inst.desc.startsWith("D") || inst.desc.startsWith("J")) {
                 stack.pushWideOperand(val);
@@ -1433,6 +1487,125 @@ public class SymbolicInstructionVisitor implements IVisitor {
     }
 
     public void visitGETVALUE_Object(GETVALUE_Object<?> inst) throws SymbolicInstructionException {
+        try {
+            visitGETVALUE_Object0(inst);
+        } finally {
+            lastReadInst = null;
+            lastReadRef = null;
+            lastReadValue = null;
+        }
+    }
+
+    // The instruction that pushed the reference GETVALUE_Object checks (GETFIELD, GETSTATIC or
+    // ALOAD, immediately before it), for the write-back of a resync; cleared by every GETVALUE_.
+    private Instruction lastReadInst;
+    private ObjectValue<?, ?> lastReadRef;
+    private Value<?, ?> lastReadValue;
+
+    private void rememberReferenceRead(Instruction inst, ObjectValue<?, ?> ref, Value<?, ?> value) {
+        lastReadInst = inst;
+        lastReadRef = ref;
+        lastReadValue = value;
+    }
+
+    /**
+     * The shadow of {@code inst}'s object in the heap, if there is one that may stand for it,
+     * with its chars synchronised if it is a StringBuilder or StringBuffer.
+     */
+    private Value<?, ?> recoverFromHeap(GETVALUE_Object<?> inst, boolean isSymbolic) throws Exception {
+        Value<?, ?> tmp = stack.getFromHeap(inst.address, inst.val);
+        if ((tmp instanceof PatternValue pv && !pv.shadows(inst.val))
+                || (tmp instanceof MatcherValue mv && !mv.shadows(inst.val))) {
+            // A different object with the same identity hash: the regex shadows hold
+            // exact concrete state, never reuse one for another object.
+            tmp = null;
+        }
+        if (tmp == null) {
+            return null;
+        }
+        if (isSymbolic) {
+            tmp.MAKE_SYMBOLIC();
+        }
+        Logger shadowStateLogger = ThreadHandler.getShadowStateLogger(currentThread().getId());
+        shadowStateLogger.info("Recovered object from heap: {}", tmp);
+        if (tmp instanceof StringBuilderValue sbv && inst.val instanceof CharSequence cs) {
+            String chars = cs.toString();
+            if (sbv.isUnknown() || sbv.getStringValue() == null) {
+                // A change SWAT does not model left its chars unknown: take the concrete ones.
+                sbv.resync(chars);
+            } else if (!sbv.getStringValue().concrete.equals(chars)) {
+                // Code SWAT does not track changed the buffer (e.g. StringWriter.write on the
+                // buffer of getBuffer()): take the concrete chars
+                sbv.resync(chars);
+                recordShadowDivergence(inst, "StringBuilder chars changed untracked");
+            }
+        }
+        return tmp;
+    }
+
+    /**
+     * The shadow of a reference holds another object than the JVM ({@code stale}: another
+     * address, or null): it missed a write of the reference by code SWAT does not track (another
+     * thread, a library writing the field, reflection). Continue with a shadow of the concrete
+     * object, as for a String or a primitive that diverged, and record the context loss. The
+     * new shadow is written back to the field, static field or local the reference was read
+     * from, so that the next read does not diverge again.
+     */
+    private void resyncReference(GETVALUE_Object<?> inst, Value<?, ?> stale, boolean isSymbolic, String what)
+            throws Exception {
+        stack.popOperand();
+        Value<?, ?> fresh = recoverFromHeap(inst, isSymbolic);
+        if (fresh == null) {
+            fresh = ValueFactory.createObjectValue(inst.val, inst.address);
+            if (isSymbolic) {
+                fresh.MAKE_SYMBOLIC();
+            }
+            stack.putToHeap(inst.address, fresh, inst.val);
+        }
+        stack.pushOperand(fresh);
+        String source = "";
+        if (stale == lastReadValue) {
+            if (lastReadInst instanceof GETFIELD gf && lastReadRef != null) {
+                int fieldIndex = classDepot.getFieldIndex(gf.cIdx, gf.name, false);
+                if (lastReadRef.getField(fieldIndex) == stale) {
+                    lastReadRef.setField(fieldIndex, fresh);
+                }
+                source = " (field " + classDepot.getClassName(gf.cIdx) + "." + gf.name + ")";
+            } else if (lastReadInst instanceof GETSTATIC gs) {
+                setStaticField(fresh, gs.cIdx, gs.name);
+                source = " (static field " + classDepot.getClassName(gs.cIdx) + "." + gs.name + ")";
+            } else if (lastReadInst instanceof ALOAD al) {
+                if (stack.getLocal(al.var) == stale) {
+                    stack.setLocal(al.var, fresh);
+                }
+                source = " (local " + al.var + ")";
+            }
+        }
+        recordShadowDivergence(inst, what + source + ": " + stale + " -> " + fresh);
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger shadowDivergences =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Records that the shadow state diverged from the JVM and was taken from the concrete state:
+     * a symbolic context loss, listed as the pseudo invocation {@code shadow-divergence} with the
+     * class of the object. Logged for the first 100 divergences.
+     */
+    private void recordShadowDivergence(GETVALUE_Object<?> inst, String what) throws NoThreadContextException {
+        if (shadowDivergences.incrementAndGet() <= 100) {
+            logger.warn("[GETVALUE_Object] Shadow diverged from the JVM, taking the concrete object, causes context loss: {}",
+                    what);
+        }
+        symbolicTraceHandler.recordSymbolicContextLoss();
+        long threadId = currentThread().getId();
+        String type = inst.val == null ? "null" : inst.val.getClass().getName();
+        InvocationEntry entry = new InvocationEntry("shadow-divergence", type, "", false, -1, true);
+        ThreadHandler.recordMissingInvocation(threadId, entry);
+        ThreadHandler.recordContextLossInvocation(threadId, entry);
+    }
+
+    private void visitGETVALUE_Object0(GETVALUE_Object<?> inst) throws SymbolicInstructionException {
         try {
             Value<?, ?> peek = stack.peekOperand();
             if (inst.val != null && (peek instanceof StringValue || peek instanceof BoxedValue<?>)) {
@@ -1478,32 +1651,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
 
                 // remove the placeholder value
                 stack.popOperand();
-                // try to get object
-                tmp = stack.getFromHeap(inst.address);
-                if ((tmp instanceof PatternValue pv && !pv.shadows(inst.val))
-                        || (tmp instanceof MatcherValue mv && !mv.shadows(inst.val))) {
-                    // A different object with the same identity hash: the regex shadows hold
-                    // exact concrete state, never reuse one for another object.
-                    tmp = null;
-                }
                 // check if the object was created earlier and then reuse it
+                tmp = recoverFromHeap(inst, isSymbolic);
                 if (tmp != null) {
-                    if (isSymbolic) {
-                        tmp.MAKE_SYMBOLIC();
-                    }
-                    Logger shadowStateLogger = ThreadHandler.getShadowStateLogger(currentThread().getId());
-                    shadowStateLogger.info("Recovered object from heap: {}", tmp);
-                    if (tmp instanceof StringBuilderValue sbv && inst.val != null) {
-                        String chars = inst.val.toString();
-                        if (sbv.isUnknown() || sbv.getStringValue() == null) {
-                            // A change SWAT does not model left its chars unknown: take the concrete ones.
-                            sbv.resync(chars);
-                        } else {
-                            SWATAssert.check(sbv.getStringValue().concrete.equals(chars),
-                                    "Concrete value of the StringBuilder does not match the value in the stack: {} | {}",
-                                    sbv.getStringValue().concrete, chars);
-                        }
-                    }
                     stack.pushOperand(tmp);
                 } else if (inst.address == 0) {
                     SWATAssert.enforce(!isSymbolic, "Symbolic NULL object is not supported");
@@ -1514,7 +1664,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                         tmp.MAKE_SYMBOLIC();
                     }
                     stack.pushOperand(tmp);
-                    stack.putToHeap(inst.address, tmp); // save the object for future use
+                    stack.putToHeap(inst.address, tmp, inst.val); // save the object for future use
                     if (placeHolder.origin == PlaceHolder.ValueOrigin.GETFIELD) {
                         ObjectValue<?, ?> ref = placeHolder.referenceValue;
                         GETFIELD gfInst = (GETFIELD) placeHolder.inst;
@@ -1548,16 +1698,16 @@ public class SymbolicInstructionVisitor implements IVisitor {
                             stack.popOperand();
                             StringValue val = ValueFactory.createStringValue(s, inst.address);
                             stack.pushOperand(val);
-                            stack.putToHeap(inst.address, val);
+                            stack.putToHeap(inst.address, val, s);
                         } else if (peek.formula == null) {
                             // TODO This needs to be cleaned up!
                             stack.popOperand();
                             StringValue val = ValueFactory.createStringValue(s, inst.address);
                             stack.pushOperand(val);
-                            stack.putToHeap(inst.address, val);
+                            stack.putToHeap(inst.address, val, s);
                         } else {
                             (peek.asObjectValue()).setAddress(inst.address);
-                            stack.putToHeap(inst.address, peek);
+                            stack.putToHeap(inst.address, peek, inst.val);
                         }
 
                     } else {
@@ -1565,18 +1715,18 @@ public class SymbolicInstructionVisitor implements IVisitor {
                             mv.bind(inst.val);
                         }
                         (peek.asObjectValue()).setAddress(inst.address);
-                        stack.putToHeap(inst.address, peek);
+                        stack.putToHeap(inst.address, peek, inst.val);
                     }
                 } else {
                     // Need to obtain the Object address
                     (peek.asObjectValue()).setAddress(inst.address);
-                    stack.putToHeap(inst.address, peek);
+                    stack.putToHeap(inst.address, peek, inst.val);
                 }
             } else if ((peek.asObjectValue()).getAddress() == ADDRESS_NULL) {
-                SWATAssert.check(inst.val == null,
-                        "Object value is NULL, but the instruction has a non-null value: " + inst.val);
-                //logger.warn("Object value is NULL, but the instruction has a non-null value: {}", inst.val);
-                // Todo: This was tolerated for auto-generated values from databases but should be handled by catching autogenerated ids
+                if (inst.val != null) {
+                    // The shadow missed a write of this reference (see resyncReference)
+                    resyncReference(inst, peek, isSymbolic, "null shadow of a non-null reference");
+                }
             } else {
                 if (inst.val == null) {
                     logger.warn("Tolerating this case for INVOKEDYNAMIC, but could be error case");
@@ -1592,8 +1742,10 @@ public class SymbolicInstructionVisitor implements IVisitor {
                     // During delegation, object addresses can differ (e.g., PushbackReader vs IntReader)
                     // We need to replace the stack object with the actual delegated object
                     if (!inDelegation) {
-                        SWATAssert.check(peek.asObjectValue().getAddress() == inst.address,
-                                "[{}] Addresses must match: {} | {} !", inst, peek, inst);
+                        if (peek.asObjectValue().getAddress() != inst.address) {
+                            // The shadow missed a write of this reference (see resyncReference)
+                            resyncReference(inst, peek, isSymbolic, "shadow of another object");
+                        }
                     } else {
                         // In delegation context, fetch the actual delegated object and replace it on stack
                         if (peek.asObjectValue().getAddress() != inst.address) {
@@ -1606,7 +1758,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                             stack.popOperand();
 
                             // Fetch the delegated object from the heap (e.g., IntReader)
-                            Object heapObj = stack.getFromHeap(inst.address);
+                            Object heapObj = stack.getFromHeap(inst.address, inst.val);
                             if (heapObj instanceof Value<?, ?>) {
                                 Value<?, ?> delegatedObject = (Value<?, ?>) heapObj;
                                 // Push the delegated object onto the stack
@@ -1618,7 +1770,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
                                     Value<?, ?> delegatedObject = de.uzl.its.swat.symbolic.value.ValueFactory
                                             .createObjectValue(inst.val, inst.address);
                                     stack.pushOperand(delegatedObject);
-                                    stack.putToHeap(inst.address, delegatedObject);
+                                    stack.putToHeap(inst.address, delegatedObject, inst.val);
                                     logger.debug("Created new delegated object from instruction: {}", delegatedObject);
                                 } catch (Exception e) {
                                     logger.error("Failed to create delegated object from instruction value", e);
@@ -1899,6 +2051,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[IASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -2683,7 +2836,19 @@ public class SymbolicInstructionVisitor implements IVisitor {
             LoopStateMatcher.call(inst.owner, inst.name, false);
             stack.newStackFrame(inst.desc, inst.owner, inst.name, true, inst.iid);
 
-            if (stack.getNextInst() instanceof INVOKEMETHOD_END) {
+            if (stack.getNextInst() instanceof INVOKEMETHOD_END && isUninitializedWindowThis()) {
+                // The constructor of the window's superclass, uninstrumented, on this (see
+                // ShadowContext.newStackFrame): there is no shadow for a model to initialize. this
+                // gets its shadow from the concrete object at its first use; arguments with a
+                // symbolic value the constructor may keep are lost.
+                Value<?, ?>[] arguments = stack.fetchArgumentsFromLocals(Type.getArgumentTypes(inst.desc), true);
+                for (Value<?, ?> argument : arguments) {
+                    if (argument.isSymbolic() || InvocationHandler.hasSymbolicElement(argument)) {
+                        symbolicTraceHandler.recordSymbolicContextLoss();
+                        break;
+                    }
+                }
+            } else if (stack.getNextInst() instanceof INVOKEMETHOD_END) {
                 ObjectValue<?, ?> instance = stack.getInstance();
                 Value<?, ?>[] arguments = stack.fetchArgumentsFromLocals(Type.getArgumentTypes(inst.desc), true);
                 recordStringCallBranches(inst.iid, inst.name, inst.desc, instance, arguments, true);
@@ -2711,6 +2876,12 @@ public class SymbolicInstructionVisitor implements IVisitor {
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /** Whether the active frame's this is the placeholder of an uninitialized window's this. */
+    private boolean isUninitializedWindowThis() throws Exception {
+        Value<?, ?> self = stack.getLocal(0);
+        return self != null && self.getClass() == PlaceHolder.class;
     }
 
     /**
@@ -2802,12 +2973,17 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 stack.newStackFrame(inst.desc, inst.owner, inst.name, false, inst.iid);
                 Frame callee = stack.popFrame();
                 stack.popOperand(); // the null receiver
+                callee.markReflective();
                 stack.pushFrame(callee);
                 symbolicTraceHandler.recordInvocation(determineIid(inst.iid), inst.getClass().getCanonicalName());
                 return;
             }
+            boolean reflective = previousWasUnpack;
             previousWasUnpack = false;
             stack.newStackFrame(inst.desc, inst.owner, inst.name, true, inst.iid);
+            if (reflective) {
+                stack.getActiveFrame().markReflective();
+            }
 
             if (stack.getNextInst() instanceof INVOKEMETHOD_END) {
                 ObjectValue<?, ?> instance = stack.getInstance();
@@ -3150,6 +3326,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[LASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -3218,14 +3395,14 @@ public class SymbolicInstructionVisitor implements IVisitor {
      */
     public void visitLDC_Object(LDC_Object inst) throws SymbolicInstructionException {
         try {
-            Value<?, ?> tmp = stack.getFromHeap(inst.c);
+            Value<?, ?> tmp = stack.getFromHeap(inst.c, inst.obj);
             if (tmp != null) {
                 stack.pushOperand(tmp);
             } else if (inst.c == 0) {
                 stack.pushOperand(ValueFactory.createNULLValue());
             } else {
                 stack.pushOperand(tmp = ValueFactory.createObjectValue(null, inst.c));
-                stack.putToHeap(inst.c, tmp);
+                stack.putToHeap(inst.c, tmp, inst.obj);
             }
             checkAndSetException(inst);
         } catch (Throwable t) {
@@ -3558,6 +3735,17 @@ public class SymbolicInstructionVisitor implements IVisitor {
     public void visitUNPACK_INVOKE_PARAMETER(UNPACK_INVOKE_PARAMETER inst) throws SymbolicInstructionException {
         try {
             Value<?, ?> top = stack.popOperand();
+            if (stack.getNextInst() instanceof INVOKEVIRTUAL) {
+                // Method.invoke(method, receiver, args): the call that follows takes the receiver
+                // and the arguments, and its return value stands for Method.invoke's. The
+                // Method's shadow below the receiver is dropped here; it was left on the operand
+                // stack before, one value too many (e.g. the receiver of the StringBuilder.append
+                // of "x" + m.invoke(...)). (The Constructor.newInstance path pops its
+                // Constructor already.)
+                Value<?, ?> receiver = stack.popOperand();
+                stack.popOperand();
+                stack.pushOperand(receiver);
+            }
             if (top instanceof ObjectArrayValue param) {
                 SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
                 // Method.invoke passes primitives boxed; the invoke that follows takes them unboxed.
@@ -3575,13 +3763,117 @@ public class SymbolicInstructionVisitor implements IVisitor {
                         stack.pushOperand(v);
                     }
                 }
-                previousWasUnpack = true;
+                previousWasUnpack = stack.getNextInst() instanceof INVOKEVIRTUAL;
             } else {
-                throw new SymbolicInstructionException(inst, "Unpacking of ObjectArray requires an Array of Objects.");
+                unpackUntrackedArguments(inst, top);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /**
+     * The argument array of Method.invoke or Constructor.newInstance is not tracked as an array:
+     * made by the JDK or by code SWAT does not track (a plain ObjectValue or a placeholder), or
+     * null. The arguments are taken from the concrete array: an object's shadow from the heap,
+     * else a fresh one; a primitive from its box's shadow, else its concrete value. What the
+     * array's shadow held is lost, so a call with parameters records context loss. Missing or
+     * mistyped arguments get zero or null: the JVM throws IllegalArgumentException before the
+     * callee runs, as for a tracked array.
+     */
+    private void unpackUntrackedArguments(UNPACK_INVOKE_PARAMETER inst, Value<?, ?> top) throws Exception {
+        Instruction next = stack.getNextInst();
+        String owner;
+        String name;
+        String desc;
+        if (next instanceof INVOKEVIRTUAL call) {
+            owner = call.owner;
+            name = call.name;
+            desc = call.desc;
+        } else if (next instanceof INVOKESPECIAL call) {
+            owner = call.owner;
+            name = call.name;
+            desc = call.desc;
+        } else {
+            throw new SymbolicInstructionException(inst,
+                    "Unpacking an untracked argument array " + top + " before " + next);
+        }
+        Type[] paramTypes = Type.getArgumentTypes(desc);
+        Object[] args = inst.args;
+        for (int i = 0; i < paramTypes.length; i++) {
+            Object arg = args != null && i < args.length ? args[i] : null;
+            Value<?, ?> v = argumentValue(paramTypes[i], arg);
+            if (paramTypes[i].getSize() == 2) {
+                stack.pushWideOperand(v);
+            } else {
+                stack.pushOperand(v);
+            }
+        }
+        previousWasUnpack = next instanceof INVOKEVIRTUAL;
+        if (paramTypes.length > 0) {
+            logger.warn("[UNPACK_INVOKE_PARAMETER] Arguments of {}.{}{} from an untracked array {}: taken from the JVM, causes context loss",
+                    owner, name, desc, top);
+            symbolicTraceHandler.recordSymbolicContextLoss();
+            long threadId = currentThread().getId();
+            InvocationEntry entry = new InvocationEntry(owner, name, desc, true, -1, true);
+            ThreadHandler.recordMissingInvocation(threadId, entry);
+            ThreadHandler.recordContextLossInvocation(threadId, entry);
+        }
+    }
+
+    /** The shadow of a concrete reflective argument for a parameter of the given type. */
+    private Value<?, ?> argumentValue(Type type, Object arg) throws Exception {
+        if (type.getSort() > Type.DOUBLE) {
+            if (arg == null) {
+                return ValueFactory.createNULLValue();
+            }
+            int address = System.identityHashCode(arg);
+            Value<?, ?> shadow = shadowOf(arg, address);
+            if (shadow == null) {
+                shadow = ValueFactory.createObjectValue(arg, address);
+                stack.putToHeap(address, shadow, arg);
+            }
+            return shadow;
+        }
+        if (arg != null && shadowOf(arg, System.identityHashCode(arg)) instanceof BoxedValue<?> boxed
+                && boxed.getVal() != null && matchesSort(boxed.getVal(), type)) {
+            return boxed.getVal();
+        }
+        Number n = arg instanceof Number num ? num
+                : arg instanceof Character c ? (int) c.charValue() : 0;
+        return switch (type.getSort()) {
+            case Type.BOOLEAN -> ValueFactory.createNumericalValue(ValueType.booleanValue, Boolean.TRUE.equals(arg));
+            case Type.CHAR -> ValueFactory.createNumericalValue(ValueType.charValue, (char) n.intValue());
+            case Type.BYTE -> ValueFactory.createNumericalValue(ValueType.byteValue, n.byteValue());
+            case Type.SHORT -> ValueFactory.createNumericalValue(ValueType.shortValue, n.shortValue());
+            case Type.INT -> ValueFactory.createNumericalValue(ValueType.intValue, n.intValue());
+            case Type.LONG -> ValueFactory.createNumericalValue(ValueType.longValue, n.longValue());
+            case Type.FLOAT -> ValueFactory.createNumericalValue(ValueType.floatValue, n.floatValue());
+            default -> ValueFactory.createNumericalValue(ValueType.doubleValue, n.doubleValue());
+        };
+    }
+
+    private static boolean matchesSort(Value<?, ?> v, Type type) {
+        return switch (type.getSort()) {
+            case Type.BOOLEAN -> v instanceof BooleanValue;
+            case Type.CHAR -> v instanceof CharValue;
+            case Type.BYTE -> v instanceof ByteValue;
+            case Type.SHORT -> v instanceof ShortValue;
+            case Type.INT -> v instanceof IntValue;
+            case Type.LONG -> v instanceof LongValue;
+            case Type.FLOAT -> v instanceof FloatValue;
+            default -> v instanceof DoubleValue;
+        };
+    }
+
+    /** The heap's shadow of a concrete object, or null. */
+    private Value<?, ?> shadowOf(Object concrete, int address) {
+        Value<?, ?> v = stack.getFromHeap(address, concrete);
+        if ((v instanceof PatternValue pv && !pv.shadows(concrete))
+                || (v instanceof MatcherValue mv && !mv.shadows(concrete))) {
+            return null;
+        }
+        return v;
     }
 
     public void visitSET_FIELD_REFLECTION(SET_FIELD_REFLECTION inst) throws SymbolicInstructionException {
@@ -3897,6 +4189,7 @@ public class SymbolicInstructionVisitor implements IVisitor {
             } else {
                 recordUntrackedBoundsCheck(inst, idx, ref);
                 logger.warn("[SASTORE]: Unknown array type");
+                recordUntrackedStore(ref, val, inst);
             }
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
@@ -3942,11 +4235,12 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 return;
             }
             Frame callee = stack.popFrame();
-            if (isLibraryFrame(callee)) {
+            if (isLibraryFrame(callee) || callee.isUntracked()) {
                 // The exception comes out of library code that ran application code first (a
                 // callback): the graph has the call as a plain library call, so it cannot say
                 // where this goes. (One thrown before any application code ran is recorded at the
-                // call, see recordThrowingCall.)
+                // call, see recordThrowingCall.) Likewise out of an untracked method, whose
+                // branches the trace does not have.
                 recordUnmodelledException(inst.iid);
             }
             stack.pushOperand(
@@ -3966,7 +4260,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
     public void visitINVOKEMETHOD_END(INVOKEMETHOD_END inst) throws SymbolicInstructionException {
         try {
             Frame old = stack.popFrame();
-            if (old.nReturnWords == 2) {
+            if (old.isReflective()) {
+                stack.pushOperand(reflectiveResult(old));
+            } else if (old.nReturnWords == 2) {
                 stack.pushWideOperand(old.getRet());
             } else if (old.nReturnWords == 1) {
                 stack.pushOperand(old.getRet());
@@ -3974,6 +4270,36 @@ public class SymbolicInstructionVisitor implements IVisitor {
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /**
+     * What Method.invoke returns for a call whose frame ended: null for a void method, a box
+     * (address unknown, bound by the GETVALUE_Object that follows) for a primitive.
+     */
+    private Value<?, ?> reflectiveResult(Frame callee) throws Exception {
+        if (callee.nReturnWords == 0) {
+            return ValueFactory.createNULLValue();
+        }
+        Value<?, ?> ret = callee.getRet();
+        SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
+        if (ret instanceof IntValue v) {
+            return new IntegerObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof LongValue v) {
+            return new LongObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof BooleanValue v) {
+            return new BooleanObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof CharValue v) {
+            return new CharacterObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof ByteValue v) {
+            return new ByteObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof ShortValue v) {
+            return new ShortObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof FloatValue v) {
+            return new FloatObjectValue(context, v, ADDRESS_UNKNOWN);
+        } else if (ret instanceof DoubleValue v) {
+            return new DoubleObjectValue(context, v, ADDRESS_UNKNOWN);
+        }
+        return ret;
     }
 
     /**
@@ -4077,14 +4403,54 @@ public class SymbolicInstructionVisitor implements IVisitor {
                 symbolicTraceHandler.checkAndSetBranch(result, constraint, determineIid(inst.iid), "#" + i);
                 dims[dims.length - i - 1] = i1;
             }
+            for (IntValue dim : dims) {
+                if (dim.concrete < 0) {
+                    // NegativeArraySizeException before anything is allocated (JVMS), as for NEWARRAY
+                    enforceException();
+                    return;
+                }
+            }
 
-            SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
-            ArrayArrayValue<?> arr = ArrayArrayValue.arrayMagic(context, inst.desc, dims);
+            int levels = 0;
+            while (levels < inst.desc.length() && inst.desc.charAt(levels) == '[') {
+                levels++;
+            }
+            String leaf = inst.desc.substring(levels);
+            Value<?, ?> arr;
+            if (dims.length == levels && (!leaf.startsWith("L") || leaf.equals("Ljava/lang/String;"))) {
+                SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
+                arr = ArrayArrayValue.arrayMagic(context, inst.desc, dims);
+            } else {
+                // Fewer dimensions than the type (new float[2][3][]) or object leaves other than
+                // String (new Object[2][3]), which ArrayArrayValue cannot hold: nested arrays of
+                // references, as ANEWARRAY makes them for each level, with null leaves.
+                arr = nestedObjectArray(inst.desc, dims, 0);
+            }
             stack.pushOperand(arr);
             checkAndSetException(inst);
         } catch (Throwable t) {
             throw new SymbolicInstructionException(inst, t);
         }
+    }
+
+    /**
+     * The array of type {@code desc} with the dimensions from {@code level} on, as nested
+     * ObjectArrayValues: each level's elements are the next level's arrays, the last allocated
+     * level's are null.
+     */
+    private ObjectArrayValue nestedObjectArray(String desc, IntValue[] dims, int level) throws Exception {
+        String elementDesc = desc.substring(1);
+        // Named as ANEWARRAY names its type: an internal name, or an array descriptor
+        String elementType = elementDesc.startsWith("L")
+                ? elementDesc.substring(1, elementDesc.length() - 1) : elementDesc;
+        ObjectArrayValue arr = ValueFactory.createObjectArrayValue(elementType, dims[level]);
+        SolverContext context = ThreadHandler.getSolverContext(currentThread().getId());
+        for (int i = 0; i < dims[level].concrete; i++) {
+            Value<?, ?> element = level + 1 < dims.length
+                    ? nestedObjectArray(elementDesc, dims, level + 1) : ValueFactory.createNULLValue();
+            arr.storeElement(new IntValue(context, i), element);
+        }
+        return arr;
     }
 
     /**
@@ -4171,6 +4537,9 @@ public class SymbolicInstructionVisitor implements IVisitor {
     }
 
     private void visitGETVALUE_primitive(GETVALUE_primitive inst, ValueType type) throws SymbolicInstructionException {
+        lastReadInst = null;
+        lastReadRef = null;
+        lastReadValue = null;
         try {
             boolean cat2 = type == ValueType.longValue || type == ValueType.doubleValue;
             Value<?, ?> peek = cat2 ? stack.peekWideOperand() : stack.peekOperand();

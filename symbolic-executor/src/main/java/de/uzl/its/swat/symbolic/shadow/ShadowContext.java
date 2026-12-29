@@ -11,6 +11,7 @@ import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
 import de.uzl.its.swat.metadata.ClassDepot;
 import de.uzl.its.swat.metadata.ClassDepotRuntime;
 import de.uzl.its.swat.symbolic.instruction.Instruction;
+import de.uzl.its.swat.symbolic.value.PlaceHolder;
 import de.uzl.its.swat.symbolic.value.Value;
 import java.util.*;
 
@@ -47,8 +48,15 @@ public class ShadowContext {
         // lambdaFrameStore = new HashMap<>();
     }
 
-    public void putToHeap(int hashCode, Value<?, ?> value) {
-        heap.put(hashCode, value);
+    /**
+     * Stores the shadow of an object (see {@link JVMHeap}).
+     *
+     * @param hashCode the object's identity hash code
+     * @param value its shadow
+     * @param concrete the object, or null if the caller does not have it
+     */
+    public void putToHeap(int hashCode, Value<?, ?> value, Object concrete) {
+        heap.put(hashCode, value, concrete);
     }
 
     /** All values of the shadow heap. */
@@ -56,8 +64,14 @@ public class ShadowContext {
         return heap.values();
     }
 
-    public Value<?, ?> getFromHeap(int hashCode) {
-        return heap.get(hashCode);
+    /**
+     * The shadow of an object, only if stored for that very object (see {@link JVMHeap}).
+     *
+     * @param hashCode the object's identity hash code
+     * @param concrete the object, or null if the caller does not have it
+     */
+    public Value<?, ?> getFromHeap(int hashCode, Object concrete) {
+        return heap.get(hashCode, concrete);
     }
 
     /**
@@ -452,7 +466,13 @@ public class ShadowContext {
 
         Type[] types = Type.getArgumentTypes(desc);
         Value<?, ?>[] arguments = fetchArguments(types);
-        Value<?, ?> instance = isInstance ? popOperand().asObjectValue() : null;
+        Value<?, ?> receiver = isInstance ? popOperand() : null;
+        // The receiver of a constructor call on this in a constructor that is the window itself
+        // (PARAMETER mode): the window's frame has no shadow of this, which stays a placeholder
+        // until it is initialized (ALOAD 0 reads no concrete value before; see
+        // SymbolicInstructionVisitor.visitINVOKESPECIAL). Any other receiver is an object.
+        Value<?, ?> instance = receiver == null
+                || (receiver.getClass() == PlaceHolder.class && name.equals("<init>")) ? receiver : receiver.asObjectValue();
 
         pushFrame(newFrame);
         activeFrame = newFrame;

@@ -119,6 +119,9 @@ class LoopSummaryAgentSpec extends Specification {
         int start = out.indexOf("\n{\n")
         int end = out.indexOf("\n}\n", start)
         assert start >= 0 && end > start: "no trace JSON in output:\n${out}"
-        return new ObjectMapper().readValue(out.substring(start + 1, end + 2), Map)
+        Map trace = new ObjectMapper().readValue(out.substring(start + 1, end + 2), Map)
+        // With exitOnError=false an internal error stops tracking quietly: it must not hide here
+        assert !trace.internalError: "SWAT stopped tracking: ${trace.abortReason}\n${out}"
+        return trace
     }
 }

@@ -1,0 +1,15 @@
+format_version: '2.0'
+input_files:
+  - ../common/
+  - own-assert_false/
+properties:
+  - property_file: ../properties/valid-assert.prp
+    expected_verdict: false
+  # The program's own assert is no injection: with the pre-analysis its branch is pruned (SAFE),
+  # without it the run that fails the assert rules out SAFE (UNKNOWN)
+  - property_file: ../properties/no-injection.prp
+    expected_verdict: true
+options:
+  language: Java
+  # The label assumes sink checks with this list (the harness passes --sinks)
+  swat-sinks: default

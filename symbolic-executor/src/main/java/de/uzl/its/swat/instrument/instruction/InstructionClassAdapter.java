@@ -28,13 +28,24 @@ public class InstructionClassAdapter extends ClassVisitor {
     /** The class's @Irrelevant fact (user facts), or null; class annotations come before the methods. */
     private String classFact = null;
     /**
+     * The methods (name + descriptor) to leave uninstrumented but for an entry probe: too large once
+     * instrumented (see InstructionTransformer and UntrackedMethodAdapter).
+     */
+    private final java.util.Set<String> untracked;
+
+    /**
      * Constructor that calls the super from the default ClassVisitor
      *
      * @param cv Parent ClassVisitor
      */
     public InstructionClassAdapter(ClassVisitor cv, String cname) {
+        this(cv, cname, java.util.Set.of());
+    }
+
+    public InstructionClassAdapter(ClassVisitor cv, String cname, java.util.Set<String> untracked) {
         super(Opcodes.ASM9, cv);
         this.cname = cname;
+        this.untracked = untracked;
     }
 
     @Override
@@ -89,6 +100,11 @@ public class InstructionClassAdapter extends ClassVisitor {
         if(Util.ignoreMethod(name)) {
             // Avoid Jacoco
             return mv;
+        }
+
+        if (mv != null && untracked.contains(name + desc)) {
+            return new UntrackedMethodAdapter(
+                    new JSRInlinerAdapter(mv, access, name, desc, signature, exceptions), cname, name, desc);
         }
 
         if (mv != null) {

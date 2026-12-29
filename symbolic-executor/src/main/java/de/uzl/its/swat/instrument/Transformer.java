@@ -3,7 +3,7 @@ package de.uzl.its.swat.instrument;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import de.uzl.its.swat.common.ErrorHandler;
-import de.uzl.its.swat.common.StackOverflowGuard;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.PrintBox;
 import de.uzl.its.swat.common.Profile;
 import de.uzl.its.swat.common.Util;
@@ -46,6 +46,10 @@ public abstract class Transformer implements ClassFileTransformer {
                     RewriteTransformer.PREPARED.get(), RewriteTransformer.REWRITTEN.get());
             GlobalLogger.getSymbolicExecutionLogger().info("[LOOP FACTS] {}",
                     de.uzl.its.swat.instrument.loopfacts.LoopFactsSource.stats());
+            if (!Transformer.untrackedMethods.isEmpty()) {
+                GlobalLogger.getSymbolicExecutionLogger().warn("[UNTRACKED] Methods left uninstrumented (too large;"
+                        + " '*' = the whole class): {}", Transformer.untrackedMethods);
+            }
             LoggerContext lc = (LoggerContext) LoggerFactory.getILoggerFactory();
             // this will flush and close all appenders (including your buffered FileAppender)
             lc.stop();
@@ -55,6 +59,13 @@ public abstract class Transformer implements ClassFileTransformer {
     @Getter
     private static final HashMap<String, ArrayList<InternalTransformerType>> instrumentedClasses =
             new HashMap<>();
+
+    /** Methods left uninstrumented because they are too large once instrumented (class.name+desc). */
+    private static final List<String> untrackedMethods = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    public static void addUntrackedMethod(String cname, String method) {
+        untrackedMethods.add(Util.formatClassName(cname) + "." + method);
+    }
 
     private static Instrumentation instrumentation;
     private static final Config config = Config.instance();
@@ -128,6 +139,24 @@ public abstract class Transformer implements ClassFileTransformer {
         return false;
     }
 
+    /**
+     * The loaded classes with the given binary name, one per defining class loader; empty outside
+     * the agent. For classes a library defines in its own class loader, which Class.forName through
+     * the context class loader cannot find (Util.loadClassForName).
+     */
+    public static List<Class<?>> findLoadedClasses(String binaryName) {
+        List<Class<?>> found = new ArrayList<>();
+        if (instrumentation == null) {
+            return found;
+        }
+        for (Class<?> clazz : instrumentation.getAllLoadedClasses()) {
+            if (binaryName.equals(clazz.getName()) && !found.contains(clazz)) {
+                found.add(clazz);
+            }
+        }
+        return found;
+    }
+
     public static void logMissedClasses(){
         // Retransform already loaded classes
         for (Class<?> loadedClass : instrumentation.getAllLoadedClasses()) {
@@ -145,7 +174,7 @@ public abstract class Transformer implements ClassFileTransformer {
         try {
             // Initialised here, not on first use: that can be on an exhausted stack, where a
             // failing static initialiser would break the class for the rest of the run
-            StackOverflowGuard.init();
+            TrackingGuard.init();
             new ErrorHandler();
             Profile.mark("premain.handlers");
             ThreadHandler.addThreadContext(-1, "SymbolicThread", -1); // Main thread used during initialization and instrumentation

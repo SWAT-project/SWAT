@@ -3,14 +3,16 @@ package de.uzl.its.swat.symbolic.processor;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import de.uzl.its.swat.common.ErrorHandler;
-import de.uzl.its.swat.common.StackOverflowGuard;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.Util;
 import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.common.logging.GlobalLogger;
 import de.uzl.its.swat.common.logging.records.InvocationEntry;
+import de.uzl.its.swat.common.exceptions.SWATException;
 import de.uzl.its.swat.config.Config;
 import de.uzl.its.swat.coverage.CoverageType;
 import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
+import de.uzl.its.swat.instrument.instruction.UntrackedMethodAdapter;
 import de.uzl.its.swat.metadata.ClassDepot;
 import de.uzl.its.swat.metadata.ClassDepotRuntime;
 import de.uzl.its.swat.symbolic.SymbolicInstructionVisitor;
@@ -31,6 +33,8 @@ import java.util.stream.Stream;
 public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
 
     Config config = Config.instance();
+    /** See Config.debugFailInMethod. */
+    private final String failInMethod = config.getDebugFailInMethod();
     ClassDepotRuntime classDepot = ClassDepot.getRuntimeInstance();
 
     /** Constructs a new SymbolicInstructionProcessor. */
@@ -51,7 +55,10 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
     private final Set<Long> unwrappedInitInvokeIds = new HashSet<>();
     /** Set by the probe the instrumentation places before such a constructor call. */
     private boolean nextInvokeIsUnwrappedInit = false;
-    /** The value of that probe (see InstructionMethodAdapter.visitMethodInsn). */
+    /**
+     * The value of that probe (see InstructionMethodAdapter.visitMethodInsn). 422 is the entry
+     * probe of an untracked method (UntrackedMethodAdapter.UNTRACKED_METHOD_PROBE).
+     */
     private static final int UNWRAPPED_INIT_PROBE = 420;
 
     /**
@@ -62,6 +69,64 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
      */
     public boolean isInDelegation() {
         return isInDelegation;
+    }
+
+    /**
+     * The entry probe of an untracked method records its context loss right away, when the probe
+     * runs: the processor handles an instruction only once the next one arrives, and in an
+     * untracked entry method (an SV-COMP main, a PARAMETER window) none may follow before the
+     * trace is sent ({@code terminate} is not instrumented). The rest (marking the frame, unknown
+     * space, the UNTRACKED_CODE marker) waits for the processor (enterUntrackedMethod).
+     */
+    @Override
+    public void SPECIAL(long iid, int i) {
+        if (i == UntrackedMethodAdapter.UNTRACKED_METHOD_PROBE
+                && !(TrackingGuard.trackingLost | TrackingGuard.targetOverflowed | TrackingGuard.internalError)) {
+            recordUntrackedMethodContextLoss(Thread.currentThread().getId(), iid);
+        }
+        super.SPECIAL(iid, i);
+    }
+
+    /**
+     * Records the context loss of an untracked method (see UntrackedMethodAdapter): the trace's
+     * flag, and the method as a missing, context-loss invocation (TestcaseStats names it).
+     */
+    /**
+     * Reports a callback into application code (see SymbolicTraceHandler.recordCallback): the
+     * method, and the call site of the library frame it runs in. Once per frame and method (the
+     * class depot gives the same identifier object each time, so the check is cheap).
+     */
+    private static void recordCallback(long threadId, Frame libraryFrame, String className, String methodIdentifier)
+            throws de.uzl.its.swat.common.exceptions.NoThreadContextException {
+        if (libraryFrame.getCallbackMethod() == methodIdentifier) {
+            return;
+        }
+        libraryFrame.setCallbackMethod(methodIdentifier);
+        String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
+        String method = Util.formatClassName(className) + "." + parts[parts.length - 2] + parts[parts.length - 1];
+        String key = libraryFrame.getCallSite() < 0 ? null
+                : de.uzl.its.swat.instrument.BranchKeys.keyOf(libraryFrame.getCallSite());
+        ThreadHandler.getSymbolicTraceHandler(threadId).recordCallback(method, key);
+    }
+
+    private void recordUntrackedMethodContextLoss(long threadId, long iid) {
+        try {
+            int cid = (int) GlobalStateForInstrumentation.extractCid(iid);
+            int mid = (int) GlobalStateForInstrumentation.extractMid(iid);
+            String owner = classDepot.getClassName(cid);
+            String methodIdentifier = classDepot.getMethodIdentifier(cid, mid);
+            GlobalLogger.getSymbolicExecutionLogger().warn(
+                    "Untracked method {} ({}) entered: recording symbolic context loss", methodIdentifier, owner);
+            ThreadHandler.getSymbolicTraceHandler(threadId).recordSymbolicContextLoss();
+            String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
+            InvocationEntry entry = new InvocationEntry(parts.length == 3 ? parts[0] : owner,
+                    parts.length == 3 ? parts[1] : methodIdentifier, parts.length == 3 ? parts[2] : "",
+                    true, -1, true);
+            ThreadHandler.recordMissingInvocation(threadId, entry);
+            ThreadHandler.recordContextLossInvocation(threadId, entry);
+        } catch (Throwable t) {
+            new ErrorHandler().handleRuntimeError("Error recording the context loss of an untracked method", t);
+        }
     }
 
     private boolean isSpecialInstruction(
@@ -187,8 +252,9 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
      */
     @Override
     public void processInstruction(Instruction nextInstruction) {
-        // After a stack overflow the shadow state is no longer reliable: stop tracking
-        if (StackOverflowGuard.trackingLost | StackOverflowGuard.targetOverflowed) {
+        // After a stack overflow or an internal error the shadow state is no longer reliable.
+        // Field reads, no call (TrackingGuard.isStopped): the stack may be exhausted.
+        if (TrackingGuard.trackingLost | TrackingGuard.targetOverflowed | TrackingGuard.internalError) {
             return;
         }
         try {
@@ -286,7 +352,10 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                 }
 
                 if ((actualClassNameIsExpectedClassName && actualMethodNameIsExpectedMethodName) || isInitialFrame) {
-                    if (isInUnknownSpace) {
+                    // An untracked frame is left only at its own end (handleInvokeStack): frames
+                    // match by class and bare method name, so an overload or a recursive call
+                    // from the untracked method would otherwise run as if it were the frame.
+                    if (isInUnknownSpace && !visitor.getStack().getActiveFrame().isUntracked()) {
                         logger.info("Leaving unknown space.");
                         isInUnknownSpace = false;
                     }
@@ -303,6 +372,7 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                     // application itself through that type, e.g. Runnable.run(): the graph has it.)
                     visitor.getStack().markActiveFrameCallback();
                     de.uzl.its.swat.facts.UserFacts.calledBack(Util.formatClassName(actualClassNameFull), actualMethodIdentifier);
+                    recordCallback(id, visitor.getStack().getActiveFrame(), actualClassNameFull, actualMethodIdentifier);
                 }
 
                 // Track when we enter delegation context
@@ -333,9 +403,16 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                         visitor.getStack().getActiveFrame().printStack();
                         logger.info(Util.DIVIDER);
                         logger.info("Instruction: {}", currentInstruction);
+                        if (failInMethod != null && failInMethod.equals(actualMethodName)) {
+                            throw new SWATException("Injected failure (debug.failInMethod) in " + actualMethodIdentifier);
+                        }
                         currentInstruction.accept(visitor);
+                        if (currentInstruction instanceof SPECIAL special
+                                && special.i == UntrackedMethodAdapter.UNTRACKED_METHOD_PROBE) {
+                            enterUntrackedMethod(id, visitor, special, actualMethodIdentifier, logger);
+                        }
                     } catch (Exception e) {
-                        new ErrorHandler().handleException("Error visiting Instruction " + currentInstruction, e);
+                        new ErrorHandler().handleRuntimeError("Error visiting Instruction " + currentInstruction, e);
                     }
                 } else {
                     String unknownSpaceState = !isInUnknownSpace ? "Entering" : "In";
@@ -345,6 +422,12 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
                         // it branches on or writes is lost to the symbolic state.
                         recordUnknownSpaceContextLoss(id, expectedCnameFull, expectedMethodName,
                                 actualMethodIdentifier, logger);
+                        if (!Util.shouldInstrument(expectedCnameFull) && Util.shouldInstrument(actualClassNameFull)) {
+                            // A callback the instructions of which are skipped: the context loss
+                            // rules out SAFE already, reported for the explorer's check all the same
+                            recordCallback(id, visitor.getStack().getActiveFrame(), actualClassNameFull,
+                                    actualMethodIdentifier);
+                        }
                     }
                     isInUnknownSpace = true;
                     logger.info(Util.DIVIDER);
@@ -370,17 +453,17 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
         } catch (StackOverflowError e) {
             // Only field writes here: the stack is still exhausted. The error is swallowed, so the
             // target continues as it would without SWAT; the trace is marked as context loss.
-            StackOverflowGuard.trackingLost = true;
+            TrackingGuard.trackingLost = true;
         } catch (Throwable t) {
-            if (StackOverflowGuard.findStackOverflow(t) != null) {
-                StackOverflowGuard.trackingLost = true;
+            if (TrackingGuard.findStackOverflow(t) != null) {
+                TrackingGuard.trackingLost = true;
             } else {
-                new ErrorHandler().handleException("Error visiting Instruction!", t);
+                new ErrorHandler().handleRuntimeError("Error visiting Instruction!", t);
             }
         } finally {
             isActive = false;
         }
-        if (!(StackOverflowGuard.trackingLost | StackOverflowGuard.targetOverflowed)) {
+        if (!(TrackingGuard.trackingLost | TrackingGuard.targetOverflowed | TrackingGuard.internalError)) {
             ThreadHandler.checkThreadContextAbortTimer(Thread.currentThread().getId());
         }
     }
@@ -520,6 +603,33 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
         return false;
     }
 
+    /**
+     * The entry probe of a method left uninstrumented (too large once instrumented, see
+     * UntrackedMethodAdapter) ran in the active frame: whatever the method reads, writes or
+     * branches on is unknown to the shadow state, so this is a symbolic context loss. The frame is
+     * marked untracked and everything is skipped (unknown space) until its own end, its
+     * INVOKEMETHOD_END, INVOKEMETHOD_EXCEPTION or INVOKECLINIT_END (handleInvokeStack). The active
+     * frame is normally the method's own (pushed by the call, or by CLINIT); if not (the method
+     * was entered from library code, a lambda or the initial frame), the frame it runs in is
+     * marked, which skips at least as much. Outside a static initializer the trace gets the
+     * UNTRACKED_CODE marker, where the explorer's walk is lost (a static initializer is masked
+     * in the walk anyway).
+     */
+    private void enterUntrackedMethod(long threadId, SymbolicInstructionVisitor visitor, SPECIAL probe,
+            String methodIdentifier, Logger logger) throws Exception {
+        Frame frame = visitor.getStack().getActiveFrame();
+        logger.warn("Untracked method {} runs in frame {}:{}: recording symbolic context loss", methodIdentifier,
+                frame.getClassName(), frame.getMethodName());
+        frame.markUntracked();
+        isInUnknownSpace = true;
+        // The context loss itself was recorded when the probe ran (SPECIAL)
+        String[] parts = methodIdentifier.split(Util.METHOD_DIVIDER);
+        String name = parts.length == 3 ? parts[1] : methodIdentifier;
+        if (!name.equals("<clinit>")) {
+            visitor.recordUntrackedCode(probe.iid);
+        }
+    }
+
     private void recordUnknownSpaceContextLoss(long threadId, String expectedClassFull, String expectedMethodName,
             String actualMethodIdentifier, Logger logger) {
         try {
@@ -529,7 +639,7 @@ public class SymbolicInstructionProcessor extends AbstractInstructionProcessor {
             ThreadHandler.recordContextLossInvocation(threadId, new InvocationEntry(
                     expectedClassFull, expectedMethodName, "", true, -1, true));
         } catch (Throwable t) {
-            new ErrorHandler().handleException("Error recording context loss", t);
+            new ErrorHandler().handleRuntimeError("Error recording context loss", t);
         }
     }
 

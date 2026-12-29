@@ -1,0 +1,2 @@
+# OWASP-style: the canary anywhere in the argument of the task's Mock.run
+Mock.run(Ljava/lang/String;)V  canary  0

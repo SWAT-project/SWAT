@@ -38,9 +38,23 @@ public class TraceDTO {
     @SuppressWarnings("unused")
     private boolean approximateModel = false;
     // A StackOverflowError reached the target's code: the path depends on the JVM's stack size,
-    // so a violation of this execution is not a verdict (see StackOverflowGuard)
+    // so a violation of this execution is not a verdict (see TrackingGuard)
     @SuppressWarnings("unused")
     private boolean stackOverflow = false;
+    // SWAT failed while tracking (exitOnError=false) and stopped tracking: the trace ends there and
+    // is context loss as well (see TrackingGuard). abortReason says why tracking stopped (also
+    // after a stack overflow); diagnostics only.
+    @SuppressWarnings("unused")
+    private boolean internalError = false;
+    @SuppressWarnings("unused")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String abortReason = null;
+
+    public TraceDTO trackingStopped(boolean internalError, String abortReason) {
+        this.internalError = internalError;
+        this.abortReason = abortReason;
+        return this;
+    }
 
     // The hand-written facts this execution relied on (see de.uzl.its.swat.facts.UserFacts)
     @SuppressWarnings("unused")
@@ -49,6 +63,29 @@ public class TraceDTO {
 
     public TraceDTO userFacts(java.util.List<String> userFacts) {
         this.userFacts = userFacts;
+        return this;
+    }
+
+    // The callbacks from library code into application code: "<owner.name(desc)> <call site key or ->",
+    // "* *" if there were too many (SymbolicTraceHandler.recordCallback)
+    @SuppressWarnings("unused")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private java.util.List<String> callbacks = java.util.List.of();
+
+    public TraceDTO callbacks(java.util.List<String> callbacks) {
+        this.callbacks = callbacks;
+        return this;
+    }
+
+    // The parameters of a PARAMETER/SPRING_ENDPOINT window that stayed concrete because SWAT cannot
+    // lift them, as "#<position> <descriptor>" (Intrinsics.unliftedParameter). A diagnostic, not a
+    // loss: a verdict holds for the symbolic parameters, with these fixed.
+    @SuppressWarnings("unused")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private java.util.List<String> unliftedParameters = java.util.List.of();
+
+    public TraceDTO unliftedParameters(java.util.List<String> unliftedParameters) {
+        this.unliftedParameters = unliftedParameters;
         return this;
     }
 

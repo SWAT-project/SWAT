@@ -1,9 +1,8 @@
 package de.uzl.its.swat.instrument.instruction;
 
 import de.uzl.its.swat.common.ErrorHandler;
-import de.uzl.its.swat.common.StackOverflowGuard;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.exceptions.InstrumentationException;
-import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.config.Config;
 import de.uzl.its.swat.coverage.BranchCoverage;
 import de.uzl.its.swat.instrument.GlobalStateForInstrumentation;
@@ -1115,12 +1114,18 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
         mv.visitMethodInsn(
                 INVOKESTATIC, config.getInstrumentationDispatcher(), "SWAP", "(J)V", false);
 
+        // [args, constructor, descriptor, type] -> [args, constructor, descriptor, type, args]:
+        // the concrete args go to UNPACK_INVOKE_PARAMETER too
+        mv.visitInsn(DUP2_X2); // [descriptor, type, args, constructor, descriptor, type]
+        mv.visitInsn(POP2);    // [descriptor, type, args, constructor]
+        mv.visitInsn(DUP2_X2); // [args, constructor, descriptor, type, args, constructor]
+        mv.visitInsn(POP);     // [args, constructor, descriptor, type, args]
         addJpushInsn(mv, instrumentationState.incAndGetId());
         mv.visitMethodInsn(
                 INVOKESTATIC,
                 config.getInstrumentationDispatcher(),
                 "UNPACK_INVOKE_PARAMETER",
-                "(J)V",
+                "([Ljava/lang/Object;J)V",
                 false);
 
         // Filling the stack for INVOKESPECIAL, we should already have owner string on the stack,
@@ -1170,8 +1175,13 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
         String owner;
         if (isStatic) {
             owner = Type.getInternalName(m.getDeclaringClass());
+        } else if (obj == null) {
+            // Method.invoke throws the target's NullPointerException right after this helper.
+            // The shadow call below would not match it: stop tracking (or halt, exitOnError).
+            new ErrorHandler().handleRuntimeError("Method.invoke of instance method " + m + " with a null receiver",
+                    new NullPointerException("null receiver for " + m));
+            owner = Type.getInternalName(m.getDeclaringClass());
         } else {
-            SWATAssert.enforce(obj != null, "Object cannot be null");
             owner = Type.getInternalName(obj.getClass());
         }
 
@@ -1617,14 +1627,14 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
 
     /**
      * Records a StackOverflowError that reaches the exception handler of a call site in
-     * StackOverflowGuard.targetOverflowed, before the exception is reported to SWAT. Expects the
+     * TrackingGuard.targetOverflowed, before the exception is reported to SWAT. Expects the
      * throwable on top of the operand stack and leaves it there. No call and no branch: on an
      * exhausted stack a call could replace the exception in flight.
      *
      * <pre>targetOverflowed |= (throwable instanceof StackOverflowError)</pre>
      */
     private void addStackOverflowCheck(MethodVisitor mv) {
-        String guard = Type.getInternalName(StackOverflowGuard.class);
+        String guard = Type.getInternalName(TrackingGuard.class);
         mv.visitInsn(DUP);
         mv.visitTypeInsn(INSTANCEOF, "java/lang/StackOverflowError");
         mv.visitFieldInsn(GETSTATIC, guard, "targetOverflowed", "Z");
@@ -1643,13 +1653,15 @@ public class InstructionMethodAdapter extends MethodVisitor implements Opcodes {
             handleClassCreationByReflection(invokeId);
             Utils.addTryCatchBlock(mv, false, tcb);
         } else if (owner.equals("java/lang/reflect/Method") && name.equals("invoke")) {
+            // [method, receiver, args]: the concrete args go to UNPACK_INVOKE_PARAMETER too
+            mv.visitInsn(DUP);
             addJpushInsn(mv, instrumentationState.incAndGetId());
             Utils.addTryCatchBlock(mv, true, tcb);
             mv.visitMethodInsn(
                     INVOKESTATIC,
                     config.getInstrumentationDispatcher(),
                     "UNPACK_INVOKE_PARAMETER",
-                    "(J)V",
+                    "([Ljava/lang/Object;J)V",
                     false);
             handleMethodInvokeCall(invokeId, instrumentationState.incAndGetId());
             Utils.addTryCatchBlock(mv, false, tcb);

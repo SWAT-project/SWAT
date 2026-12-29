@@ -1,6 +1,7 @@
 package de.uzl.its.swat.symbolic.processor
 
 import ch.qos.logback.classic.Logger
+import de.uzl.its.swat.common.TrackingGuard
 import de.uzl.its.swat.common.logging.GlobalLogger
 import de.uzl.its.swat.config.Config
 import de.uzl.its.swat.instrument.GlobalStateForInstrumentation
@@ -46,6 +47,21 @@ abstract class BaseSymbolicInstructionProcessorSpec extends Specification {
     protected SolverContext solverContext
     protected static final Logger logger = GlobalLogger.getSymbolicExecutionLogger();
     private static final AtomicInteger methodNameCounter = new AtomicInteger()
+
+    def setup() {
+        TrackingGuard.reset()
+    }
+
+    /**
+     * An error while processing stops tracking quietly (exitOnError=false, see
+     * ErrorHandler.handleRuntimeError): it must fail the test, and not leak into the next one.
+     */
+    def cleanup() {
+        String reason = TrackingGuard.reason()
+        boolean stopped = TrackingGuard.internalError
+        TrackingGuard.reset()
+        assert !stopped: "SWAT stopped tracking: ${reason}"
+    }
 
     /**
      * Initializes a clean thread context, registers the test class/method in the instrumentation

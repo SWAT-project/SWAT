@@ -32,7 +32,7 @@ public abstract class AbstractInstructionProcessor implements InstructionProcess
     }
 
     public void LDC(long iid, Object c) {
-        processInstruction(new LDC_Object(iid, System.identityHashCode(c)));
+        processInstruction(new LDC_Object(iid, System.identityHashCode(c), c));
     }
 
     public void IINC(long iid, int var, int increment) {
@@ -178,8 +178,8 @@ public abstract class AbstractInstructionProcessor implements InstructionProcess
         processInstruction(new CLINIT(iid, cIdx, invokeId));
     }
 
-    public void UNPACK_INVOKE_PARAMETER(long iid) {
-        processInstruction(new UNPACK_INVOKE_PARAMETER(iid));
+    public void UNPACK_INVOKE_PARAMETER(Object[] args, long iid) {
+        processInstruction(new UNPACK_INVOKE_PARAMETER(args, iid));
     }
 
     public void SET_FIELD_REFLECTION(String owner, String name, String desc, String reflectFieldName, String reflectObjectOwner, boolean isWideOperand, int modifiers, long iid, long invokeId) {

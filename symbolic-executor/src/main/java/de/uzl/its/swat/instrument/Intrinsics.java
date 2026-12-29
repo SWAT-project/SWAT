@@ -5,9 +5,9 @@ import com.sap.fontus.taintaware.unified.IASString;
 import de.uzl.its.swat.common.ErrorHandler;
 import de.uzl.its.swat.common.PrintBox;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.exceptions.NoThreadContextException;
 import de.uzl.its.swat.common.exceptions.NotImplementedException;
-import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.common.exceptions.SWATException;
 import de.uzl.its.swat.common.exceptions.ThreadAlreadyDisabledException;
 import de.uzl.its.swat.common.logging.GlobalLogger;
@@ -51,6 +51,12 @@ public class Intrinsics {
     public static long getNextUid() {
         return uid++;
     }
+    /** Reserves n consecutive uids and returns the first (see Utils.liftStringArrayElements). */
+    public static long reserveUids(int n) {
+        long first = uid;
+        uid += n;
+        return first;
+    }
     public static long peekCurrentUid() {
         return uid;
     }
@@ -58,7 +64,8 @@ public class Intrinsics {
 
 
     public static void unsupported() {
-        SWATAssert.enforce(false, "Unsupported functionality triggered");
+        new ErrorHandler().handleRuntimeError("Unsupported functionality triggered",
+                new SWATException("Unsupported functionality triggered"));
     }
 
     /**
@@ -88,7 +95,7 @@ public class Intrinsics {
             startExecution(endpoint);
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error during initialization of symbolic engine: ", t);
+            new ErrorHandler().handleRuntimeError("Error during initialization of symbolic engine: ", t);
         }
     }
 
@@ -111,7 +118,7 @@ public class Intrinsics {
             ThreadHandler.setStartedBeforeEndpoint(threadId);
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error during initialization of symbolic engine: ", t);
+            new ErrorHandler().handleRuntimeError("Error during initialization of symbolic engine: ", t);
         }
     }
 
@@ -151,9 +158,63 @@ public class Intrinsics {
 
 
     /**
-     * Finishes symbolic tracking and initializes constrain transfer to coordinator. Method call
-     * added during instrumentation.
+     * Whether the running endpoint was entered from within a running one (a recursive call, or an
+     * overload the parameter pattern also matches). Its parameter prologue then lifts nothing: the
+     * parameters keep the caller's values, symbolic or concrete, as for any other call
+     * (AbstractMethodAdapter.handleMethodParameters). The symbolic side only takes the concrete
+     * result (InternalInvocation).
      */
+    public static boolean isNestedEndpoint() {
+        try {
+            return ThreadHandler.inNestedEndpoint(currentThread().getId());
+        } catch (Throwable t) {
+            // The ErrorHandler has to be here as this method transfers control to the target domain
+            new ErrorHandler().handleRuntimeError("Error checking for a nested endpoint", t);
+            return false;
+        }
+    }
+
+    /**
+     * The most elements of a String[] parameter that are lifted (Utils.liftStringArrayElements),
+     * each with its own uid from a block the parameter reserves.
+     */
+    public static final int MAX_LIFTED_STRING_ELEMENTS = 99;
+
+    /**
+     * How many elements of a String[] parameter its prologue lifts: all, but at most
+     * {@link #MAX_LIFTED_STRING_ELEMENTS}; the rest stay concrete (recorded as an unlifted
+     * parameter). Concrete on the symbolic side (InternalInvocation).
+     *
+     * @param array the parameter, may be null (nothing to lift)
+     * @param label the parameter as TraceDTO.unliftedParameters names it
+     */
+    public static int liftableStringElements(String[] array, String label) {
+        if (array == null) {
+            return 0;
+        }
+        if (array.length > MAX_LIFTED_STRING_ELEMENTS) {
+            logger.warn("Only the first {} of the {} elements of parameter {} are symbolic",
+                    MAX_LIFTED_STRING_ELEMENTS, array.length, label);
+            unliftedParameter(label + " from element " + MAX_LIFTED_STRING_ELEMENTS);
+            return MAX_LIFTED_STRING_ELEMENTS;
+        }
+        return array.length;
+    }
+
+    /**
+     * Records that a parameter of the running window stays concrete because SWAT cannot lift it
+     * (TraceDTO unliftedParameters, a diagnostic: a verdict holds for the symbolic parameters only).
+     * The call is emitted in the parameter prologue (AbstractMethodAdapter.handleMethodParameters).
+     */
+    public static void unliftedParameter(String label) {
+        try {
+            ThreadHandler.addUnliftedParameter(currentThread().getId(), label);
+        } catch (Throwable t) {
+            // The ErrorHandler has to be here as this method transfers control to the target domain
+            new ErrorHandler().handleRuntimeError("Error recording an unlifted parameter", t);
+        }
+    }
+
     /**
      * Marks the start of code SWAT inlined into a target method. Only the symbolic side acts on it
      * (InternalInvocation, ShadowContext.enterInlinedSwatCode).
@@ -163,6 +224,10 @@ public class Intrinsics {
     /** Marks the end of code SWAT inlined into a target method, see {@link #enterInlinedSwatCode}. */
     public static void leaveInlinedSwatCode() {}
 
+    /**
+     * Finishes symbolic tracking and initializes constrain transfer to coordinator. Method call
+     * added during instrumentation.
+     */
     public static void terminate() {
         Profile.mark("terminate.start");
         try {
@@ -171,7 +236,7 @@ public class Intrinsics {
                 return;
             }
             Transformer.logMissedClasses();
-            ThreadHandler.disableThreadContext(currentThread().getId());
+            disableForTermination(currentThread().getId());
             logger.info(
                     new PrintBox(
                             60,
@@ -222,8 +287,9 @@ public class Intrinsics {
                 Witness.reset();
             }
             ThreadHandler.removeThreadContext(currentThread().getId());
+            ErrorHandler.reportSuppressed();
             Profile.mark("terminate.end");
-        } catch (NoThreadContextException | ThreadAlreadyDisabledException e) {
+        } catch (NoThreadContextException e) {
             logger.warn(e.toString());
             logger.warn(
                     "======= Trying to terminate thread context without having started it. This"
@@ -231,7 +297,23 @@ public class Intrinsics {
                             + " of symbolicexecution. =======");
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error terminating symbolic tracking", t);
+            new ErrorHandler().handleRuntimeError("Error terminating symbolic tracking", t);
+        }
+    }
+
+    /**
+     * Disables the thread context at the end of an execution. A context that is disabled already
+     * (and not aborted) means that SWAT stopped tracking inside its own code and never resumed:
+     * the rest of the execution is missing from the trace. The trace is still sent, marked as
+     * context loss (TrackingGuard internalError), instead of being dropped.
+     */
+    private static void disableForTermination(long threadId) throws NoThreadContextException {
+        try {
+            ThreadHandler.disableThreadContext(threadId);
+        } catch (ThreadAlreadyDisabledException e) {
+            TrackingGuard.stop("symbolic tracking was still disabled at the end of the execution");
+            logger.error("[SWAT] Symbolic tracking of thread {} was still disabled at the end of the execution:"
+                    + " sending its trace as symbolic context loss", threadId);
         }
     }
 
@@ -255,7 +337,7 @@ public class Intrinsics {
                 logger.warn(
                         "JVM shutdown with an active symbolic execution (thread {}), e.g. System.exit in the target: sending its trace",
                         threadId);
-                ThreadHandler.disableThreadContext(threadId);
+                disableForTermination(threadId);
                 if (ThreadHandler.isThreadContextAborted(threadId)) {
                     continue;
                 }
@@ -273,6 +355,7 @@ public class Intrinsics {
                 logger.error("Error sending the trace of thread {} on shutdown", threadId, t);
             }
         }
+        ErrorHandler.reportSuppressed();
     }
 
     public static void retrieveAssignments() {
@@ -337,7 +420,7 @@ public class Intrinsics {
             }
         } catch (Throwable t) {
             // The ErrorHandler has to be here as this method transfers control to the target domain
-            new ErrorHandler().handleException("Error during assignment injection", t);
+            new ErrorHandler().handleRuntimeError("Error during assignment injection", t);
             return value;
         }
     }

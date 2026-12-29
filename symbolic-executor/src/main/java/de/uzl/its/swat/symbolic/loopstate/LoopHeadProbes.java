@@ -58,6 +58,12 @@ public final class LoopHeadProbes {
 
     private LoopHeadProbes() {}
 
+    /** Forgets the heads and call sites of a class (see GlobalStateForInstrumentation.forgetClass). */
+    public static void forgetOwner(String owner) {
+        heads.values().removeIf(h -> h.owner().equals(owner));
+        calls.values().removeIf(c -> c.owner().equals(owner));
+    }
+
     public static Head get(String name) {
         return heads.get(name);
     }

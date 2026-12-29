@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.Setter;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -150,16 +151,40 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
      * @param addAssignment Whether to add an assignment to a fresh variable
      */
     public void handleMethodParameters(int access, PrintBox printBox, boolean addAssignment) {
+        // The prologue lifts only in the outermost window. A window entered from within a running
+        // one (recursion, or an overload the pattern also matches) is a plain call: its parameters
+        // keep the caller's values, symbolic or concrete. Lifting them again would rename a value
+        // the caller still uses (MAKE_SYMBOLIC replaces its formula in place), inject a solution
+        // meant for the outer window, and record FreshCopy of a symbolic String as context loss.
+        // The prologue is not in the original bytecode (nor the graph): its branches, this check
+        // included, are reported like a SWAT helper's. Emitted before the first line number, it
+        // is keyed on line -1 and shifts no ordinal of the method's own branches.
+        String intrinsics = Type.getInternalName(Intrinsics.class);
+        Label lifted = new Label();
+        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "enterInlinedSwatCode", "()V", false);
+        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "isNestedEndpoint", "()Z", false);
+        visitJumpInsn(Opcodes.IFNE, lifted);
+        liftParameters(access, printBox, addAssignment);
+        visitLabel(lifted);
+        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "leaveInlinedSwatCode", "()V", false);
+    }
+
+    private void liftParameters(int access, PrintBox printBox, boolean addAssignment) {
         instrumentEntryPointParameters(access, desc);
 
         boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
         int paramIdx = isStatic ? 0 : 1;
 
         ArrayList<String> parameters = splitParameters(desc);
+        int position = 0;
         for (String param : parameters) {
+            position++;
             DataType type = DataType.getDataType(param);
             InsnList paramInstrumentation = new InsnList();
             boolean isSymbolic = false;
+            // A parameter SWAT cannot lift: it keeps its concrete value (TraceDTO unliftedParameters)
+            boolean unlifted = false;
+            String uids = null;
             switch (type) {
                 case INTEGER_TYPE:
                     paramInstrumentation.add(Utils.liftLocalVariable(paramIdx, Opcodes.ILOAD, Opcodes.ISTORE, Type.INT_TYPE, addAssignment));
@@ -223,7 +248,7 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
                         paramInstrumentation.add(Utils.liftLocalVariable(paramIdx, Opcodes.ALOAD, Opcodes.ASTORE, t, false));
                         isSymbolic = true;
                     } else {
-                        handleObjectType(param, paramIdx); //Todo also provide InsnList?
+                        unlifted = !handleObjectType(param, paramIdx); //Todo also provide InsnList?
                     }
                     paramIdx++;
                     break;
@@ -235,20 +260,43 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
                     isSymbolic = true;
                     break;
                 case ARRAY_TYPE:
-                    paramInstrumentation.add(Utils.liftLocalVariable(paramIdx, Opcodes.ALOAD, Opcodes.ASTORE, Type.getType(param), addAssignment)); //
+                    // Intrinsics lifts the 1-D primitive arrays (their shadows are XArrayValues with
+                    // a symbolic length); a String[] is lifted element by element, its length stays
+                    // concrete. Any other array (T[], boxed, multi-dimensional) stays concrete:
+                    // Intrinsics has no overload for it (a NoSuchMethodError before), and its shadow
+                    // would be a plain ObjectValue, which a trace cannot encode as an input.
+                    if (PRIMITIVE_ARRAYS.contains(param)) {
+                        paramInstrumentation.add(Utils.liftLocalVariable(paramIdx, Opcodes.ALOAD, Opcodes.ASTORE, Type.getType(param), addAssignment)); //
+                        isSymbolic = true;
+                    } else if (param.equals("[Ljava/lang/String;")) {
+                        paramInstrumentation.add(Utils.liftStringArrayElements(paramIdx, addAssignment,
+                                unliftedLabel(position, param)));
+                        long next = Intrinsics.peekCurrentUid();
+                        uids = "uids " + (next - Intrinsics.MAX_LIFTED_STRING_ELEMENTS) + "-" + (next - 1)
+                                + " (elements)";
+                        isSymbolic = true;
+                    } else {
+                        logger.warn("Parameter #{} ({}) is an array SWAT cannot lift: it stays concrete", position, param);
+                        unlifted = true;
+                    }
                     paramIdx++;
-                    isSymbolic = true;
                     break;
 
                 default:
                     logger.warn("Unknown DataType in Parameter #{} -> {}", paramIdx, param);
+                    unlifted = true;
                     paramIdx++;
             }
             if (isSymbolic){
-                printBox.addMsg("    => Parameter #" + paramIdx + " -> symbolic uid " + (Intrinsics.peekCurrentUid() - 1) + ": " + type + " (" + param + ")");
+                printBox.addMsg("    => Parameter #" + paramIdx + " -> symbolic "
+                        + (uids != null ? uids : "uid " + (Intrinsics.peekCurrentUid() - 1)) + ": " + type + " (" + param + ")");
 
             } else {
-                printBox.addMsg("    => Parameter #" + paramIdx + ": " + type + " (" + param + ")");
+                printBox.addMsg("    => Parameter #" + paramIdx + ": " + type + " (" + param + ")"
+                        + (unlifted ? " not symbolic" : ""));
+            }
+            if (unlifted) {
+                paramInstrumentation.add(Utils.recordUnliftedParameter(unliftedLabel(position, param)));
             }
             printBox.setContentPresent(true);
             if (paramInstrumentation.size() > 0) {
@@ -257,7 +305,17 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
         }
     }
 
-    private void handleObjectType(String param, int paramIdx) {
+    /** How TraceDTO.unliftedParameters names a parameter: its position (from 1) and descriptor. */
+    private static String unliftedLabel(int position, String param) {
+        return "#" + position + " " + param;
+    }
+
+    /** The arrays Intrinsics.injectAssignment and liftValue have overloads for, as descriptors. */
+    private static final java.util.Set<String> PRIMITIVE_ARRAYS =
+            java.util.Set.of("[I", "[J", "[Z", "[B", "[C", "[S", "[F", "[D");
+
+    /** @return whether the object is lifted (field by field), false if it stays concrete */
+    private boolean handleObjectType(String param, int paramIdx) {
         String paramCname = param.substring(1, param.length() - 1);
         if (Util.shouldInstrument(paramCname)) {
             Transformer.retransform(paramCname, true);
@@ -276,8 +334,10 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
                     "liftClass", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
                     false);
 
+            return true;
         }  else {
             logger.warn("Unknown DataType in Parameter #{} -> {}", paramIdx, param);
+            return false;
         }
     }
 
@@ -288,11 +348,9 @@ public abstract class AbstractMethodAdapter extends MethodVisitor {
         InsnList listInstrumentation = Utils.liftListVariable(paramIdx, addAssignment, false);
 
         // Apply the instrumentation. Its loop over the elements has branches the original method
-        // (and so the SA graph) does not have: they are reported like those of SWAT's helpers.
-        String intrinsics = Type.getInternalName(Intrinsics.class);
-        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "enterInlinedSwatCode", "()V", false);
+        // (and so the SA graph) does not have: like all of the prologue, it runs inside
+        // handleMethodParameters' inlined-SWAT-code region.
         listInstrumentation.accept(this);
-        visitMethodInsn(Opcodes.INVOKESTATIC, intrinsics, "leaveInlinedSwatCode", "()V", false);
     }
 
     private void instrumentEntryPointParameters(int access, String descriptor) {

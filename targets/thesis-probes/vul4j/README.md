@@ -199,6 +199,42 @@ call a separate input `String_0`, `String_001`, ...), which the TargetDriver tre
   symbolic input: a crash and regression check of the instrumentation, not exploration.
 - **HTTP mode or a servlet entry:** not applicable; none of the 79 PoVs runs a server.
 
+### 3.5 Entry 42 with SWAT's sink checks (after the probe)
+
+`drivers/swatprobe/Drive42Sinks.java` is Drive42 without the hand-written tokenizer: it calls
+`Commandline.execute()` (`PATH` pointing nowhere), and the oracle is SWAT's sink check
+(`explore.py --sinks default`: TargetDriver's `--sinks default --prepare-classes`), which the
+executor inserts before the `Runtime.exec` call inside plexus: a violation if `/bin/sh -c` would
+run the canary `PWN` as a command. Run on 2026-12-20 on branch niklas/vul4j-action-items-2
+(cfg-extraction fbb4d90) with `scripts/explore42sinks.sh`, 600 s each; SA is TargetDriver running
+the extractor with `--sinks`:
+
+| version | no SA | SA | SA + rank-distance |
+|---|---|---|---|
+| vuln | UNKNOWN, 36 runs, not exhausted (4 queries at 60 s) | UNKNOWN, 31 runs (6 at 60 s), 57 sides pruned | UNKNOWN, 62 runs (7 at 60 s), 151 sides pruned |
+| fixed | UNKNOWN, exhausted after 1 run, 2 s: context loss, no graph | UNKNOWN, exhausted after 1 run, 14 s: context loss only | same |
+
+- **The oracle is right:** with the PoV-like input `'a';PWN;'b'` as seed (`explore.py --seed`) the
+  vulnerable version violates in run 1 (`SWAT sink violation: command at java/lang/Runtime.exec(...)
+  in org.codehaus.plexus.util.cli.Commandline.execute line 636: /bin/echo 'a';PWN;'b'`), the fixed
+  one does not.
+- **Vulnerable: no longer found from the benign seed** (Drive42: run 7, 4 with rank-distance). Also
+  not in 900 s, nor with `--search-order dfs`, `generational` or `shallow` (SA + rank-distance,
+  600 s, 23-246 runs). The hand-written check flagged any shell metacharacter outside quotes; the
+  sink check needs the canary as a command word, so the argument must begin and end with `'` (then
+  `quoteAndEscape` leaves it unquoted), close the quote and put `;PWN` after it. The solver gets
+  close (`';PWN'`, `';; PWN'`, `'\0PWN'`: the canary still inside the quotes), but 497-556 s of the
+  600 s go into Z3 string queries (89-97 checks, 4-7 at the 60 s timeout). With `--rlimit 25000000`
+  no query reaches the timeout: 39 runs without SA (36 before), 115 with SA + rank-distance (62),
+  still no violation.
+- **Fixed: exhausted after one run.** The fix also changed `Commandline.execute()`: it passes
+  `getCommandline()` (`/bin/echo` and the argument, no shell) to `Runtime.exec`, so the check sees
+  no script and the run has no symbolic branch. Drive42 checked `getShellCommandline()[2]`, which
+  the fixed version no longer executes (its 442 s went mostly into 7 Z3 queries at the timeout). Not
+  SAFE only because `Vector.copyInto` (in `Commandline.getArguments`, not modelled) loses context;
+  without SA also because no graph checked the calls through owners the sink list does not name.
+  With a model of `copyInto` the SA runs would end SAFE **(inferred)**.
+
 ## 4. SA assessment
 
 ### 4.1 Building the graphs
@@ -253,13 +289,22 @@ TargetDriver loads the graph (`--sa-file`) and walks it as the sv-comp driver do
   not checked). **0 desyncs in 22 of 24 SA explorations.**
 - **One desync, in both SA runs of 44 fixed:** `[DFS] SA desync: trace
   org/owasp/esapi/codecs/Codec.containsCharacter(C[C)Z|153|if|0, graph ...PercentCodec.encodeCharacter(...)|108|if|1`.
-  The fix calls the inherited `containsCharacter` on a `PercentCodec`; the executor traces its
-  branch, while the graph goes on in `encodeCharacter`, so the extractor did not expand the call to
-  the superclass method **(cause inferred)**. Sound (the verdict stays UNKNOWN), but an
-  extractor/executor disagreement worth a cfg-extraction issue.
+  The fix calls `containsCharacter` unqualified in `PercentCodec`; it is a static of the superclass
+  `Codec`, so javac emits `invokestatic PercentCodec.containsCharacter`. The extractor looked the
+  method up in the named class only and left the call a library leaf; the executor traces its
+  branch, while the graph goes on in `encodeCharacter` **(cause verified by reading ESAPI and
+  javap, 2026-12-17)**. Sound here (the verdict stays UNKNOWN), but the same gap hides an assert
+  behind such a call: a false SAFE (swat-benchmarks `sa-soundness/inherited-static`,
+  `super-grandparent`, `super-default`, all SAFE with the extractor of `v0.3.4`). Fixed in
+  cfg-extraction: static and special calls are resolved like the JVM (`ReceiverTypeResolver`).
 - **Pruning is small:** 0-173 sides per walk, and it never changed a verdict. The walk lines in
-  TargetDriver report no sliced branches (whether relevance is active in this driver was not
-  checked).
+  TargetDriver report no sliced branches. Relevance and slicing were active (checked in the code
+  afterwards): TargetDriver loaded the graph with `SAGraph.load_json_graph(path)`, whose `slicing`
+  defaults to true, so the relevance analysis ran on every graph with data-flow facts
+  (cfg-extraction 0.2.0 or later), and `DFS.SLICING` defaults to true. The walk line prints its
+  `sliced, merged, covered, poisoned` part only when one of them is non-zero
+  (`DFS.describe_walk`), so no traced branch was irrelevant. How many branches of the graphs were
+  irrelevant was not logged; TargetDriver now logs it (`Relevance:`) and takes `--no-sa-slicing`.
 - **`--sa-rank-distance` helped on 2 of the 5 violations found and hurt on 1:** 14 vuln 19 → 2 runs
   (21.6 s → 2.1 s), 42 vuln 7 → 4 runs (14.5 s → 7.4 s); 17 and 44 unchanged (3 and 2 runs). On 38
   (CAS) it tried the branches nearest the assert first, whose queries were the slow ones (37-60 s
@@ -286,6 +331,7 @@ Judgment, in the order to build:
    writers) whose call sites become target points, with the executor-side oracle as a rewrite. The
    probe's hand-written sink checks are exactly this; with rank-distance it is directed DSE to the
    sink. Sinks are library calls, so this needs the call-site ids the extractor already records.
+   Since then on this branch: `--sinks` (command, SQL and path sinks; section 3.5 for entry 42).
 2. **Relief from the callback rule** through library facts (`nocallback` for JDK string, collection
    and I/O methods): the rule inflates the targets 9-137x on these drivers, and pruning and
    rank-distance depend on the target count.
@@ -300,8 +346,8 @@ Judgment, in the order to build:
    cxf and uaa tests, JAX-RS `RuntimeDelegate`, OGNL/SpEL evaluation, Jenkins' `JenkinsRule`). Not
    needed for the driver style.
 6. **Extractor = executor on application code:** passing only the instrumented packages to the
-   extractor gave 0 desyncs here; that should be the default (OWASP probe, blocker 4), plus a fix
-   for the inherited-method case above.
+   extractor gave 0 desyncs here; that should be the default (OWASP probe, blocker 4). The
+   inherited-static case above is fixed in cfg-extraction.
 
 ## 5. Blockers, ranked by how many vulnerabilities they hit
 
@@ -311,11 +357,11 @@ Counts are entries of the 79 (IDs in brackets); "size" is an estimate.
 |---|---|---|---|---|
 | 1 | **No symbolic entry point:** the attacker input is not a `String`/primitive/array parameter of a method that encloses the vulnerable code (streams, request mocks, OGNL/SpEL objects, files) | 17 of 48 classified (3, 5, 9, 10, 13, 18, 20, 21, 22, 26, 43, 45, 64, 68, 71, 75, 79); by CWE most XXE, deserialisation, zip-slip and DoS entries **(inferred for the 31 unclassified)** | per-vulnerability drivers that build the stream, archive or request from a symbolic string (generated from the PoV's call sequence); in SWAT, symbolic `byte[]`/`InputStream` sources | driver generator 1-2 weeks; stream sources 1-2 weeks |
 | 2 | **Context loss in JDK and library code** on the input's path | 22 of 30 (c) runs (1, 8, 14, 23, 24, 25, 31, 32, 38, 41, 44, 46, 47, 59, 60, 63, 67, 70, 73, 76, 77, 78); in 3 of 5 explorations it alone rules out SAFE | models, in this order: regex (`Pattern.matcher`/`split`, 7 entries; no Z3-friendly model, at best a regex-to-SMT translation for simple patterns), `StringReader` into XML parsers (5: treat the parser as a sink instead of modelling it), `URLEncoder`/`URLDecoder` (2), `Set.contains` on `Character`, `getBytes`, `toLowerCase`/`toUpperCase`, `CharBuffer.wrap`; or instrument the libraries (commons-lang3, okio, owasp encoder, snakeyaml) | days each; regex weeks |
-| 3 | **Old test stacks on JDK 17** | 16 of 71 runnable (11 fixed by `--add-opens`/JAXB: 3, 15, 21, 23, 24, 25, 52, 54, 56, 58, 78; 5 not: 22, 39, 40, 51, 57) | a standard `--add-opens` set and JAXB in the harness; for the rest, run the target on an older JDK, which needs the agent to run on JDK 8/11 (it needs 17 today) | hours (flags); agent on JDK 11: unknown |
+| 3 | **Old test stacks on JDK 17** | 16 of 71 runnable (11 fixed by `--add-opens`/JAXB: 3, 15, 21, 23, 24, 25, 52, 54, 56, 58, 78; 5 not: 22, 39, 40, 51, 57) | a standard `--add-opens` set and JAXB in the harness (now on this branch: `symbolic-explorer/driver/jdk17-compat.args` and TargetDriver's `--jdk17-compat`); for the rest, run the target on an older JDK, which needs the agent to run on JDK 8/11 (it needs 17 today) | hours (flags); agent on JDK 11: unknown |
 | 4 | **SWAT instrumentation/interpreter errors** | 12 of 69 (b) entries: MethodTooLarge 4 (1, 14, 20, 44), JSR/RET 1 (50), shadow interpreter 7 (4, 11, 13, 18, 25, 54, 78), plus 27, where the same `VALUE FETCH` assertion looped and wrote 70 GB of error log in 20 min; they changed the outcome in 3 and aborted 3 | MethodTooLarge: leave the method uninstrumented and mask it ([libraries probe](../libraries/README.md), B6b); JSR/RET: inline subroutines (ASM `JSRInlinerAdapter`) before instrumenting; fix the shadow-heap mismatch on field reads (`[VALUE FETCH] Addresses must match`, 4 entries: a camel context, a fileupload inner class, `StringBuffer`, Jenkins' `XStream2`), `UNPACK_INVOKE_PARAMETER` with object arrays, `MULTIANEWARRAY [[F`; with `exitOnError=false`, stop tracking (context loss) instead of rethrowing into the target | 1 week for all |
 | 5 | **Slowdown vs timeout oracles** | 6 DoS PoVs time out under the agent (6, 8, 13, 36, 53, 55; 5 change the outcome); slowdown at least 100x in 4 (5, 7, 20, 59) and at least 10x in 12 | for DoS/CWE-835, a loop-iteration or step budget inside the executor as the oracle instead of wall time; cut executor cost in static initialisers (libraries probe, B7) | days (oracle); medium (performance) |
 | 6 | **Z3 string queries at the timeout** | 4 of 6 explorations (14 fixed, 42 fixed, 76 both, 38 both): `indexOf`/`substring`, `codePointAt` with `String.indexOf(int)`, quoting | `--solver-rlimit` in TargetDriver (exists in sv-comp mode), the Int2Bv lifting for these patterns, or a second solver (cvc5) for string queries | days (rlimit); weeks (solver) |
-| 7 | **PARAMETER-mode bugs** | 7 entries: object-array parameters → `NoSuchMethodError liftValue(T[])` (1, 48, 49); `String[]` input not encodable in the trace (42); a parameter whose type is a project interface → SWAT adds a method to the interface, `ClassFormatError` (11, 33); nested windows (overloads matching the pattern) → spurious context loss in `FreshCopy.ofString` (1, 24, 67); plus the two fixed on this branch (no injection, char parsing) | lift only supported element types, skip interfaces in `liftClass`, treat a nested window as a call | 2-3 days |
+| 7 | **PARAMETER-mode bugs** | 7 entries: object-array parameters → `NoSuchMethodError liftValue(T[])` (1, 48, 49); `String[]` input not encodable in the trace (42); a parameter whose type is a project interface → SWAT adds a method to the interface, `ClassFormatError` (11, 33); nested windows (overloads matching the pattern) → spurious context loss in `FreshCopy.ofString` (1, 24, 67); plus the two fixed on this branch (no injection, char parsing) | lift only supported element types, skip interfaces in `liftClass`, treat a nested window as a call. **Fixed on this branch** (section 7); entries not re-run | 2-3 days |
 | 8 | **Unbounded string loops** | 1 of 6 explorations (17 fixed: one path per number of leading `/`) | loop summaries over a string's chars (today: int counting loops only), or an input-length bound with a "bounded SAFE" verdict | 1-2 weeks |
 | 9 | **The PoV's assertion as oracle** | 2 of 2 fixed versions gave false alarms | sink checks (a rewrite from a sink list, the OWASP probe's proposal) | 1-2 weeks |
 | 10 | **Build and runner environment** | 7: not built 1 (2), test classpath not reproduced 6 (29, 61, 64, 65, 66, 72); 62 built late, not run | build with Vul4J's Docker image (it caches the SNAPSHOTs), run the PoV through the build tool with the agent in `argLine` | days |
@@ -350,10 +396,12 @@ Plan, in this order:
    adapter). Leave XXE, deserialisation, DoS and crypto entries for later (they need stream
    sources, parser-as-sink or step-budget oracles).
 2. **Infrastructure (about 1 week):** the probe's fixes are on this branch (section 7); still open
-   are `--solver-rlimit` in TargetDriver, the PARAMETER bugs (blocker 7), MethodTooLarge and
+   are `--solver-rlimit` in TargetDriver, MethodTooLarge and
    `exitOnError` isolation (blocker 4), and a standard `--add-opens`/JAXB set in the harness.
+   All four are done since (section 9).
 3. **Sink checks as a rewrite** (1-2 weeks), so that drivers only need the call sequence and the
-   sink list gives the oracle; the same sink sites become SA targets.
+   sink list gives the oracle; the same sink sites become SA targets. Done for command, SQL and path
+   sinks (`--sinks`, `no-injection.prp`; section 9).
 4. **Measure** per vulnerability: runs and time to the violation from a benign seed, without SA,
    with SA and with SA + rank-distance, on the vulnerable version; on the fixed version, UNKNOWN
    with its cause (context loss in X, solver, loop). Jazzer with the same drivers and sink checks
@@ -383,6 +431,13 @@ The SWAT fixes the probe needed are commits on this branch (see
   `AssertionError` in stdout"). The probe passed them as `SWAT_*` environment variables.
 - The java-smt sort crash in `DTOBuilder.hasImpreciseSymbol` (found by the libraries and OWASP
   probes): a constraint with a Z3 Char sort is marked imprecise instead of crashing the run.
+- PARAMETER-mode bugs (blocker 7), after the probe runs: a window entered from a running window
+  (overload, recursion) is a plain call and lifts nothing; `String[]` parameters are lifted element
+  by element (concrete length); other arrays (`T[]`, boxed, multi-dimensional) stay concrete and
+  are listed in the trace's `unliftedParameters`; interfaces get no lifting method; a null object
+  is not lifted. `ParameterTypesAgentSpec` reproduces each case. A constructor can be the window
+  (11's `MultipartStream.<init>`; the try/catch around the window no longer spans the code before
+  `super(...)`). The entries were re-run on 2026-12-18 (section 9).
 
 The deployability runs (section 2) used an agent with only the last fix; the explorations used all
 of them.
@@ -398,13 +453,16 @@ of them.
 - Repetition: one run per configuration (timings: section 1).
 - Traced branches in mode (b) are a lower bound: branches in `@Before` methods, in library code
   and in callbacks from uninstrumented code are not traced.
-- Which branches the walk masked in 44 (checked for one run of 17 only), whether relevance and
-  slicing are active in TargetDriver, and the cause of the 44 desync.
-- Why `JWTDecoder.decode` (48, 49) yields a trace with a symbolic input but no branch and no context
-  loss (a silent concretisation somewhere in `String.split` or Base64 is a guess).
-- That retrofit (76) would be found with a solver timeout below 60 s or with `--solver-rlimit`
-  (TargetDriver had neither option), and that the fixed versions of 14, 17 and 42 would end with
-  more time.
+- Which branches the walk masked in 44 (checked for one run of 17 only). (Whether relevance and
+  slicing are active in TargetDriver: they are, see section 4.2. The cause of the 44 desync is
+  verified, see section 4.)
+- Why `JWTDecoder.decode` (48, 49) yielded a trace with a symbolic input but no branch and no
+  context loss. Inferred from the code: the `String` parameter is lifted first, then the
+  `Verifier...` parameter's `injectAssignment` throws `NoSuchMethodError` (blocker 7), so the body
+  never runs. Consistent with the re-run after the fix (section 9: 2-3 symbolic branches each).
+- Retrofit (76) with a solver timeout below 60 s or with `--solver-rlimit`: re-run, not found
+  (section 9). The fixed versions of 14, 17 and 42 did not end in 900 s either (42 with SWAT's sink
+  check ends in one run, section 3.5).
 - The XXE, deserialisation and DoS entries were not explored (no driver or oracle written); that
   they need an XML or stream harness and a sink or termination oracle is judgment.
 - The vulnerability behind each oracle was taken from the patches and PoVs, not from the advisories.
@@ -412,6 +470,273 @@ of them.
   killed at the end, so their columns are partial. The driver graphs of 38 and the test-entry
   graphs of 3, 20 and 21 were taken from the probe's files after its report was written; the
   times of 38 and 20 come from file times.
+
+## 9. Follow-up: the action items on branch niklas/vul4j-action-items (2026-12-17 to 12-20)
+
+The items of sections 4.3, 5 and 6 (steps 2 and 3) for the executor and driver, the extractor and
+sinks, implemented on SWAT and cfg-extraction branches `niklas/vul4j-action-items` (from niklas/dev
+09a1e02 and e37711d). Each commit message says what was wrong and how it was tested; the CLAUDE.md
+files of both repos describe the behaviour.
+
+| Item | What changed | Commits (SWAT / cfg-extraction) |
+|---|---|---|
+| Solver timeouts (blocker 6) | TargetDriver: `--solver-rlimit` with the sv-comp escalation, `--solver-timeout`, a query deadline at `--time-limit`; `--no-sa-slicing`, `--no-loop-state-matching` honoured; `Relevance:` logged | a43479c, 05eb375 |
+| TargetDriver soundness | a run that misses the side its solution was solved for rules out SAFE (re-solved up to `--divergence-retries`); a graph whose entry has callers it does not show is open (`--sa-assert-oracle` for driver-style entries) | d450e53, 51041af, 758fd76 |
+| JDK 17 set (blocker 3) | `--jdk17-compat`: `driver/jdk17-compat.args` and the JAXB jars | b33e00c |
+| Internal errors (blocker 4) | with `exitOnError=false` an internal error stops tracking (context loss, `internalError`, `abortReason`) instead of reaching the target; rate-limited logging; a symbolic store into an untracked array is context loss | 65f0f56, b68d1c6 |
+| Shadow interpreter (blocker 4) | references the shadow missed taken from the JVM with context loss; reflective arguments; `Method.invoke` result; negative and partial array dimensions; shadow heap per object; SWAT's own reflection re-enables tracking and `terminate` never drops a trace | 45591f0, 71dc683, 04d4e30, ae2aca0, 03436c8, 821e559, aa54904 |
+| MethodTooLarge, JSR (blocker 4) | a too-large method runs untracked (context loss, also for an entry method); JSR/RET inlined before the rewrites; extractor keys through the JSR inliner | 6a278db, e022927, aa1ed63, 10474d5 / b282fac |
+| PARAMETER mode (blocker 7) | nested windows, `String[]`, other arrays concrete, interfaces, null objects, constructors | 647592a, 1f034a8, 3aefc76, 5495e4c |
+| Extractor = executor (4.3 item 6) | static and special calls resolved like the JVM (the 44 desync; also a false SAFE, `sa-soundness/inherited-static`); entry by `name(desc)`; the executor's instrumentation scope reaches the extractor (not under no-runtime-exception); TargetDriver `--prepare-classes` | 9f82eee, 2d5533b, f044058 / b0d2b8e, 6669ff5, b29161b |
+| Callback rule (4.3 item 2) | built-in no-callback model for JDK methods; callback RTA (only objects the program may create); lambda and method-reference class initialisation; run-time refutation of both | 1476b45, 2e779cf / 90dac27, ec244ae, f7f9445, b8187bb, 9b95606 |
+| Sinks (4.3 item 1, step 3) | sink list (command, SQL, path); the executor checks the argument before the call (canary oracle); sink calls are target points (`sinkPointIds`); `--sinks`, `no-injection.prp`; swat-benchmarks `sinks` | 4c49ac4, 89a38a3, 7a609c4, 965884b, 94d6674, b35b458 / fbb4d90, 3f99013, 9758874 |
+
+**Soundness checks.** Every track was reviewed independently, and every finding was fixed before
+the harness runs below. False SAFEs in the new code: the window graph of TargetDriver, a too-large
+entry method, the callback RTA on inherited statics, and the scope under no-runtime-exception (each
+now covered by a unit test or a swat-benchmarks pair). Gaps in the sink code: `--sinks` under
+no-runtime-exception, a failed sink rewrite, method references to unlisted overrides. New tasks:
+`untracked-soundness` (16), `sinks` (20), and 48 in `sa-soundness` (inherited and super calls,
+callbacks, scope).
+
+**Harness, 300 s, 32 workers, coverage order, against niklas/dev** (base runs
+`run_20261217_123834`, `_125413`, `_130153`; final `run_20261220_104105`, `_105652`, `_110622`):
+
+| Run | niklas/dev | branch | Changed verdicts |
+|---|---|---|---|
+| sv-benchmarks valid-assert | 1116 | 1116 | none |
+| swat-benchmarks valid-assert | 1019 | 1061 | `return-to-read_true` UNKNOWN → SAFE; 82 new tasks, none false SAFE |
+| sv-benchmarks no-runtime-exception | 1300 | 1302 | `rtems lock-00-01-10` UNKNOWN → SAFE |
+
+An earlier run of the branch lost 17 MinePump tasks under no-runtime-exception: explorers started
+by hand held ports in the harness' range (it uses 9000 + task index), and the tasks' traces went
+there. Re-run alone, all 64 MinePump tasks are SAFE.
+
+**Deployability, re-run on 2026-12-18** on the 22 entries the fixes concern, both versions
+(`$PROBE_DIR/recheck-2026-12-18/deploy`, one run each, machine heavily loaded):
+
+| | probe | branch |
+|---|---|---|
+| (b) outcome unchanged / changed / crashed or aborted | 15 / 4 / 3 | 21 / 1 (13: its 2 s JUnit timeout) / 0 |
+| (c) entries with a trace / with symbolic branches (of 16) | 13 / 7 | 16 / 10 (+42, 48, 49) |
+| median slowdown (19 entries) | 4.2x | 2.8x |
+
+- No MethodTooLarge halt (1, 14, 20, 44 run their large methods untracked); 50's JSR runs.
+- Outcomes restored: 4, 25 and 54 F/F → F/P; 18 and 78 crash → F/P; 27 (Struts) F/P in 5 s with
+  14 KB of logs instead of 70 GB.
+- The standard `--add-opens`/JAXB set gives the same outcomes and branches as the per-entry flags
+  (4, 24, 25, 54, 78); on 4 it removes SWAT's error altogether.
+- 1 and 4 lost their trace through SWAT's own reflection (the context stayed disabled); fixed in
+  aa54904 and reproduced by agent specs, but not re-run on the entries. 11 (c) on the constructor
+  was fixed afterwards (5495e4c) and not re-run either.
+
+**Explorations, re-run on 2026-12-18** (the six drivers, the configurations of section 3.2 plus
+rlimit 25M; 95 runs; `$PROBE_DIR/recheck-2026-12-18/explore/compare-table.txt`):
+
+- No false SAFE, 0 desyncs in all runs. 44 fixed: 0 desyncs (probe: 15), 748 branches verified;
+  still exhausted and UNKNOWN only through `Set.contains`.
+- Vulnerable versions: 5 of 6 found as before. `--rlimit 25000000` cut 38 from 144 s to 41 s.
+  Retrofit (76) is still not found (rlimit 5M or 25M, `--solver-timeout 10`, 900 s).
+- Fixed versions: no SAFE. Context loss in `Pattern.matcher`/`String.split` (14), `Charset.encode`
+  (17), `URLEncoder.encode` (38), `Vector.copyInto` (42), `Set.contains` (44), okio `Buffer` and
+  `Pattern.matcher` (76); 14, 17 and 42 not exhausted in 900 s.
+- The callback rule marks 2-9x fewer targets than in section 4.1 (14: 9 → 1, 42: 137 → 67, 44: 20
+  → 4); with RTA roots 14 and 44 have 1 target and 44 fixed prunes 253 sides instead of 14. No
+  verdict changed. Relevance: 0 irrelevant branches in every driver graph.
+- Regression of the heuristic: 42 vuln with SA + rank-distance is UNKNOWN (probe: found in 4
+  runs); its first pick leads to Z3 queries at the timeout. Not analysed (likely the new target
+  set changing the distance order).
+
+**Still open:**
+- JDK models for the validation code of the fixes (blocker 2), which keep every fixed version
+  UNKNOWN; `Vector.copyInto` alone stands between 42 fixed (with sinks) and SAFE **(inferred)**.
+- Entry 42 vulnerable is not found from the benign seed with the sink oracle (section 3.5):
+  Z3 string queries.
+- Extractor: a call into a classpath library class outside the scope should keep an exceptional
+  edge unless the callee's summary rules it out; then the scope can apply under
+  no-runtime-exception too.
+- A constructor window's `super(...)` call is in no try block: an exception from it leaves the
+  window open (context loss or no trace, not SAFE).
+- The same class name in several class loaders: the second copy is not instrumented (tracking
+  stops).
+- Blocker 5 (step-budget oracle), sinks beyond command/SQL/path (XML, deserialisation,
+  OGNL/SpEL), `HTTPDriver` rlimit and divergence check, `SVCompDriver` on the shared escalation.
+- cfg-extraction is not tagged: `SWAT/cfg-extraction.ref` still names v0.3.4.
+
+## 10. Drivers and oracles for an evaluation (branch niklas/vul4j-drivers, 2026-12-21)
+
+Item 3 of the evaluation plan: one driver per entry of the section 6 subset, each with a benign seed
+chosen by a fixed rule, generated by an LLM and reviewed, with an oracle written per vulnerability
+class (not per entry), preferably as one of SWAT's sink checks, and every oracle checked concretely
+before any exploration. Branch `niklas/vul4j-drivers` in both repositories, on top of
+`niklas/sa-sets`. No exploration was run yet (that is item 6 of the plan).
+
+### 10.1 The subset: 25 entries
+
+38 candidates (section 6 plus the Struts, Jenkins and Spring entries and the zip-slip ones) were
+surveyed from their patches and PoV tests (three read-only agents, brief `drivers/briefs/survey.md`).
+25 have a driver now; 42's (`Drive42Sinks`, section 3.5) existed and was only added to the manifest.
+
+| class | oracle | entries |
+|---|---|---|
+| command injection | sink `command` | 42 |
+| path traversal | sink `path` (servlet dispatcher), `subpath` (child of `File(parent, child)`) | 18, 69; 14 |
+| URL injection (SSRF, parameter injection, URL path traversal) | sink `url` | 17, 38, 56, 76 |
+| cross-site scripting | sink `html` | 34, 50, 60 |
+| header injection | sink `header` | 66 |
+| expression-language injection | sink `el` | 75 |
+| archive extraction (zip slip) | `Oracle.contained` | 41, 43, 79 |
+| validation | `Oracle.rejects` | 31 |
+| authentication | `Oracle.authenticates` | 49, 73 |
+| resource consumption (DoS) | `Oracle.bounded` | 11, 67, 70 |
+| robustness (crash on untrusted input, CWE-248) | `Oracle.robust` | 63 |
+| encoding contract (CWE-116) | `Oracle.keepsImmune` | 44 |
+| expression evaluation of a property path | `Oracle.gadget` | 68 |
+
+Excluded, with the survey's reason: no string-level entry or a server/framework runtime needed (18's
+full servlet path, 22, 27, 28, 29, 58: Struts/XWork container or Jenkins/Stapler), the decision is a
+JDK regex on a constant pattern only (26, 27, 28, 29, 32), input behind base64 and JSON (48), XML
+parsed by the JDK or a dependency parser (24, 47, 51), no attacker input (35, 74: PRNG), the PoV
+reproduces a functional change, not the CVE (1, 30), the fix does not block the canary form of the
+attack (25: entity bypasses pass both versions; 59: the fix covers one EOF state of the tokenizer;
+33: OGNL, the input is the whole expression), JS-string context the `html` check does not model (23),
+JDK URL equality with DNS (72), not built (65). 66 was built only partly (its `cp.txt` is empty; the
+driver's manifest lists the jars).
+
+### 10.2 Oracles: sink kinds, and the driver-side classes
+
+New sink kinds (cfg-extraction `SinkList.Kind`, the predicates in SWAT's `SinkChecks`, the default list
+in `SinkList.DEFAULT_TEXT`; SWAT's CLAUDE.md "Sink checks"). Each fires only when the canary `PWN`
+escapes its syntax, so constants never fire:
+
+- `url`: the canary in the scheme or the authority, as a query parameter of its own (`?PWN`,
+  `&PWN`), after a line break, or, in a relative reference only, right after a `..` segment (also
+  `%2e`). Absolute URLs have no base to climb out of: with the dot rule there, `URIBuilder` (17) gave
+  `http://somehost/../PWN` as a false alarm on the fixed version. Sinks: `URL`, `URI`
+  (`<init>`, `create`, `resolve`), okhttp `HttpUrl`/`Request.Builder`, httpclient request
+  constructors, `sendRedirect`.
+- `html`: the canary would run as JavaScript: `<script>` content, an `on...` attribute, or a
+  `javascript:` URL attribute (after character references, leading blanks, tabs and line breaks).
+  A small HTML5-style tokenizer from the data state. Sinks: `PrintWriter.print/println/write(String)`,
+  `ServletOutputStream`, `JspWriter`, `sendError` (find-sec-bugs' xss-servlet and xss-jsp). Not
+  `java.io.Writer`: libraries write pages in pieces (javamelody), and a piece checked alone has no
+  context; such drivers write the whole page to a response writer.
+- `header`: the canary right after CR or LF. Sinks: `setHeader`/`addHeader`, `Cookie`.
+- `el`: the canary outside the expression's string literals. Sinks: SpEL `ExpressionParser`,
+  `SpelExpressionParser`, `TemplateAwareExpressionParser`, OGNL `Ognl.parseExpression/getValue/setValue`,
+  `javax.el`/`jakarta.el` `ExpressionFactory`.
+- `subpath`: `../PWN` only, for the child of `File(parent, child)`: Java joins even an absolute child
+  to the parent, so the `path` check's `/PWN` rule was a false alarm there (14's fixed version:
+  `normalize("/PWN")`). `File(String)` and the parent keep `path`.
+- `path` gained the servlet dispatchers and resource lookups (`getRequestDispatcher` on
+  `ServletRequest`, `HttpServletRequest` and the wrappers, `ServletContext.getResource*`,
+  `getRealPath`). Matching is by the owner the call instruction names: 18's and 69's libraries call
+  it on `HttpServletRequest`, which the first version of the list lacked (69's first validation
+  failed on that).
+
+Not in the list: loggers (log injection would fire on every symbolic log message of a library and
+steer every exploration there).
+
+Driver-side oracles, one method per class in `drivers/swatprobe/Oracle.java`, with the property
+computed in the driver from the API's contract: `rejects` (a validator returned normally for input it
+must reject), `authenticates` (accepted although the credential is not the stored one), `bounded`
+(an amount the input determines exceeds its bound), `robust` (an unchecked exception escaped a parser
+of untrusted input), `keepsImmune` (an encoder changed an immune character), `contained` (an archive
+entry name resolves outside the target directory, into a segment starting with the canary), `gadget`
+(an evaluated expression called a method the attacker named). They print `SWAT-PROBE-VIOLATION
+<class>: ...` and throw an `AssertionError`. Why these are not sink checks: zip slip's
+`new File(dir, name)` runs before the fixes' guards (the `path` check would fire on every fixed
+version); 68's input is meant to be a property path, which the `el` check counts as an injection
+(the fixed version still parses it); validation, authentication, resource and encoding properties
+have no sink.
+
+### 10.3 Driver rules, generation and the time it took
+
+Rules (`drivers/briefs/generate.md`): style 1 (section 3.1), one symbolic input (`String`, a `char`
+for 44, an `int` for 11), the PoV's calls minus test scaffolding, no mocking framework, network or
+server; `main` catches only the API's documented rejections; the seed by rule S1 (a benign input of
+the same call from the PoV's test class or its neighbours, the test named) or S2 (the PoV's input with
+the attack replaced by letters: 44, 56, 66, 69). Where the library returns its result instead of
+calling the sink (a sanitizer, an encoder, a resolver), the driver passes it to the sink an
+application would call. `drivers/drivers.json` is the manifest: input, seed and rule, oracle,
+sinks, include packages, the inputs that must violate and those that must not.
+
+Generation: one background agent per entry (Claude, the session's model), given the brief, the
+entry's survey record and a port range; it wrote the driver and its manifest entry and iterated until
+the concrete validation (10.4) passed. 20 agents ran at the same time, the other 4 as their builds
+finished. `results/drivers-generation.json` per entry:
+
+| | median | range |
+|---|---|---|
+| wall time, launch to the last validation | 165 s | 33-380 s |
+| tokens | 89k | 74k-119k |
+| tool calls | 16 | 10-29 |
+| validation rounds | 1 | 1-3 (2: 11, 43, 67; 3: 66, 68) |
+
+Plus the survey (3 agents, 13-16 entries each: 177k-219k tokens, 7-11 min). Wall times are on a shared
+machine with up to 20 agents and their validation JVMs at once. The review by hand is still to do
+(10.5 lists what to check); a first review in this session changed 18 (call through
+`HttpServletRequest`, as the library does, instead of an upcast to the listed `ServletRequest`) and
+50 (constant session times instead of `System.currentTimeMillis`, which rendered a different page on
+every run).
+
+### 10.4 Concrete validation
+
+`scripts/validate.py` compiles each driver (`javac --release 8 -proc:none`: lombok on two classpaths
+crashed javac 17) and runs it once per input under the agent (`explore.py --iters 1 --seed`; with
+`--sinks default` for a sink oracle): on the vulnerable version the canary attacks must violate and the
+seed must not; on the fixed version none of them, nor the PoV's own payload and near variants, may.
+A run that crashed counts as failed. Final round with the branch's jars: 25 of 25 entries, 188 of 188
+runs as expected (`results/validation.json`).
+
+Findings on the way:
+
+- 66's fix is incomplete: it rejects `\n` in the type and subtype but not `\r`, so `foo/bar\rPWN`
+  violates the `header` check on the fixed version (one extra run). Line breaks in parameter values
+  are not rejected either; the driver keeps to the PoV's form (no `;`).
+- 73's fixed version is SAFE after one run (its null check comes before any use of the input).
+- 76: the canary form needs an encoded `@Path` (`encoded = true`, the PoV's second test); with the
+  default encoding the attack is `..` alone, which no canary rule can see.
+
+### 10.5 For the review by hand
+
+Each manifest entry's `notes` and each agent's report list assumptions. The ones to decide:
+
+- 31: the method's javadoc allows rewriting ("@return safe action name"); "reject, do not rewrite"
+  comes from the fix, its test and the advisory.
+- 38: the URL connection is a stub (an `HttpURLConnection` subclass behind the library's
+  `setURLConnectionFactory`), not a mocking framework.
+- 17: `setPath` on a new builder (the seed test's route), not the PoV's `new URIBuilder(String)`,
+  whose parsing is JDK code.
+- 34, 56: the driver models what an application or parser does with the library's result (render the
+  `Locale`; open the resolver's system id).
+- 68: SpEL wraps the gadget's `AssertionError`; the marker line is printed first.
+- 11: the read bound is 1000 (10000 took about 100 s under the agent, past the run timeout).
+- 41, 43, 79: the vulnerable versions write files: an exploration may write wherever the generated
+  name points (the drivers clean up what they can). Run their explorations sandboxed.
+- Inputs that end runs as ERROR in an exploration (not rejections by the rules): 50 (`#`, I18N), 79
+  (`a/../../PWN`, empty name), 11 (negative sizes).
+
+### 10.6 Regression
+
+swat-benchmarks `sinks`: 8 new tasks (`url`, `html`, `el` true/false, `header_false`,
+`subpath_false`; the servlet and OGNL calls on stand-in classes in `lib-stubs/`). Base (`niklas/sa-sets`)
+vs change, 300 s, both properties: valid-assert `run_20261221_192205` vs `run_20261221_194656`,
+no-injection `run_20261221_192638` vs `run_20261221_195131`: the 24 old tasks unchanged, no false
+SAFE, no false VIOLATION. New tasks, the same under both properties: `url_false`, `subpath_false`,
+`header_false`, `el_false` VIOLATION; `url_true`, `html_true`, `el_true` SAFE; `html_false` UNKNOWN
+(the solver gives up on the tokenizer's queries over the symbolic comment). Unit tests:
+cfg-extraction 383/383, SWAT executor 11263/11263 (`SinkTransformerSpec` expects `subpath` for
+`File(File, String)` now), explorer 516/516. Without `--sinks` nothing changes: the list is
+read only with `--sinks`.
+
+### 10.7 Next
+
+Item 6 of the plan: explore the 25 drivers (no SA, SA, SA + rank-distance; vulnerable and fixed;
+`--rlimit`), then Jazzer with the same drivers. Before that: the review by hand (10.5), a sandbox for
+41, 43, 79, and a decision whether the ERROR inputs above count as rejections. Expected from the
+validation runs: context loss in the fixed versions of 14, 18, 43, 49, 67, 68, 69 (regex, `split`,
+`URLEncoder`, canonical paths) and solver timeouts in 49.
 
 ## Files
 
@@ -428,22 +753,29 @@ repository), `CFG_DIR` (default: `$SWAT_DIR/../cfg-extraction`), `JDK7_HOME`, `J
 `SWAT_AGENT`. The default of `SWAT_DIR` holds only when the scripts run inside the repository: set it
 when running from the work directory. `explore.py` passes TargetDriver's settings as the command-line
 options of this branch; the probe passed them as `SWAT_*` environment variables, which its patched
-TargetDriver read and this branch ignores.
+TargetDriver read and this branch ignores. Added since: `explore.py --rlimit`, `--solver-timeout`,
+`--jdk17-compat`, `--sa-path`/`--sa-entry` (with a graph, style 1 passes TargetDriver's
+`--sa-assert-oracle`: its drivers throw the `AssertionError` with the marker inside `drive`),
+`--sinks`, `--seed`, and result fields for this branch's log lines;
+`retry_wa.sh` takes the opens from SWAT's `jdk17-compat.args` (the same 22 flags as `cfg/opens2.txt`).
 
 | path | content |
 |---|---|
 | `selection.txt`, `selection2.txt` | the 37 entries of build stage 1 (`build_all.sh` skips 14, built first) and the 42 of stage 2 |
 | `meta.json` | per entry: the symbolic method for (c), include packages, tests, JVM flags, workarounds, why (c) is not applicable |
 | `cfg/probe.cfg` | the executor config of (b) and (c) |
-| `cfg/opens.txt`, `cfg/opens2.txt` | the 11 and 22 `--add-opens` flags of the JDK 17 workarounds |
+| `cfg/opens.txt`, `cfg/opens2.txt` | the 11 and 22 `--add-opens` flags of the JDK 17 workarounds (the 22 are SWAT's standard set, `symbolic-explorer/driver/jdk17-compat.args`) |
 | `cfg/cp.gradle` | Gradle init script that writes the test classpath |
 | `vul4j_data/vul4j.ini.in` | config of the `vul4j` tool (`envsubst`) |
 | `scripts/checkout_all.sh`, `build_all.sh`, `stage2.sh`, `build_one.py`, `gradle_cp.py` | checkout and build |
 | `scripts/run_pov.py`, `sweep_one.sh`, `stage2_sweep.sh`, `retry_wa.sh`, `c_only.sh` | the deployability runs (a), (b), `bea`, (c) |
 | `scripts/final_counts.py`, `matrix_md.py` | the counts and the matrix of section 2 |
 | `runner/src/ProbeRunner.java` | runs single JUnit 3/4 test methods |
-| `drivers/` | the six style-1 drivers (`Drive<ID>.java`) |
-| `scripts/explore.py`, `explore_sa.sh`, `explore38.sh`, `explore42.sh`, `explore44.sh`, `explore76.sh` | the explorations of section 3 |
+| `drivers/` | the six style-1 drivers (`Drive<ID>.java`); `Drive42Sinks.java`, 42 with SWAT's sink check (section 3.5) |
+| `drivers/drivers.json`, `drivers/swatprobe/Oracle.java`, `drivers/briefs/` | section 10: the manifest of the 25 drivers (`Drive<ID>.java`, `Drive<ID>Sinks.java` for 14, 17, 38, 76), the driver-side oracles, the briefs the agents got |
+| `scripts/validate.py` | section 10.4: compiles the drivers and checks their oracles concretely |
+| `results/validation.json`, `results/drivers-generation.json` | section 10: the concrete validation runs; per driver, time, tokens and rounds of its generation |
+| `scripts/explore.py`, `explore_sa.sh`, `explore38.sh`, `explore42.sh`, `explore44.sh`, `explore76.sh` | the explorations of section 3 (`explore42sinks.sh`: section 3.5) |
 | `scripts/sa_tests.py` | graphs with the PoV test method as entry |
 | `results/matrix.md` | the full deployability matrix, one row per entry |
 | `results/final_counts.txt`, `results/matrix-full.json` | the counts and the matrix, machine-readable |
@@ -474,5 +806,8 @@ cfg-extraction v0.3.1 with its jars built; about 25 GB of disk; Docker is not ne
    (for 17 add `builds/VUL4J-17/<version>/jars/httpcore-4.4.6.jar`, which the executor instruments
    too; add `--no-callback-targets` for the counts in section 4.1); then run `scripts/explore_sa.sh`
    (14, 17) and `scripts/explore<n>.sh` (38, 42, 44, 76). Style 2 is `explore.py` with `--junit
-   <PoV test>`.
+   <PoV test>`. Section 3.5: `Drive42Sinks` into `explore/cls/42s`, then
+   `scripts/explore42sinks.sh` (it runs the extractor itself).
 6. `python3 scripts/sa_tests.py VUL4J-<n>...` for the graphs with the test method as entry.
+7. Section 10: build the entries of the manifest with `build_one.py` (JDK 8 for all of them), then
+   `python3 scripts/validate.py [ID...] --port <P>` (ports from 20000 up, away from the SV-COMP harness).

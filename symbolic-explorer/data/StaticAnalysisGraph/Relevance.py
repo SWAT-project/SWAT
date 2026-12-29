@@ -24,6 +24,10 @@ Over-approximations that keep this sound:
   harmful) ends the program with an uncaught exception, which SWAT reports, and which rules out
   SAFE (SVCompDriver). A harmful exception that may leave the method makes the branch relevant.
 * A region whose code does not terminate makes its executions time out, which rules out SAFE too.
+* An entry with a caller the graph does not show (GraphIndex.open_entry, e.g. TargetDriver's
+  PARAMETER window): that caller may read whatever the entry returns or leaves behind, and catch
+  whatever it throws. So the entry's return value and every non-local location any code writes are
+  relevant, and every exception that may escape the entry is harmful.
 
 What the static analysis cannot see -- a callback from library code, a static initializer, a branch
 the executor adds (choice branches), an exception the graph does not model -- is caught in dfs,
@@ -33,11 +37,20 @@ region on some path, or when a path ends abnormally inside it.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final, Iterable, Iterator, Literal, Optional, Union
+from typing import Any, Callable, Final, Iterable, Iterator, Literal, Optional, Union
 
-from data.StaticAnalysisGraph.SAGraph import CallStack, ExceptionChain, Location, SANode, is_pseudo
+from data.StaticAnalysisGraph.SAGraph import (LOCATION_SET_REF, CallStack, ExceptionChain, Location, LocationSets,
+                                               SANode, is_location_set, is_pseudo)
 
 ANY: Final = "*"
+
+# Hub pseudo-locations of large data dependencies (see _compute), and from which size a pair gets one.
+HUB: Final = "\0hub:"
+HUB_PAIR_SIZE: Final = 256
+# The pseudo-locations of a location set `@<name>` (see _compute): where facts write it, and where
+# they read it. Both are hubs.
+SET_WRITTEN: Final = HUB + "w" + LOCATION_SET_REF
+SET_READ: Final = HUB + "r" + LOCATION_SET_REF
 
 # Virtual nodes of a method's control-flow graph (see _postdominators): its normal exit, its
 # harmful exceptional exit, and the end both lead to.
@@ -91,8 +104,18 @@ class RelevanceStats:
 class Relevance:
     """Computes SANode.irrelevant, summary_ok and region for every branch of a loaded graph."""
 
-    def __init__(self, nodes: Iterable[SANode]) -> None:
+    def __init__(self, nodes: Iterable[SANode], open_entry: SANode | None = None,
+                 location_sets: LocationSets | None = None) -> None:
         self.nodes = list(nodes)
+        self.open_entry = open_entry  # the entry node, if its caller is unknown (see the module comment)
+        if location_sets is None:  # those of the nodes' graph
+            location_sets = next((n.graph_index.location_sets for n in self.nodes if n.graph_index is not None), {})
+        self.location_sets: LocationSets = location_sets
+        # The sets that hold ANY, and those that hold no location at all (a reference to one is
+        # nothing), directly or through the sets they refer to.
+        self.sets_with_any: frozenset[str] = self._sets_holding(lambda locs: ANY in locs)
+        self.empty_sets: frozenset[str] = (frozenset(self.location_sets)
+                                           - self._sets_holding(lambda locs: any(not is_location_set(l) for l in locs)))
         self.stats = RelevanceStats()
         self.by_method: dict[str, list[SANode]] = {}
         for n in self.nodes:
@@ -106,6 +129,56 @@ class Relevance:
     def scoped(method: str | None, locations: Iterable[Location]) -> set[Location]:
         """The locations, with those local to a method (see is_local) named `<method>|<location>`."""
         return {f"{method}|{loc}" if is_local(loc) else loc for loc in locations}
+
+    # A list of the data-flow facts may refer to a location set (`@<name>`, SAGraph.LocationSets)
+    # instead of listing its locations. Such a set stays one pseudo-location per direction here
+    # instead of being expanded (see _compute): SET_WRITTEN where it is written, SET_READ where it
+    # is read. A written set that holds ANY also writes ANY; an empty set is nothing.
+
+    def written(self, method: str | None, locations: Iterable[Location]) -> set[Location]:
+        """The written side of a pair (see scoped): each set as its SET_WRITTEN, and ANY if it holds it."""
+        if not self.location_sets:
+            return self.scoped(method, locations)
+        out: set[Location] = set()
+        for loc in locations:
+            if is_location_set(loc):
+                name = loc[len(LOCATION_SET_REF):]
+                if name in self.empty_sets:
+                    continue
+                out.add(SET_WRITTEN + name)
+                if name in self.sets_with_any:
+                    out.add(ANY)
+            else:
+                out.add(f"{method}|{loc}" if is_local(loc) else loc)
+        return out
+
+    def read(self, method: str | None, locations: Iterable[Location]) -> set[Location]:
+        """The read side of a pair (see scoped): each set as its SET_READ."""
+        if not self.location_sets:
+            return self.scoped(method, locations)
+        return {SET_READ + loc[len(LOCATION_SET_REF):] if is_location_set(loc)
+                else f"{method}|{loc}" if is_local(loc) else loc for loc in locations
+                if not (is_location_set(loc) and loc[len(LOCATION_SET_REF):] in self.empty_sets)}
+
+    def global_written(self, locations: Iterable[Location]) -> Iterable[Location]:
+        """The global locations of a written side (see written); a set as its SET_WRITTEN."""
+        if not self.location_sets:
+            return (w for w in locations if not is_local(w))
+        return self.written(None, (w for w in locations if not is_local(w)))
+
+    def _sets_holding(self, holds: Callable[[tuple[Location, ...]], bool]) -> frozenset[str]:
+        """The sets whose own locations satisfy `holds`, or that refer to such a set (transitively)."""
+        refs = {name: [l[len(LOCATION_SET_REF):] for l in locs if is_location_set(l)]
+                for name, locs in self.location_sets.items()}
+        found = {name for name, locs in self.location_sets.items() if holds(locs)}
+        changed = True
+        while changed:
+            changed = False
+            for name, rs in refs.items():
+                if name not in found and any(r in found for r in rs):
+                    found.add(name)
+                    changed = True
+        return frozenset(found)
 
     # --- exceptions ----------------------------------------------------------------------------
 
@@ -132,6 +205,8 @@ class Relevance:
                         found.add(h)
             handlers[chain] = found
         harmful: set[ExceptionChain] = set()
+        if self.open_entry is not None:
+            harmful |= set(self.open_entry.escapes)  # the unknown caller may catch them
         changed = True
         while changed:
             changed = False
@@ -346,7 +421,7 @@ class Relevance:
         for m, ns in self.by_method.items():
             for n in ns:
                 for written, _ in n.dataflow:
-                    global_writes[m].update(w for w in written if not is_local(w))
+                    global_writes[m].update(self.global_written(written))
         changed = True
         while changed:
             changed = False
@@ -362,13 +437,42 @@ class Relevance:
         self._method_terminates = terminates
         self._compute_harmful()
 
-        # The data dependencies: each written location on what it may be computed from.
+        # The data dependencies: each written location on what it may be computed from. A large
+        # pair (a library call that may call back writes and reads thousands of fields) goes
+        # through a hub, a pseudo-location of its own: each written location depends on the hub,
+        # the hub on what is read. The same locations become relevant as with the product, which
+        # would take |written| * |read| steps; hubs are left out of relevant_locations.
         deps: dict[Location, set[Location]] = {}
         star_reads: set[Location] = set()
+        hubs = 0
+        # A location set stays two hubs: reading it reads its locations (SET_READ depends on them),
+        # and each of its locations depends on its SET_WRITTEN, on which every pair writing the set
+        # makes its written locations depend. So a location of the set is relevant iff its
+        # SET_WRITTEN is, and the same locations become relevant as with the sets expanded. A set
+        # referring to another: the same, one level at a time.
+        for name, locs in self.location_sets.items():
+            if name in self.empty_sets:
+                continue
+            reads = deps.setdefault(SET_READ + name, set())
+            for loc in locs:
+                if is_location_set(loc) and loc[len(LOCATION_SET_REF):] in self.empty_sets:
+                    continue
+                if is_location_set(loc):
+                    reads.add(SET_READ + loc[len(LOCATION_SET_REF):])
+                    deps.setdefault(SET_WRITTEN + loc[len(LOCATION_SET_REF):], set()).add(SET_WRITTEN + name)
+                else:
+                    reads.add(loc)
+                    deps.setdefault(loc, set()).add(SET_WRITTEN + name)
 
         def depend(written: set[Location], read: set[Location]) -> None:
+            nonlocal hubs
             if ANY in written:
                 star_reads.update(read)
+            if len(written) > 1 and len(read) > 1 and len(written) * len(read) > HUB_PAIR_SIZE:
+                hub = f"{HUB}{hubs}"
+                hubs += 1
+                deps[hub] = set(read)
+                read = {hub}
             for w in written:
                 deps.setdefault(w, set()).update(read)
 
@@ -384,7 +488,7 @@ class Relevance:
         for n in nodes:
             method = n.method
             for written, read in n.dataflow:
-                depend(self.scoped(method, written), self.scoped(method, read))
+                depend(self.written(method, written), self.read(method, read))
             if n.call is not None and n.is_call_site():
                 args = n.call.get("args", [])
                 base = n.call.get("base", [])
@@ -448,7 +552,7 @@ class Relevance:
                 cmethods: set[Method] = set()
                 for x in region_nodes:
                     for written, _ in x.dataflow:
-                        writes |= self.scoped(m, written)
+                        writes |= self.written(m, written)
                     if x.isTarget or x.isIncomplete:
                         reaches_target = True
                     if x.terminates:
@@ -491,7 +595,7 @@ class Relevance:
         for n in nodes:
             if n.isTarget or n.isIncomplete:
                 for _, read in n.dataflow:
-                    add(self.scoped(n.method, read))
+                    add(self.read(n.method, read))
                 add(self.scoped(n.method, n.control))
                 if n.is_call_site() and n.call is not None:
                     for arg in n.call.get("args", []):
@@ -499,6 +603,13 @@ class Relevance:
                     add(self.scoped(n.method, n.call.get("base", [])))
             if n.terminates:
                 add(self.scoped(n.method, n.control))
+        if self.open_entry is not None:
+            # The unknown caller may read the entry's result and any state the code leaves behind
+            add({f"{self.open_entry.method}|ret"})
+            # (as read: a set's locations, not its SET_WRITTEN)
+            add({w for n in nodes for written, _ in n.dataflow
+                 for w in (self.read(None, (w for w in written if not is_local(w))) if self.location_sets
+                           else self.global_written(written))})
         decided_dispatchers: set[SANode] = set()
         for n, receiver in dispatchers.items():
             if any(e.reachesTargetSameLevel or terminates.get(e.method) for e in n.callees):
@@ -512,7 +623,7 @@ class Relevance:
                 return self.scoped(n.method, n.control)
             read = set(self.scoped(n.method, n.control))
             for _, r in n.dataflow:
-                read |= self.scoped(n.method, r)
+                read |= self.read(n.method, r)
             if n.call is not None:
                 for arg in n.call.get("args", []):
                     read |= self.scoped(n.method, arg)
@@ -564,7 +675,8 @@ class Relevance:
                     add(receiver)
                     changed = True
         self.stats.all_relevant = everything
-        self.relevant_locations = relevant_locations
+        self.relevant_locations = ({l for l in relevant_locations if not l.startswith(HUB)}
+                                   if hubs or self.location_sets else relevant_locations)
 
         # Branches whose regions change nothing relevant but locals of their own method: a loop head
         # whose loop the executor summarized (closed forms of its locals) while its body also does

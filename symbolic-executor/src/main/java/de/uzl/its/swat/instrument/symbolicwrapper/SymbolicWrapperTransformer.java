@@ -2,6 +2,7 @@ package de.uzl.its.swat.instrument.symbolicwrapper;
 
 import ch.qos.logback.classic.Logger;
 import de.uzl.its.swat.common.ErrorHandler;
+import de.uzl.its.swat.common.TrackingGuard;
 import de.uzl.its.swat.common.PrintBox;
 import de.uzl.its.swat.common.exceptions.SWATAssert;
 import de.uzl.its.swat.common.Util;
@@ -117,7 +118,17 @@ public class SymbolicWrapperTransformer implements ClassFileTransformer {
             if (getPrintBox().isContentPresent()) logger.debug(getPrintBox().toString());
             return cw.toByteArray();
 
+        } catch (org.objectweb.asm.MethodTooLargeException e) {
+            // The instrumented method fitted, but not with the wrapper (init, terminate, a
+            // try/catch) around it. It cannot be left uninstrumented any more (that is decided in
+            // InstructionTransformer), and without the wrapper the entry point would run
+            // untracked: halt (exitOnError), or stop tracking so that no trace leads to SAFE.
+            String msg = "[SYMBOLIC WRAPPER] Entry method " + cname + "." + e.getMethodName() + e.getDescriptor()
+                    + " is too large once instrumented and wrapped (" + e.getCodeSize() + " bytes)";
+            TrackingGuard.stop(msg);
+            new ErrorHandler().handleException(msg, e);
         } catch (Throwable t) {
+            TrackingGuard.stop("class " + cname + " could not be wrapped: " + t);
             new ErrorHandler().handleException("Error while instrumenting class: " + cname, t);
         }
 

@@ -33,6 +33,15 @@ def task_rel_dir(ver_task: VerificationTask) -> Path:
     return ver_task['file_path'].parent.resolve().relative_to(ver_task['benchmark_root'])
 
 
+def sinks_option(task_file: Path, data: dict[str, Any]) -> str | None:
+    """The task's sink list (options: swat-sinks): 'default', or a file relative to the task file."""
+    value = (data.get('options') or {}).get('swat-sinks')
+    if not value:
+        return None
+    value = str(value)
+    return value if value == 'default' else str((Path(task_file).parent / value).resolve())
+
+
 def extract_testcases(path: Path) -> list[VerificationTask]:
     ver_tasks: list[VerificationTask] = []
     root = benchmark_root(path)
@@ -62,6 +71,9 @@ def extract_testcases(path: Path) -> list[VerificationTask]:
                     # swat-benchmarks tasks whose labels assume their hand-written facts
                     # (options: swat-user-facts: true; see the explorer's --user-facts)
                     'user_facts': bool((data.get('options') or {}).get('swat-user-facts', False)),
+                    # swat-benchmarks tasks whose labels assume sink checks (options: swat-sinks:
+                    # default, or a list file relative to the task; see the explorer's --sinks)
+                    'sinks': sinks_option(file_path, data),
                 }
                 ver_tasks.append(ver_task)
 

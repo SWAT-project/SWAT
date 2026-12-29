@@ -91,7 +91,7 @@ public class DummyInstructionProcessor implements InstructionProcessor {
 
     public void CLINIT(long iid, int cIdx, long invokeId) {}
 
-    public void UNPACK_INVOKE_PARAMETER(long iid) {}
+    public void UNPACK_INVOKE_PARAMETER(Object[] args, long iid) {}
 
     public void SET_FIELD_REFLECTION(String owner, String name, String desc, String reflectFieldName, String reflectObjectOwner, boolean isWideOperand, int modifiers, long iid, long invokeId) {}
 

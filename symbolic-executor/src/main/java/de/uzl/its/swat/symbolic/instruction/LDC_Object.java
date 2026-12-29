@@ -18,11 +18,16 @@ public class LDC_Object extends Instruction {
      *
      * @param iid instruction id.
      * @param c the address of the object that's loaded
+     * @param obj the object (for the identity check of the shadow heap)
      */
-    public LDC_Object(long iid, int c) {
+    public LDC_Object(long iid, int c, Object obj) {
         super(iid);
         this.c = c;
+        this.obj = obj;
     }
+
+    // The object that's loaded
+    public final transient Object obj;
 
     /**
      * Accept method for the visitor.

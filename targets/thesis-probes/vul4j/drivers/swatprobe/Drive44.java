@@ -2,13 +2,16 @@ package swatprobe;
 
 import org.owasp.esapi.codecs.PercentCodec;
 
-/** CVE-2013-5960 family (VUL4J-44): PercentCodec.encodeCharacter ignores the immune characters and
- *  percent-encodes them anyway. Oracle: a character from the immune set comes back changed. */
+/** VUL4J-44 (CVE-2013-5960 entry, CWE-310; the property is CWE-116): PercentCodec.encodeCharacter ignores
+ *  the immune characters it is given and percent-encodes them anyway. Input: the character to encode.
+ *  Seed (rule S2): 'a' (the PoV's immune '%' replaced by a letter). Oracle: Oracle.keepsImmune: a character
+ *  from the immune set comes back unchanged. */
 public class Drive44 {
     static final char[] IMMUNE = {'%', '!', '$', '*', '+', '-', '.', '=', '?', '@', '^', '_', '|', '~'};
 
     public static void main(String[] args) {
-        try { drive(args.length > 0 ? args[0].charAt(0) : 'a'); } catch (AssertionError e) { /* reported by the marker */ }
+        try { drive(args.length > 0 ? args[0].charAt(0) : 'a'); }
+        catch (AssertionError e) { /* reported by its line */ }
     }
 
     public static void drive(char c) {
@@ -17,9 +20,6 @@ public class Drive44 {
         for (int i = 0; i < IMMUNE.length; i++) {
             if (IMMUNE[i] == c) { immune = true; }
         }
-        if (immune && !(r.length() == 1 && r.charAt(0) == c)) {
-            System.out.println("SWAT-PROBE-VIOLATION immune character encoded: " + r);
-            throw new AssertionError("SWAT-PROBE-VIOLATION");
-        }
+        Oracle.keepsImmune(c, immune, r);
     }
 }

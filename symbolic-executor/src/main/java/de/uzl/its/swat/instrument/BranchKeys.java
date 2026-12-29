@@ -29,6 +29,11 @@ public final class BranchKeys {
         keys.put(iid, key);
     }
 
+    /** Forgets the keys of a class's instructions (see GlobalStateForInstrumentation.forgetClass). */
+    static void forgetClass(long cid) {
+        keys.keySet().removeIf(iid -> GlobalStateForInstrumentation.extractCid(iid) == cid);
+    }
+
     /** The key of the instruction that recorded {@code iid} (loop and switch bits are ignored), or null. */
     public static String keyOf(long iid) {
         return keys.get(GlobalStateForInstrumentation.baseIid(iid));

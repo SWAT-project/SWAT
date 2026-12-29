@@ -1,5 +1,6 @@
 import os
 import re
+import shlex
 import json
 import copy
 import signal
@@ -15,6 +16,7 @@ from solver.SolverHandler import SATResult
 from strategy.StrategyService import StrategyService
 from data.StaticAnalysisGraph.SAGraph import SAGraph
 from svcomp.StaticPreAnalysis import StaticPreAnalysis
+from svcomp.InstrumentationScope import resolve as resolve_scope
 
 import log
 logger = log.get_logger()
@@ -854,6 +856,13 @@ class HTTPDriver:
 
     def load_sa_graph(self):
         """Runs the static pre-analysis for the endpoint (--sa-entry) and adopts its graph."""
+        if self.sa.enabled and not self.args.sa_file:
+            # The target server runs outside SWAT: its scope is the one of --config and of the -D
+            # options of --jvm-args (give the server's there), read with --agent
+            defines = [a for a in shlex.split(getattr(self.args, 'jvm_args', '') or '') if a.startswith('-D')]
+            self.sa.scope, self.sa.scope_reason = resolve_scope(
+                self.args, None, getattr(self.args, 'java_path', None), getattr(self.args, 'agent', None),
+                getattr(self.args, 'config', None), defines)
         self.sa.start()
         self.sa.wait()
         graph = self.sa.take_graph()
@@ -875,6 +884,10 @@ class HTTPDriver:
             return Verdict.UNKNOWN
         if tree.symbolic_context_loss or tree.symbolic_precision_loss:
             logger.warning(f'[HTTP DRIVER] Found symbolic context or precision loss')
+            return Verdict.UNKNOWN
+        refuting = self.sa_graph.refuted_by_callbacks(tree.callbacks) if self.sa_graph.entry_node is not None else []
+        if refuting:
+            logger.warning(f'[HTTP DRIVER] A request refuted the static pre-analysis: {"; ".join(refuting[:5])}')
             return Verdict.UNKNOWN
         return verdict
 

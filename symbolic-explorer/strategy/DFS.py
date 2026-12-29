@@ -127,7 +127,9 @@ def dfs(tree: Tree | None, root: Node | Leaf | None, solved_branches: AbstractSe
             # library call that threw, an Error) right before this node: the graph cannot say
             # where execution went, so the walk is lost -- until it finds the graph again by key
             # (resync, in _pair). The UNMODELLED_EXCEPTION marker itself is no tree node
-            # (Tree.structural), so that runs which do and do not throw share the tree.
+            # (Tree.structural), so that runs which do and do not throw share the tree. The same
+            # for UNTRACKED_CODE: a method the executor left uninstrumented ran, whose branches
+            # the trace does not have.
             sa_node, sa_stack = None, None
 
         if node.kind == "Special":

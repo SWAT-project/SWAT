@@ -34,6 +34,11 @@ class SymbolicTrace {
     // If true, reference equality semantics may have changed due to comparing user-de-interned strings.
     private boolean referenceSemanticChange = false;
 
+    // The callbacks from library code into application code, as "<method> <call site key>" (see
+    // SymbolicTraceHandler.recordCallback); at most MAX_CALLBACKS, then callbacksOverflowed.
+    private final java.util.Set<String> callbacks = new java.util.LinkedHashSet<>();
+    private boolean callbacksOverflowed = false;
+
     /** Creates a new SymbolicTrace. */
     public SymbolicTrace() {
         this.inputs = new ArrayList<>();
