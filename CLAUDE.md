@@ -73,6 +73,10 @@ harness comparison (steps 3-5), not only the unit tests.
    ```
    swat-benchmarks includes the soundness suites (`sa-soundness`, `relevance-soundness`,
    `loop-summary-soundness`); for a quick first check run just those with `--suite <name>`.
+   **Waiting for a run:** a run you started with `run_in_background` notifies you when it exits:
+   don't add a watcher. Otherwise wait on its results file (`runs/run_*/results/results_<prp>_*.json`)
+   or its PID. Never `pgrep -f '<pattern>'` from a shell whose own command line contains the pattern
+   (loops and counts alike): it finds itself; write `'[s]vcomp.py test run'`.
 5. **Compare task by task:** `./scripts/svcomp analyze compare <new results.json> <baseline
    results.json>` (files under `runs/run_<timestamp>/results/`). **Zero new false SAFE**
    (`violation -> safe`) is a hard requirement; explain every changed verdict (a known flaky task,
