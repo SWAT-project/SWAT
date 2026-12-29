@@ -9,7 +9,7 @@ import okhttp3.HttpUrl;
  *  Oracle: SWAT sink check url at okhttp3/HttpUrl.resolve(String) in RequestBuilder.get (a canary segment
  *  right after a ".." segment of the relative reference).
  *  Package retrofit2: RequestBuilder and its methods are package-private. */
-public class Drive76Sinks {
+public class Drive76 {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "po%20ng"); }
         catch (AssertionError e) { /* reported by its line */ }

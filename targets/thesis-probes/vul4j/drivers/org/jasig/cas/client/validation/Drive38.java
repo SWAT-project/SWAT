@@ -12,7 +12,7 @@ import org.jasig.cas.client.ssl.HttpURLConnectionFactory;
  *  Oracle: SWAT sink check url at java/net/URL.<init> in AbstractUrlBasedTicketValidator.validate.
  *  No network: the validator's URL connection factory (its documented extension point) answers like the
  *  test server of Cas10TicketValidatorTests#testNoResponse ("no"), so validate rejects the ticket. */
-public class Drive38Sinks {
+public class Drive38 {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "ST-1-abc-cas01.example.org"); }
         catch (AssertionError e) { /* reported by its line */ }

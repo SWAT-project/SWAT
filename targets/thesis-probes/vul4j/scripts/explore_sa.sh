@@ -1,6 +1,6 @@
 #!/bin/bash
 # Style-1 explorations of entries 14 and 17: nosa, sa, sa + rank-distance, both versions, all at once.
-# Inputs: compiled drivers in $W/explore/cls/{14a,17a}, driver graphs in $W/sa/<n>-<ver>/ (cfg-extraction,
+# Inputs: compiled drivers in $W/explore/cls/{14a,17a} (from drivers/legacy/swatprobe/), driver graphs in $W/sa/<n>-<ver>/ (cfg-extraction,
 # entry <driver> drive inter). Outputs: $W/explore/runs/VUL4J-<n>-<ver>-<tag>/ (explore.py).
 W=${PROBE_DIR:-$(cd "$(dirname "$0")/.." && pwd)}   # work directory: a copy of this probe directory
 cd $W

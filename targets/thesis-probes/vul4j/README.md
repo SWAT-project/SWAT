@@ -115,13 +115,13 @@ Test-seeded exploration with TargetDriver (`SymbolicExplorer.py -m annotation`, 
 styles:
 
 1. **A driver with a sink check (the style that works).** Per vulnerability a 20-40 line class
-   (`drivers/`) whose `main` calls `drive(<input>)` once with a benign seed taken from the PoV or
-   its neighbours. `drive` calls the library the way the PoV does and ends with an oracle that
-   encodes the vulnerability as a property, not as the PoV's expected value: it prints
-   `SWAT-PROBE-VIOLATION` and throws an `AssertionError` (so that the extractor sees an assertion
-   point). The symbolic window is `drive`, so each run has one window and one trace. Verdict:
-   VIOLATION if the marker is printed; SAFE only if every symbolic branch was tried and the tree has
-   no context loss, precision loss or SA desync; else UNKNOWN.
+   (`drivers/legacy/` for 14, 17, 38, 42, 76; see section 10.3) whose `main` calls `drive(<input>)`
+   once with a benign seed taken from the PoV or its neighbours. `drive` calls the library the way
+   the PoV does and ends with an oracle that encodes the vulnerability as a property, not as the
+   PoV's expected value: it prints `SWAT-PROBE-VIOLATION` and throws an `AssertionError` (so that
+   the extractor sees an assertion point). The symbolic window is `drive`, so each run has one
+   window and one trace. Verdict: VIOLATION if the marker is printed; SAFE only if every symbolic
+   branch was tried and the tree has no context loss, precision loss or SA desync; else UNKNOWN.
 2. **The PoV test itself as the driver:** `ProbeRunner <PoV test>` as the main class, PARAMETER on
    the library method that receives the input, the PoV's own assertion as the oracle.
 
@@ -201,7 +201,8 @@ call a separate input `String_0`, `String_001`, ...), which the TargetDriver tre
 
 ### 3.5 Entry 42 with SWAT's sink checks (after the probe)
 
-`drivers/swatprobe/Drive42Sinks.java` is Drive42 without the hand-written tokenizer: it calls
+`Drive42Sinks` (now `drivers/swatprobe/Drive42.java`, section 10.3) is the legacy Drive42 without
+the hand-written tokenizer: it calls
 `Commandline.execute()` (`PATH` pointing nowhere), and the oracle is SWAT's sink check
 (`explore.py --sinks default`: TargetDriver's `--sinks default --prepare-classes`), which the
 executor inserts before the `Runtime.exec` call inside plexus: a violation if `/bin/sh -c` would
@@ -218,7 +219,7 @@ the extractor with `--sinks`:
   vulnerable version violates in run 1 (`SWAT sink violation: command at java/lang/Runtime.exec(...)
   in org.codehaus.plexus.util.cli.Commandline.execute line 636: /bin/echo 'a';PWN;'b'`), the fixed
   one does not.
-- **Vulnerable: no longer found from the benign seed** (Drive42: run 7, 4 with rank-distance). Also
+- **Vulnerable: no longer found from the benign seed** (legacy Drive42: run 7, 4 with rank-distance). Also
   not in 900 s, nor with `--search-order dfs`, `generational` or `shallow` (SA + rank-distance,
   600 s, 23-246 runs). The hand-written check flagged any shell metacharacter outside quotes; the
   sink check needs the canary as a command word, so the argument must begin and end with `'` (then
@@ -229,7 +230,7 @@ the extractor with `--sinks`:
   still no violation.
 - **Fixed: exhausted after one run.** The fix also changed `Commandline.execute()`: it passes
   `getCommandline()` (`/bin/echo` and the argument, no shell) to `Runtime.exec`, so the check sees
-  no script and the run has no symbolic branch. Drive42 checked `getShellCommandline()[2]`, which
+  no script and the run has no symbolic branch. The legacy Drive42 checked `getShellCommandline()[2]`, which
   the fixed version no longer executes (its 442 s went mostly into 7 Z3 queries at the timeout). Not
   SAFE only because `Vector.copyInto` (in `Commandline.getArguments`, not modelled) loses context;
   without SA also because no graph checked the calls through owners the sink list does not name.
@@ -575,7 +576,7 @@ before any exploration. Branch `niklas/vul4j-drivers` in both repositories, on t
 
 38 candidates (section 6 plus the Struts, Jenkins and Spring entries and the zip-slip ones) were
 surveyed from their patches and PoV tests (three read-only agents, brief `drivers/briefs/survey.md`).
-25 have a driver now; 42's (`Drive42Sinks`, section 3.5) existed and was only added to the manifest.
+25 have a driver now; 42's (then `Drive42Sinks`, section 3.5) existed and was only added to the manifest.
 
 | class | oracle | entries |
 |---|---|---|
@@ -660,6 +661,14 @@ the attack replaced by letters: 44, 56, 66, 69). Where the library returns its r
 calling the sink (a sanitizer, an encoder, a resolver), the driver passes it to the sink an
 application would call. `drivers/drivers.json` is the manifest: input, seed and rule, oracle,
 sinks, include packages, the inputs that must violate and those that must not.
+
+Names: the manifest driver of entry `<ID>` is `drivers/<package>/Drive<ID>.java`, whatever its oracle
+(SWAT's sink check, `Oracle`, or its own). The earlier drivers of section 3 for 14, 17, 38, 42 and 76,
+with hand-written checks, are in `drivers/legacy/` under their original class names (so a legacy
+driver and the manifest driver of the same entry share a class name): `Drive<ID>` in sections 3 and 4,
+`results/sa.json` and `results/explore.json` means the legacy one. Until 2026-12-29 the manifest
+drivers of these five entries were named `Drive<ID>Sinks`, as in section 3.5 and
+`results/validation.json`.
 
 Generation: one background agent per entry (Claude, the session's model), given the brief, the
 entry's survey record and a port range; it wrote the driver and its manifest entry and iterated until
@@ -771,8 +780,8 @@ TargetDriver read and this branch ignores. Added since: `explore.py --rlimit`, `
 | `scripts/run_pov.py`, `sweep_one.sh`, `stage2_sweep.sh`, `retry_wa.sh`, `c_only.sh` | the deployability runs (a), (b), `bea`, (c) |
 | `scripts/final_counts.py`, `matrix_md.py` | the counts and the matrix of section 2 |
 | `runner/src/ProbeRunner.java` | runs single JUnit 3/4 test methods |
-| `drivers/` | the six style-1 drivers (`Drive<ID>.java`); `Drive42Sinks.java`, 42 with SWAT's sink check (section 3.5) |
-| `drivers/drivers.json`, `drivers/swatprobe/Oracle.java`, `drivers/briefs/` | section 10: the manifest of the 25 drivers (`Drive<ID>.java`, `Drive<ID>Sinks.java` for 14, 17, 38, 76), the driver-side oracles, the briefs the agents got |
+| `drivers/legacy/` | the style-1 drivers of section 3 for 14, 17, 38, 42, 76, with hand-written checks (44's is `drivers/swatprobe/Drive44.java`) |
+| `drivers/drivers.json`, `drivers/swatprobe/Oracle.java`, `drivers/briefs/` | section 10: the manifest of the 25 drivers (`Drive<ID>.java`; 42's is the one of section 3.5), the driver-side oracles, the briefs the agents got |
 | `scripts/validate.py` | section 10.4: compiles the drivers and checks their oracles concretely |
 | `results/validation.json`, `results/drivers-generation.json` | section 10: the concrete validation runs; per driver, time, tokens and rounds of its generation |
 | `scripts/explore.py`, `explore_sa.sh`, `explore38.sh`, `explore42.sh`, `explore44.sh`, `explore76.sh` | the explorations of section 3 (`explore42sinks.sh`: section 3.5) |
@@ -800,13 +809,14 @@ cfg-extraction v0.3.1 with its jars built; about 25 GB of disk; Docker is not ne
 4. `scripts/sweep_one.sh VUL4J-<n>` per entry (`stage2_sweep.sh` runs it as builds finish),
    `scripts/retry_wa.sh VUL4J-<n>` for the JDK 17 workarounds, then `python3 scripts/final_counts.py`
    and `python3 scripts/matrix_md.py`.
-5. Explorations: compile each driver with `javac --release 8` against
-   `builds/VUL4J-<n>/vuln/classes` and its `cp.txt` into `explore/cls/<n>a`; build its graphs with
+5. Explorations: compile each driver of section 3 (`drivers/legacy/`, and 44's) with
+   `javac --release 8` against `builds/VUL4J-<n>/vuln/classes` and its `cp.txt` into
+   `explore/cls/<n>a`; build its graphs with
    `java -jar $CFG_DIR/build/libs/cfg-extractor-1.0-SNAPSHOT-all.jar explore/cls/<n>a:builds/VUL4J-<n>/<version>/classes sa/<n>-<version> <driver class> drive inter`
    (for 17 add `builds/VUL4J-17/<version>/jars/httpcore-4.4.6.jar`, which the executor instruments
    too; add `--no-callback-targets` for the counts in section 4.1); then run `scripts/explore_sa.sh`
    (14, 17) and `scripts/explore<n>.sh` (38, 42, 44, 76). Style 2 is `explore.py` with `--junit
-   <PoV test>`. Section 3.5: `Drive42Sinks` into `explore/cls/42s`, then
+   <PoV test>`. Section 3.5: `drivers/swatprobe/Drive42.java` into `explore/cls/42s`, then
    `scripts/explore42sinks.sh` (it runs the extractor itself).
 6. `python3 scripts/sa_tests.py VUL4J-<n>...` for the graphs with the test method as entry.
 7. Section 10: build the entries of the manifest with `build_one.py` (JDK 8 for all of them), then

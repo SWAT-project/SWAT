@@ -31,15 +31,15 @@
   "vid": "VUL4J-14",
   "cve": "CVE-2021-29425",
   "cwe": "CWE-20",
-  "driver": "swatprobe.Drive14Sinks",
-  "source": "swatprobe/Drive14Sinks.java",
-  "sym": "swatprobe/Drive14Sinks:drive",
+  "driver": "swatprobe.Drive14",
+  "source": "swatprobe/Drive14.java",
+  "sym": "swatprobe/Drive14:drive",
   "include": "org/apache/commons/io:swatprobe",
   "input": "String",
   "seed": "//server/a/b.txt",
-  "seed_rule": "S1: FilenameUtilsTestCase (UNC names; seed of Drive14)",
+  "seed_rule": "S1: FilenameUtilsTestCase (UNC names; seed of legacy/swatprobe/Drive14)",
   "pov_input": "//../foo, \\\\..\\foo (canary form //../PWN, \\\\..\\PWN)",
-  "oracle": "sink:subpath at java/io/File.<init>(String,String) in Drive14Sinks.drive",
+  "oracle": "sink:subpath at java/io/File.<init>(String,String) in Drive14.drive",
   "sinks": "default",
   "violate": [
    "//../PWN",
@@ -53,15 +53,15 @@
   "extra_cp": [],
   "jdk17_compat": false,
   "extra": "",
-  "notes": "normalize() returns its result; the driver joins it to a fixed base with new File(base, name) as an application sanitizing a file name would. Drive14 (hand-written UNC-host oracle) stays for the earlier results."
+  "notes": "normalize() returns its result; the driver joins it to a fixed base with new File(base, name) as an application sanitizing a file name would. legacy/swatprobe/Drive14.java (hand-written UNC-host oracle, same class name) is the earlier driver of README section 3."
  },
  "17": {
   "vid": "VUL4J-17",
   "cve": "HTTPCLIENT-1803 (no CVE)",
   "cwe": "CWE-20",
-  "driver": "swatprobe.Drive17Sinks",
-  "source": "swatprobe/Drive17Sinks.java",
-  "sym": "swatprobe/Drive17Sinks:drive",
+  "driver": "swatprobe.Drive17",
+  "source": "swatprobe/Drive17.java",
+  "sym": "swatprobe/Drive17:drive",
   "include": "org/apache/http:swatprobe",
   "input": "String",
   "seed": "/path",
@@ -83,7 +83,7 @@
   "extra_cp": [],
   "jdk17_compat": false,
   "extra": "",
-  "notes": "Drive17 (hand-written authority check, README 3.2) stays; this is its sink-check variant. httpcore-4.4.6.jar is already in builds/VUL4J-17/<ver>/cp.txt, so extra_cp is empty. Call sequence differs from the PoV: new URIBuilder() + setScheme/setHost/setPath(input) instead of new URIBuilder(path).setHost(...)."
+  "notes": "legacy/swatprobe/Drive17.java (hand-written authority check, same class name) is the earlier driver of README 3.2. httpcore-4.4.6.jar is already in builds/VUL4J-17/<ver>/cp.txt, so extra_cp is empty. Call sequence differs from the PoV: new URIBuilder() + setScheme/setHost/setPath(input) instead of new URIBuilder(path).setHost(...)."
  },
  "18": {
   "vid": "VUL4J-18",
@@ -169,9 +169,9 @@
   "vid": "VUL4J-38",
   "cve": "CVE-2014-4172",
   "cwe": "CWE-74",
-  "driver": "org.jasig.cas.client.validation.Drive38Sinks",
-  "source": "org/jasig/cas/client/validation/Drive38Sinks.java",
-  "sym": "org/jasig/cas/client/validation/Drive38Sinks:drive",
+  "driver": "org.jasig.cas.client.validation.Drive38",
+  "source": "org/jasig/cas/client/validation/Drive38.java",
+  "sym": "org/jasig/cas/client/validation/Drive38:drive",
   "include": "org/jasig/cas/client:swatprobe",
   "input": "String",
   "seed": "ST-1-abc-cas01.example.org",
@@ -189,7 +189,7 @@
   "extra_cp": [],
   "jdk17_compat": false,
   "extra": "",
-  "notes": "Drive38 (hand-written check on constructValidationUrl) stays; this is the sink-check driver. The URL connection factory is replaced by a stub answering \"no\" (as the test server of testNoResponse), so there is no network access and validate ends in TicketValidationException."
+  "notes": "legacy/org/jasig/cas/client/validation/Drive38.java (hand-written check on constructValidationUrl, same class name) is the earlier driver of README section 3. The URL connection factory is replaced by a stub answering \"no\" (as the test server of testNoResponse), so there is no network access and validate ends in TicketValidationException."
  },
  "41": {
   "vid": "VUL4J-41",
@@ -223,9 +223,9 @@
   "vid": "VUL4J-42",
   "cve": "CVE-2017-1000487",
   "cwe": "CWE-78",
-  "driver": "swatprobe.Drive42Sinks",
-  "source": "swatprobe/Drive42Sinks.java",
-  "sym": "swatprobe/Drive42Sinks:drive",
+  "driver": "swatprobe.Drive42",
+  "source": "swatprobe/Drive42.java",
+  "sym": "swatprobe/Drive42:drive",
   "include": "org/codehaus/plexus/util:swatprobe",
   "input": "String",
   "seed": "hello world",
@@ -243,7 +243,7 @@
   "extra_cp": [],
   "jdk17_compat": false,
   "extra": "",
-  "notes": "written by hand in the follow-up of 2026-12-20 (README 3.5), before this manifest"
+  "notes": "written by hand in the follow-up of 2026-12-20 (README 3.5, as Drive42Sinks), before this manifest; legacy/swatprobe/Drive42.java (hand-written tokenizer, same class name) is the earlier driver of README section 3"
  },
  "43": {
   "vid": "VUL4J-43",
@@ -627,9 +627,9 @@
   "vid": "VUL4J-76",
   "cve": "CVE-2018-1000850",
   "cwe": "CWE-22",
-  "driver": "retrofit2.Drive76Sinks",
-  "source": "retrofit2/Drive76Sinks.java",
-  "sym": "retrofit2/Drive76Sinks:drive",
+  "driver": "retrofit2.Drive76",
+  "source": "retrofit2/Drive76.java",
+  "sym": "retrofit2/Drive76:drive",
   "include": "retrofit2:swatprobe",
   "input": "String",
   "seed": "po%20ng",
@@ -649,7 +649,7 @@
   "extra_cp": [],
   "jdk17_compat": false,
   "extra": "",
-  "notes": "encoded=true path parameter as the PoV test encodedPathParametersAndPathTraversal; okhttp stays uninstrumented, the check is inserted at retrofit's call of HttpUrl.resolve(relativeUrl). Drive76 (encoded=false, hand oracle) is the earlier driver of README section 3."
+  "notes": "encoded=true path parameter as the PoV test encodedPathParametersAndPathTraversal; okhttp stays uninstrumented, the check is inserted at retrofit's call of HttpUrl.resolve(relativeUrl). legacy/retrofit2/Drive76.java (encoded=false, hand oracle, same class name) is the earlier driver of README section 3."
  },
  "79": {
   "vid": "VUL4J-79",

@@ -1507,13 +1507,13 @@ byte for byte, as the old one (the config hash of a run without sinks is the old
 sv-benchmarks/java: 1228/1228 classpaths; the pre-check jar's classes are unchanged. `check-prepare.py --sinks
 default` on the suite: 19/19 (prepared oracle equals the agent's load-time rewrite).
 
-Vul4J 42 (plexus-utils command injection, `Drive42Sinks`: `Commandline.execute()` instead of the
-hand-written tokenizer, `--sinks default --prepare-classes`, the check is the one inserted before
-`Runtime.exec` inside plexus; Vul4J README, section 3.5): the oracle catches the PoV-like input in
-run 1, but the vulnerable version is no longer found from the benign seed in 600 s (no SA, SA,
-SA + rank-distance; the canary must become a command word, and most of the time goes into Z3
-string queries); the fixed version is exhausted after one run (its `execute()` runs no shell), not
-SAFE only because of context loss in `Vector.copyInto`.
+Vul4J 42 (plexus-utils command injection, `Drive42Sinks`, since renamed `Drive42`:
+`Commandline.execute()` instead of the hand-written tokenizer, `--sinks default --prepare-classes`,
+the check is the one inserted before `Runtime.exec` inside plexus; Vul4J README, section 3.5): the
+oracle catches the PoV-like input in run 1, but the vulnerable version is no longer found from the
+benign seed in 600 s (no SA, SA, SA + rank-distance; the canary must become a command word, and most
+of the time goes into Z3 string queries); the fixed version is exhausted after one run (its
+`execute()` runs no shell), not SAFE only because of context loss in `Vector.copyInto`.
 
 Harness pairs (valid-assert, base vs change) still to run.
 
