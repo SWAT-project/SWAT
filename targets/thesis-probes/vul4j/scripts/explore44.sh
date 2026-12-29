@@ -1,6 +1,6 @@
 #!/bin/bash
 # Style-1 explorations of entry 44: nosa, sa, sa + rank-distance, both versions, all at once.
-# Inputs: the compiled driver in $W/explore/cls/44a, driver graphs in $W/sa/44-<ver>/.
+# Inputs: the compiled driver in $W/explore/cls/44a (from drivers/legacy/swatprobe/), driver graphs in $W/sa/44-<ver>/.
 # Outputs: $W/explore/runs/VUL4J-44-<ver>-<tag>/ (explore.py).
 W=${PROBE_DIR:-$(cd "$(dirname "$0")/.." && pwd)}   # work directory: a copy of this probe directory
 cd $W

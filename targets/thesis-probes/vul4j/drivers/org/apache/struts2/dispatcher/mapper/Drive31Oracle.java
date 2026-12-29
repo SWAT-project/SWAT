@@ -10,7 +10,7 @@ import swatprobe.Oracle;
  *  Seed (rule S1): "action" (DefaultActionMapperTest#testAllowedActionNames).
  *  Oracle: Oracle.rejects: a name with a character outside the allow-list must be rejected, not returned.
  *  In the library package because cleanupActionName is protected. */
-public class Drive31 {
+public class Drive31Oracle {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "action"); }
         catch (AssertionError e) { /* reported by its line */ }

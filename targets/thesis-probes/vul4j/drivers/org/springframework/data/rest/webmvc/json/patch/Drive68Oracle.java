@@ -10,7 +10,7 @@ import swatprobe.Oracle;
  *  Seed (rule S1): "/description" (ReplaceOperationTests.replaceTextPropertyValue, without the list index).
  *  Attack (canary form of the CVE's /T(...).exec(...)/x): "/PWN()/description", SpEL PWN().description.
  *  Oracle: Oracle.gadget: the evaluation called Bean.PWN(), a method no property path names. */
-public class Drive68 {
+public class Drive68Oracle {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "/description"); }
         catch (AssertionError e) { /* reported by the marker */ }

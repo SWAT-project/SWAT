@@ -10,7 +10,7 @@ import org.springframework.http.HttpRange;
  *  request makes the server send the resource many times over (amplification). Input: the Range header value.
  *  Seed (rule S1): "bytes=0-1,2-3" (HttpRangeTests.toResourceRegionsValidations, "below length").
  *  Oracle: Oracle.bounded: the regions served for a 5-byte resource total at most 5 bytes. */
-public class Drive70 {
+public class Drive70Oracle {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "bytes=0-1,2-3"); }
         catch (AssertionError e) { /* reported by its line */ }

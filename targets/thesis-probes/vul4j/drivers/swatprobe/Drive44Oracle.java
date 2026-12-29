@@ -6,7 +6,7 @@ import org.owasp.esapi.codecs.PercentCodec;
  *  the immune characters it is given and percent-encodes them anyway. Input: the character to encode.
  *  Seed (rule S2): 'a' (the PoV's immune '%' replaced by a letter). Oracle: Oracle.keepsImmune: a character
  *  from the immune set comes back unchanged. */
-public class Drive44 {
+public class Drive44Oracle {
     static final char[] IMMUNE = {'%', '!', '$', '*', '+', '-', '.', '=', '?', '@', '^', '_', '|', '~'};
 
     public static void main(String[] args) {

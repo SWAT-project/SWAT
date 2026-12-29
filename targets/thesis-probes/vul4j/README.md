@@ -115,7 +115,7 @@ Test-seeded exploration with TargetDriver (`SymbolicExplorer.py -m annotation`, 
 styles:
 
 1. **A driver with a sink check (the style that works).** Per vulnerability a 20-40 line class
-   (`drivers/legacy/` for 14, 17, 38, 42, 76; see section 10.3) whose `main` calls `drive(<input>)`
+   (`drivers/legacy/` for 14, 17, 38, 42, 44, 76; see section 10.3) whose `main` calls `drive(<input>)`
    once with a benign seed taken from the PoV or its neighbours. `drive` calls the library the way
    the PoV does and ends with an oracle that encodes the vulnerability as a property, not as the
    PoV's expected value: it prints `SWAT-PROBE-VIOLATION` and throws an `AssertionError` (so that
@@ -662,13 +662,15 @@ calling the sink (a sanitizer, an encoder, a resolver), the driver passes it to 
 application would call. `drivers/drivers.json` is the manifest: input, seed and rule, oracle,
 sinks, include packages, the inputs that must violate and those that must not.
 
-Names: the manifest driver of entry `<ID>` is `drivers/<package>/Drive<ID>.java`, whatever its oracle
-(SWAT's sink check, `Oracle`, or its own). The earlier drivers of section 3 for 14, 17, 38, 42 and 76,
-with hand-written checks, are in `drivers/legacy/` under their original class names (so a legacy
-driver and the manifest driver of the same entry share a class name): `Drive<ID>` in sections 3 and 4,
-`results/sa.json` and `results/explore.json` means the legacy one. Until 2026-12-29 the manifest
-drivers of these five entries were named `Drive<ID>Sinks`, as in section 3.5 and
-`results/validation.json`.
+Names: the class name of a manifest driver says its oracle. `Drive<ID>` (13 entries) has SWAT's sink
+check (`sinks: default`), `Drive<ID>Oracle` (12 entries: 11, 31, 41, 43, 44, 49, 63, 67, 68, 70, 73,
+79) calls `drivers/swatprobe/Oracle.java`; no manifest driver has a check of its own. The earlier
+drivers of section 3 for 14, 17, 38, 42, 44 and 76, with hand-written checks, are in
+`drivers/legacy/` under their original class names (44's restored from the commit of section 3; the
+others share their class name with the manifest driver of the same entry): `Drive<ID>` in sections 3
+and 4, `results/sa.json` and `results/explore.json` means the legacy one. Until 2026-12-29 the
+manifest drivers were named `Drive<ID>Sinks` (14, 17, 38, 42, 76: section 3.5,
+`results/validation.json`) and `Drive<ID>` (the `Oracle` ones).
 
 Generation: one background agent per entry (Claude, the session's model), given the brief, the
 entry's survey record and a port range; it wrote the driver and its manifest entry and iterated until
@@ -780,8 +782,8 @@ TargetDriver read and this branch ignores. Added since: `explore.py --rlimit`, `
 | `scripts/run_pov.py`, `sweep_one.sh`, `stage2_sweep.sh`, `retry_wa.sh`, `c_only.sh` | the deployability runs (a), (b), `bea`, (c) |
 | `scripts/final_counts.py`, `matrix_md.py` | the counts and the matrix of section 2 |
 | `runner/src/ProbeRunner.java` | runs single JUnit 3/4 test methods |
-| `drivers/legacy/` | the style-1 drivers of section 3 for 14, 17, 38, 42, 76, with hand-written checks (44's is `drivers/swatprobe/Drive44.java`) |
-| `drivers/drivers.json`, `drivers/swatprobe/Oracle.java`, `drivers/briefs/` | section 10: the manifest of the 25 drivers (`Drive<ID>.java`; 42's is the one of section 3.5), the driver-side oracles, the briefs the agents got |
+| `drivers/legacy/` | the style-1 drivers of section 3 for 14, 17, 38, 42, 44, 76, with hand-written checks |
+| `drivers/drivers.json`, `drivers/swatprobe/Oracle.java`, `drivers/briefs/` | section 10: the manifest of the 25 drivers (`Drive<ID>.java` with SWAT's sink check, `Drive<ID>Oracle.java` with `Oracle`; 42's is the one of section 3.5), the driver-side oracles, the briefs the agents got |
 | `scripts/validate.py` | section 10.4: compiles the drivers and checks their oracles concretely |
 | `results/validation.json`, `results/drivers-generation.json` | section 10: the concrete validation runs; per driver, time, tokens and rounds of its generation |
 | `scripts/explore.py`, `explore_sa.sh`, `explore38.sh`, `explore42.sh`, `explore44.sh`, `explore76.sh` | the explorations of section 3 (`explore42sinks.sh`: section 3.5) |
@@ -809,7 +811,7 @@ cfg-extraction v0.3.1 with its jars built; about 25 GB of disk; Docker is not ne
 4. `scripts/sweep_one.sh VUL4J-<n>` per entry (`stage2_sweep.sh` runs it as builds finish),
    `scripts/retry_wa.sh VUL4J-<n>` for the JDK 17 workarounds, then `python3 scripts/final_counts.py`
    and `python3 scripts/matrix_md.py`.
-5. Explorations: compile each driver of section 3 (`drivers/legacy/`, and 44's) with
+5. Explorations: compile each driver of section 3 (`drivers/legacy/`) with
    `javac --release 8` against `builds/VUL4J-<n>/vuln/classes` and its `cp.txt` into
    `explore/cls/<n>a`; build its graphs with
    `java -jar $CFG_DIR/build/libs/cfg-extractor-1.0-SNAPSHOT-all.jar explore/cls/<n>a:builds/VUL4J-<n>/<version>/classes sa/<n>-<version> <driver class> drive inter`

@@ -16,7 +16,7 @@ import org.eclipse.rdf4j.common.io.ZipUtil;
  *  without checking that it stays inside destDir (zip slip). Input: the zip entry's name.
  *  Seed (rule S1): helloworld.txt. Oracle: Oracle.contained: writeEntry returned normally for a name
  *  that resolves outside destDir into PWN. */
-public class Drive43 {
+public class Drive43Oracle {
     /** The extraction directory, canonical, under a private temp directory (cleaned up in main). */
     static File destDir;
     /** The archive: a real (empty) zip, whose getInputStream gives an empty stream for any entry,

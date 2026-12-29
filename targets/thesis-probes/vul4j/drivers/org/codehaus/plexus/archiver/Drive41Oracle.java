@@ -17,7 +17,7 @@ import swatprobe.Oracle;
  *  Seed (rule S1): "good.txt", the benign entry of the PoV's zip-slip.zip (ZipUnArchiverTest.
  *  testExtractingZipWithEntryOutsideDestDirThrowsException).
  *  Oracle: Oracle.contained: extractFile returned normally for a name that resolves outside dest. */
-public class Drive41 {
+public class Drive41Oracle {
     static final File DEST = new File("/tmp/swat-vul4j-41/run/dest");
 
     public static void main(String[] args) throws IOException {

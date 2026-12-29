@@ -16,7 +16,7 @@ import org.zeroturnaround.zip.ZipUtil;
  *  Seed (rule S1): good.txt, the benign entry of the PoV's zip-malicious-traversal.zip
  *  (DirectoryTraversalMaliciousTest). Oracle: Oracle.contained: process returned normally for a name
  *  that resolves outside outputDir into PWN. */
-public class Drive79 {
+public class Drive79Oracle {
     /** The extraction directory, canonical, under a private temp directory (deleted in main). */
     static File outputDir;
 

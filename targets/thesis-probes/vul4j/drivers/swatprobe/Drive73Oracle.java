@@ -8,7 +8,7 @@ import org.springframework.security.authentication.encoding.PlaintextPasswordEnc
  *  Seed (rule S1): "abc123" (PlaintextPasswordEncoderTests#testBasicFunctionality, its raw password).
  *  Oracle: Oracle.authenticates: with no stored credential (encPass null), no raw password is genuine,
  *  so isPasswordValid must return false. */
-public class Drive73 {
+public class Drive73Oracle {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "abc123"); }
         catch (AssertionError e) { /* reported by its line */ }

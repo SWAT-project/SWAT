@@ -10,7 +10,7 @@ import org.onosproject.ovsdb.rfc.utils.VersionUtil;
  *  documents no exception (only versionMatch documents IllegalArgumentException), so any unchecked
  *  exception escaping it is a crash on untrusted input. The try/catch in drive is the oracle, not a
  *  rejection; it does not catch AssertionError. */
-public class Drive63 {
+public class Drive63Oracle {
     public static void main(String[] args) {
         try { drive(args.length > 0 ? args[0] : "1.2.3"); }
         catch (AssertionError e) { /* reported by its line */ }

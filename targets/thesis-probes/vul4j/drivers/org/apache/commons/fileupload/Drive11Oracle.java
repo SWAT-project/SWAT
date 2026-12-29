@@ -11,7 +11,7 @@ import swatprobe.Oracle;
  *  Seed (rule S1): 15 (MultipartStreamTest#testThreeParamConstructor: boundary length + prefix + 1).
  *  Oracle: Oracle.bounded: the number of read calls on a 24-byte body stays at most MAX_READS (1000).
  *  Package org.apache.commons.fileupload: the ProgressNotifier constructor the test uses is package-private. */
-public class Drive11 {
+public class Drive11Oracle {
     static final String BOUNDARY_TEXT = "myboundary";
     /** A body without the boundary, longer than any buffer below the fixed version's minimum (15). */
     static final String BODY = "foobarfoobarfoobarfoobar";

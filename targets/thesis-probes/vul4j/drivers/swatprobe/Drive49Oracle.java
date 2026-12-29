@@ -18,7 +18,7 @@ import org.primeframework.jwt.hmac.HMACVerifier;
  *  Seed (rule S1): the token's valid signature segment (JWTTest#test_SingedWithoutSignature signs and decodes
  *  such a token). Oracle: Oracle.authenticates: decode returned normally, but the input does not base64url-decode
  *  to HMAC-SHA256("secret", H + "." + P), computed here with javax.crypto.Mac. */
-public class Drive49 {
+public class Drive49Oracle {
     static final String H = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9";   // {"alg":"HS256","typ":"JWT"}
     static final String P = "eyJzdWIiOiIxMjM0NTY3ODkifQ";             // {"sub":"123456789"}
     static final String SECRET = "secret";

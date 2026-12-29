@@ -8,7 +8,7 @@ import org.springframework.data.mapping.PropertyReferenceException;
  *  path on Left, doubled ({@code p + "." + p}) 8 times as the PoV does (it doubles 9 times).
  *  Seed (rule S1): foo.bar (PropertyPathUnitTests#rejectsTooLongPath). Oracle: Oracle.bounded: the parsed
  *  path has at most 1000 segments (the depth the fix documents as the limit). */
-public class Drive67 {
+public class Drive67Oracle {
     static final int DOUBLINGS = 8;
 
     static class Left { Right foo; }
